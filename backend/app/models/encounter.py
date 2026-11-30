@@ -30,6 +30,11 @@ class OPDVisit(Base, BaseModelMixin):
     branch_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True), ForeignKey("branches.id"))
     patient_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), ForeignKey("patients.id"), nullable=False)
     source_appointment_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True), ForeignKey("appointments.id"))
+    billing_serial_required: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    attendance_status: Mapped[str] = mapped_column(String(30), nullable=False, default="present")
+    nursing_assessed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    nursing_assessed_by: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True))
+
     consulting_doctor_user_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True), ForeignKey("users.id"))
     converted_ipd_admission_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True), ForeignKey("ipd_admissions.id"))
     visit_number: Mapped[str] = mapped_column(String(50), nullable=False, unique=True, index=True)

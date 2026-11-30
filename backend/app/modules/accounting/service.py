@@ -439,7 +439,7 @@ class AccountingService:
         created = 0
         skipped = 0
         branch_id = actor.branch_id
-        for payment in self.db.scalars(select(BillingPayment).where(BillingPayment.branch_id == branch_id).order_by(BillingPayment.created_at.desc()).limit(100)):
+        for payment in self.db.scalars(select(BillingPayment).where(BillingPayment.status == "settled", BillingPayment.branch_id == branch_id).order_by(BillingPayment.created_at.desc()).limit(100)):
             if self._source_entry_exists(branch_id, "billing_payment", payment.receipt_number):
                 skipped += 1
                 continue
@@ -601,6 +601,7 @@ class AccountingService:
 
     def _sum(self, column, *conditions) -> Decimal:
         stmt = select(func.coalesce(func.sum(column), 0))
+        if getattr(column,"class_",None) is BillingPayment: stmt=stmt.where(BillingPayment.status=="settled")
         for condition in conditions:
             if condition is not None:
                 stmt = stmt.where(condition)
@@ -616,7 +617,7 @@ class AccountingService:
         return [AccountingChartPoint(label=key,value=value) for key,value in sorted(totals.items())]
 
     def _payment_methods(self, branch_id, month_start: date) -> list[AccountingChartPoint]:
-        stmt = select(BillingPayment.payment_method, func.coalesce(func.sum(BillingPayment.amount), 0)).where(BillingPayment.branch_id == branch_id, BillingPayment.received_at >= month_start).group_by(BillingPayment.payment_method)
+        stmt = select(BillingPayment.payment_method, func.coalesce(func.sum(BillingPayment.amount), 0)).where(BillingPayment.status == "settled", BillingPayment.branch_id == branch_id, BillingPayment.received_at >= month_start).group_by(BillingPayment.payment_method)
         return [AccountingChartPoint(label=row[0], value=Decimal(row[1] or 0)) for row in self.db.execute(stmt).all()]
 
     def _expense_breakdown(self, branch_id, month_start: date) -> list[AccountingChartPoint]:

@@ -233,6 +233,12 @@ export const appRoutes: Routes = [
         data: { permissions: ['opd.view'], tabLabel: 'OPD Dashboard' },
       },
       {
+        path: 'opd/nursing',
+        loadComponent: () => import('./features/appointments/pages/nursing-queue.component').then(module => module.NursingQueueComponent),
+        canActivate: [permissionGuard],
+        data: { permissions: ['opd.nursing.assess'], tabLabel: 'Nursing Assessment' },
+      },
+      {
         path: 'opd/queue',
         loadComponent: () => import('./features/queue/pages/queue-workspace/queue-workspace.component').then(module => module.QueueWorkspaceComponent),
         canActivate: [permissionGuard],

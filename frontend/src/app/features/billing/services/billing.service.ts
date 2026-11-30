@@ -134,6 +134,13 @@ export class BillingServiceApi extends ApiBaseService {
     );
   }
 
+  paymentOptions() { return this.http.get<{mobile_providers:string[];bank_accounts:Array<{id:string;name:string}>}>(this.url('/billing/payment-options')); }
+  collectBatch(invoiceId:string,request_id:string,payments:import('../components/split-payment.component').PaymentEntry[]) {
+    return this.http.post<BillingInvoice>(this.url(`/billing/invoices/${invoiceId}/payment-batches`),{request_id,payments}).pipe(tap(invoice=>{this.clearInvoiceCache(invoice.id);this.publishInvoiceEvent('billing.payment.received',invoice,'Payment status updated.');}));
+  }
+  resolvePayment(invoiceId:string,paymentId:string,status:string,reason:string) {
+    return this.http.put<BillingInvoice>(this.url(`/billing/invoices/${invoiceId}/payments/${paymentId}/status`),{status,reason}).pipe(tap(invoice=>this.clearInvoiceCache(invoice.id)));
+  }
   collectPayment(invoiceId: string, payload: BillingPaymentPayload): Observable<BillingInvoice> {
     return this.http.post<BillingInvoice>(this.url(`/billing/invoices/${invoiceId}/payments`), payload).pipe(
       tap((invoice) => {

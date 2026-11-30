@@ -224,7 +224,7 @@ export class AppointmentCreateComponent {
             this.form.markAsPristine();
             this.patientLookupControl.markAsPristine();
             this.notificationService.success(`Appointment ${appointment.appointment_number} created successfully.`);
-            void this.router.navigate(['/appointments']);
+            void this.router.navigate(['/appointments'], {queryParams: {confirmation: appointment.id}});
           },
           error: () => {
             this.saving = false;

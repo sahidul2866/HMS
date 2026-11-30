@@ -1,0 +1,18 @@
+{
+  "checks": [
+    "Arrows/Enter select catalog, focus quantity, create next empty row",
+    "Both Add Item buttons reuse empty row",
+    "Escape and backwards Tab, forward Tab catalog selection",
+    "Equal discount pair, percent/amount synchronize once",
+    "Fixed discount mode survives quantity and step changes",
+    "Six cards keyboard selected and deselected",
+    "Cash/card split, remaining action, change and Enter submission protection",
+    "Desktop/tablet/mobile payment layout",
+    "UI atomic initial cash/card payment, empty rows excluded",
+    "Invoice plus initial payment retry is idempotent",
+    "Partial cash/mobile and subsequent QR settle original invoice",
+    "Printable invoice includes methods, references, paid amount and barcode layout",
+    "Pending cheque stays unpaid until explicit verified clearance",
+    "No browser JavaScript errors"
+  ]
+}

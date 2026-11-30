@@ -1,3 +1,4 @@
+<app-appointment-handover></app-appointment-handover>
 <div class="workspace-shell no-smart-input">
   <div class="toolbar-row"><button type="button" class="secondary-btn" (click)="openOperations()">Billing operations and cash handover</button></div>
   @if (latestInvoice) {
@@ -90,46 +91,8 @@
         <details class="payment-panel" [open]="isDueMode"><summary>Collect Payment</summary><p class="section-copy">Post full or partial payment and keep a receipt trail against the invoice.</p>
 
           @if (canCollectPayment(latestInvoice) && sessionService.hasPermission('billing.payment.collect')) {
-            <form class="form-grid" [formGroup]="paymentForm" (ngSubmit)="collectPayment()">
-              <label class="field">
-                <span>Amount</span>
-                <input type="number" min="0.01" step="0.01" formControlName="amount" />
-              </label>
-              <label class="field">
-                <span>Method</span>
-                <select formControlName="payment_method">
-                  <option value="cash">Cash</option>
-                  <option value="card">Card</option>
-                  <option value="mobile_banking">Mobile Banking (bKash, Nagad, Rocket, Upay)</option>
-                  <option value="bank_transfer">Bank Transfer / Cheque</option>
-                </select>
-              </label>
-              @if (paymentForm.controls.payment_method.value === 'mobile_banking') {
-                <label class="field">
-                  <span>Provider</span>
-                  <select formControlName="payment_provider">
-                    <option value="bkash">bKash</option>
-                    <option value="nagad">Nagad</option>
-                    <option value="rocket">Rocket</option>
-                    <option value="upay">Upay</option>
-                    <option value="other">Other</option>
-                  </select>
-                </label>
-              }
-              @if (paymentForm.controls.payment_method.value !== 'cash') {
-                <label class="field">
-                  <span>{{ paymentForm.controls.payment_method.value === 'mobile_banking' ? 'Transaction ID (TrxID)' : paymentForm.controls.payment_method.value === 'card' ? 'Card approval code' : 'Transfer / cheque no.' }}</span>
-                  <input type="text" formControlName="reference_number" autocomplete="off" />
-                </label>
-              }
-              <label class="field" style="grid-column:1/-1;">
-                <span>Note</span>
-                <textarea rows="2" formControlName="note" placeholder="Receipt note"></textarea>
-              </label>
-              <div style="grid-column:1/-1;">
-                <button class="primary-btn" type="submit" [disabled]="collectingPayment" [attr.aria-busy]="collectingPayment">{{ collectingPayment ? 'Collecting...' : 'Collect Payment' }}</button>
-              </div>
-            </form>
+            <app-split-payment [total]="+latestInvoice.paid_amount + +latestInvoice.due_amount" [previouslyPaid]="+latestInvoice.paid_amount" [existingPending]="pendingAmount" [disabled]="collectingPayment"></app-split-payment>
+            <button class="primary-btn" type="button" [disabled]="collectingPayment" (click)="collectPayment()">{{collectingPayment?'Recording...':'Collect Payment'}}</button>
           } @else {
             <div class="empty-state">No further payment collection is available for this invoice.</div>
           }
@@ -216,7 +179,7 @@
               @for (payment of latestInvoice.payments; track payment.id) {
                 <div class="receipt-card">
                   <div>
-                    <strong>{{ payment.receipt_number }}</strong>
+                    <strong>{{ payment.receipt_number }}</strong><span class="pill">{{payment.status || 'settled'}}</span>@if(payment.status==='pending' && sessionService.hasPermission('billing.payment.collect')){<button type="button" class="secondary-btn" (click)="resolvePayment(payment.id,'settled')">Confirm received / cleared</button><button type="button" class="ghost-btn" (click)="resolvePayment(payment.id,'failed')">Mark failed</button>}
                     <div class="page-subtitle">{{ payment.received_at | date:'medium' }}</div>
                   </div>
                   <div class="receipt-meta">
@@ -376,3 +339,5 @@
     </div>
   }
 </div>
+
+<app-appointment-confirmation *ngIf="journeyAppointmentId" [appointmentId]="journeyAppointmentId" (closed)="journeyAppointmentId = ''"></app-appointment-confirmation>

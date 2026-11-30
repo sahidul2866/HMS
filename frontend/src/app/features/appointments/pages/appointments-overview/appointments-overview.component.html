@@ -83,6 +83,7 @@
                 <details class="row-action-menu">
                   <summary>Actions</summary>
                   <div class="row-action-menu__panel">
+                    <button type="button" (click)="journeyAppointmentId = appointment.id">Confirmation / Billing</button>
                     <button type="button" (click)="selectAppointment(appointment)">Open</button>
                     @if (sessionService.hasPermission('appointment.manage')) {
                       <button type="button" (click)="updateStatus(appointment, 'confirmed')">Confirm</button>
@@ -119,3 +120,5 @@
     </section>
   }
 </div>
+
+<app-appointment-confirmation *ngIf="journeyAppointmentId" [appointmentId]="journeyAppointmentId" (closed)="journeyAppointmentId = ''"></app-appointment-confirmation>

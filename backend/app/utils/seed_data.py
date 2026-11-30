@@ -30,6 +30,7 @@ PERMISSION_CATALOG = [
     ("opd.view.doctor_wise", "opd", "view.doctor_wise", "View doctor-wise OPD queues"),
     ("opd.visit.create", "opd", "visit.create", "Create OPD visits"),
     ("opd.visit.edit", "opd", "visit.edit", "Edit OPD visit details"),
+    ("opd.nursing.assess", "opd", "nursing.assess", "Assess OPD patients before consultation"),
     ("opd.visit.manage", "opd", "visit.manage", "Manage OPD visits"),
     ("opd.visit.cancel", "opd", "visit.cancel", "Cancel OPD visits"),
     ("opd.prescribe", "opd", "prescribe", "Prescribe medicines and update OPD consultation records"),
@@ -356,6 +357,7 @@ ROLE_CATALOG = {
         "ot.reports.view",
     ],
     "NURSE": [
+        "opd.nursing.assess",
         "dashboard.view",
         "patient.view",
         "patient.create",

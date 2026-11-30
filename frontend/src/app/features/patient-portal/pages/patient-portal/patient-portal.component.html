@@ -382,32 +382,6 @@
     }
 
     @if (activeTab === 'appointments') {
-      @if (bookingConfirmation; as appointment) {
-        <section #bookingReceipt class="page-card portal-panel booking-receipt" tabindex="-1" aria-label="Appointment details">
-          <span class="eyebrow">Booking reference · {{ appointment.appointment_number }}</span>
-          <h2>{{ appointment.status === 'cancelled' ? 'Appointment cancelled' : 'Appointment booked successfully' }}</h2>
-          <p role="status">Status: <strong>{{ appointmentStatusLabel(appointment.status) }}</strong></p>
-          <dl class="booking-details">
-            <dt>Patient</dt><dd>{{ patientName }} · {{ history.patient.patient_number }}</dd>
-            <dt>Doctor</dt><dd>{{ appointment.doctor_name }}</dd>
-            <dt>Date and time</dt><dd>{{ appointment.appointment_at | date:'medium':'+0600' }} (Bangladesh time)</dd>
-            <dt>Reason</dt><dd>{{ appointment.reason }}</dd>
-            <dt>Location</dt><dd>{{ confirmationDoctor?.opd_prescription_header_chamber || 'Confirm the chamber at reception' }}{{ confirmationDoctor?.opd_prescription_header_address ? ' · ' + confirmationDoctor?.opd_prescription_header_address : '' }}</dd>
-            <dt>Consultation fee</dt><dd>{{ confirmationDoctor?.opd_consultation_fee != null ? formatCurrency(confirmationDoctor!.opd_consultation_fee!) : 'Confirm the fee at reception' }} · No payment collected by this form.</dd>
-          </dl>
-          @if (appointment.status === 'scheduled' || appointment.status === 'confirmed') {
-            <h3>What to do next</h3>
-            <ol class="booking-next-steps">
-              <li>Save your booking reference, doctor's name and appointment time.</li>
-              <li>Bring your patient ID or registered phone number, plus relevant previous reports and prescriptions.</li>
-              <li>Check in at reception on arrival to receive your OPD queue instructions.</li>
-              <li>Confirm any applicable fees at the billing desk. This booking is not a payment receipt.</li>
-              <li>Check the appointment status here before your visit. If your plans change, cancel from the appointment list.</li>
-            </ol>
-          }
-          <button type="button" class="secondary-btn" (click)="bookingConfirmation = null">Close details</button>
-        </section>
-      }
       <section class="page-card portal-panel">
         <div class="panel-title-row">
           <div>
@@ -1020,3 +994,5 @@
     </div>
   }
 </div>
+
+<app-appointment-confirmation *ngIf="journeyAppointmentId" [appointmentId]="journeyAppointmentId" [portal]="true" (closed)="journeyAppointmentId = ''"></app-appointment-confirmation>

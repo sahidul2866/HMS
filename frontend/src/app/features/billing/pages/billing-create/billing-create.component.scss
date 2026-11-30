@@ -701,3 +701,8 @@
 :host{width:100%;min-width:0;}.top-patient-bar>.compact-btn{width:auto;flex:0 0 auto;}.billing-step-nav button{width:auto;}
 
 :host .preview-panel .submit-row.sticky-actions{display:grid;grid-template-columns:auto minmax(160px,auto);padding:.8rem 0 0;border:0;border-top:1px solid var(--border);background:none;backdrop-filter:none;}.submit-row .form-helper{grid-column:1/-1;}.submit-row>.ghost-btn{width:auto;justify-self:start;}.submit-row>.primary-btn{width:auto;min-width:180px;justify-self:end;}@media(max-width:500px){.submit-row>.primary-btn{min-width:0;width:100%;}}
+
+.discount-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.discount-pair label{display:flex;flex-direction:column;gap:6px;min-width:0}.discount-pair input{width:100%;box-sizing:border-box;min-width:0}.keyboard-active{background:#dff3f2;outline:2px solid #087b85}.bottom-add-item{margin:12px 8px 12px 0}@media(max-width:360px){.discount-pair{grid-template-columns:1fr}}
+
+/* Keep suggestions in the row flow so the bottom Add Item action stays reachable. */
+.catalog-dropdown {position:relative;top:auto;left:auto;margin-top:.4rem;}

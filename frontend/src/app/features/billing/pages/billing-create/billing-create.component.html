@@ -49,186 +49,8 @@
     }
 
     <div class="billing-main" [hidden]="billingStep==='payment'">
-    @if (billingStep==='patient'&&!selectedPatient) {
-      <section class="soft-panel">
-      <div class="section-header">
-        <div>
-          <h2 class="section-title">1. Select patient</h2>
-        </div>
-      </div>
-
-      @if (sourceVisit) {
-        <div class="billing-prefill-banner">
-          <div>
-            <strong>Linked OPD Visit:</strong> {{ sourceVisit.visit_number }} · {{ sourceVisit.consulting_doctor_name }} · {{ sourceVisit.visit_date }}
-          </div>
-          <div class="page-subtitle">Complaint: {{ sourceVisit.chief_complaint || 'Not recorded' }} · Consultation fee: {{ formatCurrency(sourceVisit.consultation_fee) }}</div>
-          @if (prefillMessage) {
-            <div class="page-subtitle">{{ prefillMessage }}</div>
-          }
-        </div>
-      }
-
-      @if (sourceAdmission) {
-        <div class="billing-prefill-banner">
-          <div>
-            <strong>Linked IPD Admission:</strong> {{ sourceAdmission.admission_number }} · {{ sourceAdmission.ward_name }} / {{ sourceAdmission.bed_number }} · {{ sourceAdmission.attending_doctor_name }}
-          </div>
-          <div class="page-subtitle">
-            Status: {{ sourceAdmission.status }} · Admission diagnosis: {{ sourceAdmission.diagnosis || 'Not recorded' }}
-          </div>
-          @if (prefillMessage) {
-            <div class="page-subtitle">{{ prefillMessage }}</div>
-          }
-        </div>
-      }
-
-      <div class="lookup-shell">
-        <div class="lookup-head">
-          <div>
-            <h3 class="section-title">Patient Search</h3>
-          </div>
-          @if (hasExistingPatientSelection) {
-            <button class="danger-btn" type="button" (click)="clearPatientSelection()">Clear</button>
-          }
-        </div>
-
-        <div class="lookup-row">
-          <input [formControl]="patientLookupControl" type="text" placeholder="Search patient id, name, phone, or email" />
-        </div>
-
-        @if (showSearchContext('lookup')) {
-          <div class="search-dropdown">
-            @for (patient of patientSearchResults; track patient.id) {
-              <button class="result-card" type="button" (click)="applyPatient(patient)">
-                <div class="result-main">
-                  <strong>{{ patient.patient_number }} - {{ patient.full_name }}</strong>
-                  <span>{{ formatPatientLookupMeta(patient) }}</span>
-                </div>
-              </button>
-            }
-          </div>
-        }
-
-      </div>
-
-      <details class="new-patient-details">
-        <summary>Register a new patient instead</summary>
-      <div class="patient-grid">
-        <label class="field" [class.field--invalid]="validation.isInvalid(form.controls.first_name, submitted)">
-          <div class="field-label-row">
-            <span>First Name</span>
-            <span class="field-label-meta">
-              <span class="field-badge" [class.field-badge--required]="validation.isRequired(form.controls.first_name)" [class.field-badge--optional]="!validation.isRequired(form.controls.first_name)">{{ validation.fieldStateLabel(form.controls.first_name) }}</span>
-            </span>
-          </div>
-          <input type="text" formControlName="first_name" [readonly]="hasExistingPatientSelection" placeholder="Patient first name" />
-          @if (validation.isInvalid(form.controls.first_name, submitted)) {
-            <div class="field-error">{{ validation.errorMessage(form.controls.first_name, 'First name') }}</div>
-          }
-        </label>
-
-        <label class="field" [class.field--invalid]="validation.isInvalid(form.controls.last_name, submitted)">
-          <div class="field-label-row">
-            <span>Last Name</span>
-            <span class="field-label-meta">
-              <span class="field-badge" [class.field-badge--required]="validation.isRequired(form.controls.last_name)" [class.field-badge--optional]="!validation.isRequired(form.controls.last_name)">{{ validation.fieldStateLabel(form.controls.last_name) }}</span>
-            </span>
-          </div>
-          <input type="text" formControlName="last_name" [readonly]="hasExistingPatientSelection" placeholder="Patient last name" />
-          @if (validation.isInvalid(form.controls.last_name, submitted)) {
-            <div class="field-error">{{ validation.errorMessage(form.controls.last_name, 'Last name') }}</div>
-          }
-        </label>
-
-        <label class="field field-with-search">
-          <div class="field-label-row">
-            <span>Phone</span>
-            <span class="field-label-meta">
-              <span class="field-badge field-badge--optional">Optional</span>
-            </span>
-          </div>
-          <input type="text" formControlName="phone" [readonly]="hasExistingPatientSelection" placeholder="Phone number" />
-          @if (showSearchContext('phone')) {
-            <div class="search-dropdown">
-              @for (patient of patientSearchResults; track patient.id) {
-                <button class="result-card" type="button" (click)="applyPatient(patient)">
-                  <div class="result-main">
-                    <strong>{{ patient.patient_number }} - {{ patient.full_name }}</strong>
-                    <span>{{ formatPatientLookupMeta(patient) }}</span>
-                  </div>
-                </button>
-              }
-            </div>
-          }
-        </label>
-
-        <label class="field field-with-search" [class.field--invalid]="validation.isInvalid(form.controls.email, submitted)">
-          <div class="field-label-row">
-            <span>Email</span>
-            <span class="field-label-meta">
-              <span class="field-badge field-badge--optional">Optional</span>
-            </span>
-          </div>
-          <input type="email" formControlName="email" [readonly]="hasExistingPatientSelection" placeholder="Email address" />
-          @if (showSearchContext('email')) {
-            <div class="search-dropdown">
-              @for (patient of patientSearchResults; track patient.id) {
-                <button class="result-card" type="button" (click)="applyPatient(patient)">
-                  <div class="result-main">
-                    <strong>{{ patient.patient_number }} - {{ patient.full_name }}</strong>
-                    <span>{{ formatPatientLookupMeta(patient) }}</span>
-                  </div>
-                </button>
-              }
-            </div>
-          }
-          @if (validation.isInvalid(form.controls.email, submitted)) {
-            <div class="field-error">{{ validation.errorMessage(form.controls.email, 'Email') }}</div>
-          }
-        </label>
-
-        <label class="field">
-          <div class="field-label-row">
-            <span>Date Of Birth</span>
-            <span class="field-label-meta">
-              <span class="field-badge field-badge--optional">Optional</span>
-            </span>
-          </div>
-          <input type="date" formControlName="date_of_birth" [readonly]="hasExistingPatientSelection" />
-        </label>
-
-        <label class="field">
-          <div class="field-label-row">
-            <span>Gender</span>
-            <span class="field-label-meta">
-              <span class="field-badge field-badge--optional">Optional</span>
-            </span>
-          </div>
-          <select formControlName="gender" [attr.disabled]="hasExistingPatientSelection ? true : null">
-            <option value="">Select gender</option>
-            <option value="Male">Male</option>
-            <option value="Female">Female</option>
-            <option value="Others">Others</option>
-          </select>
-        </label>
-
-        <label class="field patient-address">
-          <div class="field-label-row">
-            <span>Address</span>
-            <span class="field-label-meta">
-              <span class="field-badge field-badge--optional">Optional</span>
-            </span>
-          </div>
-          <textarea rows="3" formControlName="address" [readonly]="hasExistingPatientSelection" placeholder="Address"></textarea>
-        </label>
-      </div>
-      </details>
-    </section>
-    }
-
     @if(billingStep==='patient'){
-      <div class="flow-footer"><span>{{selectedPatient?'Patient selected. Continue to services.':'Enter or select patient details to continue.'}}</span><button class="primary-btn" type="submit">Continue to items</button></div>
+      <app-patient-intake [existingPatient]="selectedPatient" (patientReady)="applyPatient($event)" (selectionCleared)="clearPatientSelection()"></app-patient-intake>
     }
     @if(billingStep==='items'){
     <section class="soft-panel invoice-items-panel">
@@ -237,7 +59,7 @@
           <h2 class="section-title">Services and items</h2>
           <div class="section-copy">Search the catalog, set quantities, then review payment.</div>
         </div>
-        <button class="secondary-btn" type="button" (click)="addItem()">Add item</button>
+        <button class="secondary-btn" type="button" (click)="addItem(true)">Add item</button>
       </div>
 
       @if (!hasAnyBillingItemPermission) {
@@ -248,7 +70,7 @@
       }
 
       <details class="quick-catalog"><summary>Browse suggested services</summary><div class="quick-add-strip">@for(option of quickCatalogOptions;track option.key){<button class="quick-add-btn" type="button" (click)="addQuickCatalogOption(option)">{{option.name}}</button>}</div></details>
-      <div class="invoice-table-shell" formArrayName="items">
+      <div data-invoice-items (keydown)="protectItemEnter($event)" class="invoice-table-shell" formArrayName="items">
         @if (draft?.billing_stage === 'ipd_final') {
           <div class="billing-prefill-banner reconciliation-banner">
             <strong>Final reconciliation is ready</strong>
@@ -275,14 +97,16 @@
                 [placeholder]="billingItemPlaceholder"
                 [disabled]="!hasAnyBillingItemPermission"
                 (focus)="activeItemSearchIndex = itemIndex"
-                (input)="activeItemSearchIndex = itemIndex"
+                (input)="onCatalogInput(itemIndex)"
+                (keydown)="onCatalogKey(itemIndex, $any($event))"
+                role="combobox" [attr.aria-expanded]="showItemSearch(itemIndex)" [attr.aria-controls]="'catalog-'+itemIndex" [attr.aria-activedescendant]="showItemSearch(itemIndex)?'option-'+itemIndex+'-'+catalogActive:null"
                 (keydown.tab)="onCatalogTab(itemIndex, $any($event))"
               />
               <div class="field-hint">{{ getCatalogUnitPrice(itemIndex) }} each · {{ getCatalogCode(itemIndex) }}</div>
               @if (showItemSearch(itemIndex)) {
-                <div class="search-dropdown catalog-dropdown">
-                  @for (option of filteredCatalogOptions(itemIndex); track option.key) {
-                    <div class="result-card" role="button" tabindex="0" (click)="selectCatalogOption(itemIndex, option)" (keydown.enter)="selectCatalogOption(itemIndex, option)">
+                <div class="search-dropdown catalog-dropdown" role="listbox" [id]="'catalog-'+itemIndex">
+                  @for (option of filteredCatalogOptions(itemIndex); track option.key; let optionIndex=$index) {
+                    <div class="result-card" [class.keyboard-active]="catalogActive===optionIndex" [id]="'option-'+itemIndex+'-'+optionIndex" [attr.aria-selected]="catalogActive===optionIndex" role="option" tabindex="0" (click)="selectCatalogOption(itemIndex, option)" (keydown.enter)="selectCatalogOption(itemIndex, option)">
                       <div class="result-main">
                         <strong>{{ option.group }} - {{ option.name }}</strong>
                         <span>{{ option.code }} · {{ formatCurrency(option.unitPrice) }} · {{ option.meta }}</span>
@@ -302,40 +126,15 @@
               @if (submitted && !item.get('source_item_id')?.value && !item.get('billing_service_id')?.value) {
                 <div class="field-error">Billing item is required.</div>
               }
-            <details class="item-adjustment"><summary>Discount{{item.get('discount_percentage')?.value ? ' · '+item.get('discount_percentage')?.value+'%' : ''}}{{item.get('discount_amount')?.value ? ' · '+formatCurrency(item.get('discount_amount')?.value ?? 0) : ''}}</summary>            <label class="field compact-field" [class.field--invalid]="validation.isInvalid(item.get('discount_percentage'), submitted)">
-              <input
-                type="number"
-                min="0"
-                [max]="getItemMaxDiscountPercentage(itemIndex)"
-                step="0.01"
-                aria-label="Item discount percentage"
-                formControlName="discount_percentage"
-                (input)="chooseDiscount(item, 'percentage'); onBillingItemChanged()"
-              />
-              <input
-                type="number"
-                min="0"
-                step="1"
-                aria-label="Item discount in Taka"
-                placeholder="or Taka off"
-                formControlName="discount_amount"
-                (input)="chooseDiscount(item, 'amount'); onBillingItemChanged()"
-              />
-              <div class="field-hint">
-                Cap {{ getItemMaxDiscountPercentage(itemIndex) }}%
-                @if (getItemMaxDiscountAmount(itemIndex) !== null) {
-                  / {{ formatCurrency(getItemMaxDiscountAmount(itemIndex) ?? 0) }}
-                }
-              </div>
-              @if (validation.isInvalid(item.get('discount_percentage'), submitted)) {
-                <div class="field-error">{{ validation.errorMessage(item.get('discount_percentage'), 'Item discount') }}</div>
-              }
-            </label></details></div>
+            <details class="item-adjustment"><summary>Discount</summary><div class="discount-pair">
+              <label>Discount (%)<input type="number" min="0" max="100" step="0.01" aria-label="Item discount percentage" formControlName="discount_percentage" (input)="chooseDiscount(item,'percentage');recalculatePreview()"></label>
+              <label>Discount (BDT)<input type="number" min="0" step="0.01" aria-label="Item discount in Taka" formControlName="discount_amount" (input)="chooseDiscount(item,'amount');recalculatePreview()"></label>
+            </div></details></div>
 
 
             <label class="field compact-field" [class.field--invalid]="validation.isInvalid(item.get('quantity'), submitted)">
               <span class="mobile-field-label">Qty</span>
-              <input aria-label="Item quantity" type="number" min="0.01" step="0.01" formControlName="quantity" (input)="onBillingItemChanged()" />
+              <input aria-label="Item quantity" type="number" min="0.01" step="0.01" formControlName="quantity" (keydown)="nextItem(itemIndex,$any($event))" (input)="onBillingItemChanged()" />
               @if (validation.isInvalid(item.get('quantity'), submitted)) {
                 <div class="field-error">{{ validation.errorMessage(item.get('quantity'), 'Quantity') }}</div>
               }
@@ -352,7 +151,8 @@
           </div>
         }
       </div>
-      <div class="flow-footer"><div><span>{{selectedItemCount}} item(s)</span><strong>{{formatCurrency(preview?.total_amount||0)}}</strong></div><button class="primary-btn" type="submit" [disabled]="!selectedItemCount">Review payment</button></div>
+      <div class="flow-footer"><div><span>{{selectedItemCount}} item(s)</span><strong>{{formatCurrency(preview?.total_amount||0)}}</strong></div><button type="button" class="secondary-btn bottom-add-item" (click)="addItem(true)">Add Item</button>
+        <button class="primary-btn" type="submit" [disabled]="!selectedItemCount">Review payment</button></div>
     </section>
 
     }
@@ -361,8 +161,7 @@
     }
     </div>
 
-    @if(billingStep==='payment'){
-    <aside class="soft-panel preview-panel">
+    <aside [hidden]="billingStep!=='payment'" class="soft-panel preview-panel">
       <div class="section-header">
         <div>
           <h2 class="section-title billing-flow-heading">Review and payment</h2><button class="ghost-btn" type="button" (click)="changeBillingStep('items')">Edit items</button>
@@ -377,75 +176,15 @@
         <div class="empty-state">{{ previewMessage || 'No billable item selected.' }}</div>
       }
 
-      <div class="right-pane-form">
+      <div class="right-pane-form" data-payment-entry (keydown)="protectItemEnter($event)">
         <details class="discount-settings"><summary>Discount and billing classification</summary>        <label class="field"><span>Billing type / department</span><select formControlName="billing_type_id"><option value="">Use item departments</option>@for (type of billingTypes; track type.id) {<option [value]="type.id">{{ type.name }} · {{ type.department }}</option>}</select></label>
           <label class="field"><span>Discount reason</span><input formControlName="discount_reason" placeholder="Reason or approval reference" />@if(form.controls.discount_reason.hasError('reasonRequired')){<span class="field-error">Enter at least 3 characters explaining the discount.</span>}</label>
-          <label class="field">
-          <div class="field-label-row">
-            <span>Invoice Discount %</span>
-            <span class="field-label-meta">
-              <span class="field-badge field-badge--optional">Optional</span>
-            </span>
-          </div>
-          <input type="number" min="0" [max]="maxInvoiceDiscountPercentage" formControlName="discount_percentage" (input)="chooseDiscount(form, 'percentage'); recalculatePreview()" />
-          <div class="field-help">Cap {{ maxInvoiceDiscountPercentage }}%</div>
-        </label>
-        <label class="field">
-          <div class="field-label-row">
-            <span>Invoice Discount (Taka)</span>
-            <span class="field-label-meta">
-              <span class="field-badge field-badge--optional">Optional</span>
-            </span>
-          </div>
-          <input type="number" min="0" step="1" formControlName="discount_amount" placeholder="Flat amount off the whole bill" (input)="chooseDiscount(form, 'amount'); recalculatePreview()" />
-          <div class="field-help">Use either the percentage or the Taka amount</div>
-        </label>
+          <div class="discount-pair"><label>Discount (%)<input type="number" min="0" max="100" step="0.01" aria-label="Invoice discount percentage" formControlName="discount_percentage" (input)="chooseDiscount(form,'percentage');recalculatePreview()"></label><label>Discount (BDT)<input type="number" min="0" step="0.01" aria-label="Invoice discount amount" formControlName="discount_amount" (input)="chooseDiscount(form,'amount');recalculatePreview()"></label></div>
 
 </details>
-        <div class="payment-grid">
-          <label class="field">
-            <div class="field-label-row">
-              <span>Collect Now</span>
-              <span class="field-label-meta">
-                <span class="field-badge field-badge--optional">Optional</span>
-              </span>
-            </div>
-            <input type="number" min="0" [max]="paymentDuePreview" step="0.01" formControlName="payment_amount" />
-          </label>
-
-          <label class="field">
-            <div class="field-label-row">
-              <span>Method</span>
-            </div>
-            <select formControlName="payment_method">
-              <option value="cash">Cash</option>
-              <option value="card">Card</option>
-              <option value="mobile_banking">Mobile Banking</option>
-              <option value="bank_transfer">Bank Transfer / Cheque</option>
-            </select>
-          </label>
-          @if (form.controls.payment_method.value === 'mobile_banking') {
-            <label class="field">
-              <div class="field-label-row"><span>Provider</span></div>
-              <select formControlName="payment_provider" aria-label="Mobile banking provider">
-                <option value="bkash">bKash</option>
-                <option value="nagad">Nagad</option>
-                <option value="rocket">Rocket</option>
-                <option value="upay">Upay</option>
-                <option value="other">Other</option>
-              </select>
-            </label>
-          }
-          @if (showPaymentReference) {
-            <label class="field">
-              <div class="field-label-row"><span>{{ form.controls.payment_method.value === 'mobile_banking' ? 'Transaction ID (TrxID)' : form.controls.payment_method.value === 'card' ? 'Card approval code' : 'Transfer / cheque no.' }}</span></div>
-              <input type="text" formControlName="payment_reference" autocomplete="off" aria-label="Payment reference" />
-            </label>
-          }
-        </div>
-
+        <app-split-payment [total]="+(preview?.total_amount || 0)" [previouslyPaid]="+(draft?.prior_paid_amount || 0)" [disabled]="saving"></app-split-payment>
         <div class="pane-actions">
-          <button class="secondary-btn compact-btn" type="button" (click)="fillFullPayment()" [disabled]="!preview">Collect full amount</button>
+
           @if (stickerItemCount) {
             <span class="sticker-hint">{{ stickerItemCount }} investigation sticker(s) after post</span>
           }
@@ -497,6 +236,6 @@
         <button class="ghost-btn compact-btn" type="button" (click)="resetInvoiceDraft()" [disabled]="saving">Reset</button>
         <button class="primary-btn" type="submit" [disabled]="saving || !readyToPost">{{ saving ? 'Saving...' : 'Post Invoice' }}</button>
       </div>
-    </aside>}
+    </aside>
   </form>
 </div>

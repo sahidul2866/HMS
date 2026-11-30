@@ -78,6 +78,8 @@ export interface BillingInvoiceItemPayload {
 }
 
 export interface CreateBillingInvoicePayload {
+  request_id?: string;
+  initial_payments?: import("../components/split-payment.component").PaymentEntry[];
   billing_type_id?: string | null;
   discount_reason?: string | null;
   branch_id?: string | null;
@@ -113,6 +115,8 @@ export interface BillingSettings {
 }
 
 export interface BillingPayment {
+  status?: string;
+  payment_details?: Record<string,unknown> | null;
   id: string;
   invoice_id: string;
   patient_id: string;

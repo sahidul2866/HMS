@@ -1,0 +1,18 @@
+{
+  "checks": [
+    "Bilingual persisted booking details, barcode and no fabricated serial",
+    "Keyboard dismissal and reload recovery",
+    "Mobile dialog without horizontal overflow",
+    "Downloadable UTF-8 slip",
+    "Staff handover opens linked billing draft",
+    "Partial payment has no serial",
+    "Real full payment automatically opens actual serial confirmation; absent patient not waiting",
+    "Physical check-in then recorded nursing assessment enables doctor queue",
+    "Billing search reopens saved appointment with same serial",
+    "Printed slip retains bilingual text and actual booking reference",
+    "Patient booking opens modal; own billing navigation and server-enforced staff/other-patient isolation",
+    "Patient can reopen saved confirmation after refresh",
+    "No browser runtime errors"
+  ],
+  "errors": []
+}

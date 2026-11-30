@@ -1,0 +1,17 @@
+{
+  "checks": [
+    "Keyboard-only billing intake; automatic gender dropdown; optional DOB/address; age reference; repeated Enter creates one patient",
+    "Every family profile selects its own ID; no duplicate patient on existing selection",
+    "Keyboard family action; Bangla single-word name; pediatric months; shared mobile allowed",
+    "Newborn age zero days",
+    "DOB derives age and saves exact date without conflicting reported age",
+    "Invalid mobile lengths, prefix and letters rejected without truncation",
+    "Failed lookup blocks progression; explicit retry succeeds",
+    "Pending Enter blocked and superseded lookup cannot display stale family results",
+    "Negative/excessive age and future DOB blocked",
+    "Escape, Tab and Shift+Tab retain expected focus behavior",
+    "Mobile and tablet intake have no horizontal overflow",
+    "Selected patient continues through doctor/slot selection, saves OPD visit and appears in linked history",
+    "No browser JavaScript errors"
+  ]
+}

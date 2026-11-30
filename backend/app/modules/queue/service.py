@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from zoneinfo import ZoneInfo
 from datetime import UTC, date, datetime
 from uuid import UUID
 
@@ -173,7 +174,11 @@ class QueueService:
         branch_id = (source_visit.branch_id if source_visit else None) or (source_patient.branch_id if source_patient else None) or branch_id
         if actor.branch_id and branch_id != actor.branch_id:
             raise AppException(403, "forbidden", "The queue patient belongs to another branch")
-        today = date.today()
+        gated = bool(payload.queue_scope == "opd" and source_visit and source_visit.billing_serial_required)
+        if gated and source_visit.consultation_payment_status != "paid":
+            raise AppException(409, "consultation_billing_pending", "Complete consultation payment before assigning a serial")
+        today = source_visit.visit_date if gated else date.today()
+        initial_status = ("awaiting_arrival" if source_visit.attendance_status != "present" else "waiting_nursing" if not source_visit.nursing_assessed_at else "waiting") if gated else "waiting"
         sequence = self._next_sequence(branch_id, payload.queue_scope, today, payload.doctor_user_id)
         token_number = self._format_token(payload.queue_scope, payload.department_name, payload.service_area, sequence, payload.doctor_user_id, branch_id)
         token_data = payload.model_dump()
@@ -189,7 +194,7 @@ class QueueService:
             token_date=today,
             token_sequence=sequence,
             token_number=token_number,
-            status="waiting",
+            status=initial_status,
             **token_data,
             created_by=actor.id,
             updated_by=actor.id,

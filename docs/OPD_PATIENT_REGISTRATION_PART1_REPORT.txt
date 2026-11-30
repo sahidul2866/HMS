@@ -1,0 +1,165 @@
+HMS / MediProfit - OPD patient registration Part 1
+Implemented and verified: 25 November 2026 (Asia/Dhaka)
+
+OUTCOME
+A shared patient intake is used by OPD New Visit, New Patient and Billing Create.
+The existing Continue to items action belongs to Billing Create; OPD uses
+Continue to visit before its existing doctor/slot/visit controls.
+
+PREVIOUS ROOT CAUSES
+- Separate registration implementations had inconsistent validators and search behavior.
+- First/last name were both mandatory, preventing single-word names.
+- Mobile validation accepted six-character strings instead of Bangladesh mobile numbers.
+- Patient search used a cached general patient list in parts of the UI.
+- Exact mobile lookup capped matches at 25; creation imposed a configurable family limit.
+- No reported-age fields existed; DOB was the only stored age source.
+- Registration retries had no request identity to prevent duplicate patient creation.
+- Global Enter navigation could submit or advance without resolving patient selection.
+
+WORKFLOW
+Mobile -> Full Name -> Age -> Gender -> optional DOB -> optional Address -> Continue.
+Mobile auto-focuses. Exactly 11 ASCII digits starting with 01 are required on both
+client and API. Values are strings; invalid input is not truncated or silently cleaned.
+A completed valid mobile triggers a fresh backend request. All branch-authorized
+matching profiles appear with full name, age, gender and MRN. Selection retrieves the
+specific patient and reuses its UUID. No profile is selected arbitrarily.
+The explicit Register New Patient with This Number action clears identity/demographics
+while retaining the number. Multiple family members may share a number.
+Loading/failure states block progression; retry is explicit. Superseded lookup requests
+are cancelled and old responses cannot replace current results.
+Inputs are disabled while a profile or registration request is being processed.
+
+NAMES, AGE AND KEYBOARD
+- Full Name accepts English, Bangla and single-word names; whitespace is normalized.
+- New full names are stored intact in expanded first_name; last_name is empty.
+  Existing first/last records are unchanged; existing name-joining consumers still work.
+- Reported age supports whole years, months and days, including zero days.
+  Its reference date uses Asia/Dhaka. No DOB is invented.
+- A supplied DOB derives displayed age using the Dhaka calendar date. The UI explains
+  that DOB controls age; clearing DOB enables reported-age input again.
+- API rejects future DOB, negative/excessive ages, incomplete age/unit pairs and
+  conflicting age/DOB submissions. Maximum accepted reported age is approximately
+  130 years (130 years / 1560 months / 47483 days).
+- Enter advances logical fields; arrows/Enter select patient and gender options.
+  Gender opens on focus, Escape closes it, Tab and Shift+Tab keep normal navigation.
+- The global keyboard service delegates only this intake region to its local handler.
+  Smart-input augmentation is excluded from this region using its existing opt-out.
+- Shared patient context now displays reported ages and Dhaka-based pediatric DOB ages.
+
+DATABASE
+Migration: backend/alembic/versions/20261125_0076_patient_intake.py
+Revision: 20261125_0076, following 20261101_0075.
+Added nullable reported_age_value, reported_age_unit, age_reference_date and
+registration_request_id. Expanded first_name from 100 to 200 characters.
+Added a unique nullable registration request constraint and a NON-unique normalized
+mobile + branch expression index. Existing patient phone had no unique constraint;
+no authentication or unrelated uniqueness constraints were removed.
+Supported legacy contact formats include +880, 00880, spaces, parentheses and hyphens.
+Historical phone values are not rewritten.
+The migration passed against a separate test database and was then applied locally.
+Before/after checksums of existing patient IDs, MRNs, names, phones, DOB, address and
+branch matched. This task inserted no test patients into the user's normal database.
+All linked IDs and foreign-key relationships remain in place.
+
+API
+POST /api/v1/patients accepts full_name, reported_age_value, reported_age_unit and
+registration_request_id in addition to compatible legacy fields.
+The new form always sends a UUID registration_request_id. PostgreSQL transaction
+advisory locking plus a unique constraint ensures simultaneous retries return the
+same patient. Reusing a request ID with different data or actor/scope returns 409.
+Legacy callers may still supply first_name/last_name without the new request field;
+those callers must adopt request IDs to obtain the new retry guarantee.
+GET /api/v1/patients/by-mobile performs exact canonical matching without a result cap.
+Its compact matches omit address, email and emergency contact details. Patient detail
+is loaded after explicit selection under the existing permission and branch checks.
+The deprecated max_patients_allowed response field is null; can_add_more is true.
+Creation audit detail no longer includes the patient's name.
+New registration requires valid gender. Legacy first/last API callers retain their
+previous optional-gender compatibility; supported Male/Female/Other/Others values remain.
+
+FILES CHANGED OR ADDED (relative to E:/Hospital/HMS)
+Backend:
+  app/models/patient.py
+  app/schemas/patient.py
+  app/modules/patients/repository.py
+  app/modules/patients/service.py
+  app/utils/phone.py
+  alembic/versions/20261125_0076_patient_intake.py
+  requirements.txt (httpx test dependency)
+  tests/test_patient_intake.py
+  tests/intake_browser_server.py
+Frontend:
+  src/app/features/patients/components/patient-intake/patient-intake.component.ts
+  src/app/features/patients/components/patient-intake/patient-intake.component.html
+  src/app/features/patients/components/patient-intake/patient-intake.component.scss
+  src/app/features/patients/models/patient.models.ts
+  src/app/features/patients/services/patient.service.ts
+  src/app/features/patients/pages/patient-create/patient-create.component.ts
+  src/app/features/patients/pages/patient-create/patient-create.component.html
+  src/app/features/patients/pages/patient-create/patient-create.component.scss
+  src/app/features/opd/pages/opd-register/opd-register.component.ts
+  src/app/features/opd/pages/opd-register/opd-register.component.html
+  src/app/features/billing/pages/billing-create/billing-create.component.ts
+  src/app/features/billing/pages/billing-create/billing-create.component.html
+  src/app/core/services/keyboard-workflow.service.ts
+  src/app/shared/components/patient-context-panel/patient-context-panel.component.ts
+  scripts/test-patient-intake.cjs
+  test-results/intake/results.json, desktop.png, mobile.png
+Documentation: this report.
+
+VERIFICATION RESULTS
+Backend: 42 passed across test_patient_intake.py and the existing
+         test_opd_workflow_integration.py suite.
+Includes strict phones; English/Bangla/single-word names; zero-day/month/year ages;
+DOB and age conflicts; required identity; 30 profiles sharing one mobile; normalized
+legacy formats; branch isolation; compact lookup output; serial and concurrent retry
+idempotency; legacy name compatibility; existing OPD history and downstream regression.
+Tests ran with HMS_TEST_DATABASE_URL pointing to local hms_intake_test, using disposable
+schemas and transaction fixtures. The browser server uses that separate database only.
+
+Actual Chrome/Playwright: all 13 scenario groups passed, covering the 20 requested
+acceptance criteria across browser and backend checks:
+1. Keyboard-only new registration through Billing Continue to items, optional address
+   and DOB, automatic gender dropdown, repeated Enter resulting in one patient.
+2. Select each of the three family fixtures; verify its name/MRN/ID and no new patient.
+3. Keyboard-accessible new-family action, Bangla single-word name and age in months.
+4. Newborn age zero days.
+5. DOB-derived age and exact DOB persistence with no conflicting reported-age fields.
+6. Invalid phone lengths, prefix and letters rejected without truncation.
+7. Lookup API failure blocks progression; retry succeeds.
+8. Pending lookup cannot be bypassed; rapid phone changes suppress stale matches.
+9. Negative/excessive ages and future DOB rejected.
+10. Escape, Tab and Shift+Tab behavior.
+11. Mobile (390px) and tablet (768px) without intake horizontal overflow; desktop 1440px.
+12. Existing selection -> doctor -> future slot -> OPD visit save -> linked history.
+13. No browser JavaScript errors.
+Browser fixtures were synthetic and isolated. API failure/delay tests used network
+interception, while patient lookup/create and OPD persistence used the real test API.
+Test server: 127.0.0.1:8011; built frontend preview: 127.0.0.1:4211.
+The production app-config.json file was not changed; browser routing supplied test config.
+
+Build: node node_modules/@angular/cli/bin/ng.js build -- PASSED.
+Only the existing jsbarcode CommonJS optimization warning remained.
+Backend tests reported existing Pydantic/AnyIO deprecation warnings, no failures.
+git diff --check passed.
+The running local backend OpenAPI schema was checked and includes full_name.
+
+RE-RUN NOTES
+Use backend/.venv/Scripts/python.exe. Install requirements, provide an isolated local
+PostgreSQL database with 'test' in its name through HMS_TEST_DATABASE_URL, then run:
+  python -m pytest tests/test_patient_intake.py tests/test_opd_workflow_integration.py -q
+The browser fixture is explicitly fixed to local hms_intake_test and requires that
+separate database to exist with migrations at head. It never switches writes to hms.
+From backend, set PYTHONPATH=. and run tests/intake_browser_server.py.
+From frontend, build, serve dist/mediprofit-frontend/browser on 4211, then run:
+  node scripts/test-patient-intake.cjs
+Browser checks use the existing Playwright installation and Chrome channel.
+
+LIMITS AND SAFETY
+No known unresolved failure remains in the tested Part 1 workflow.
+Reported ages remain reported values with a reference date; the UI does not pretend
+that they are exact birth dates or silently increment them as if DOB were known.
+Legacy consumers still receive first_name/last_name; mobile lookup clients must allow
+null max_patients_allowed and fetch detail after selecting a compact match.
+No commit, push, deployment, database reset, auth uniqueness change or app-config edit.
+The pre-existing untracked Hospital.code-workspace was preserved.

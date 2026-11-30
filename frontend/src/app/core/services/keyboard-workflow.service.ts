@@ -46,6 +46,7 @@ export class KeyboardWorkflowService {
   private readonly handleKeydown = (event: KeyboardEvent): void => {
     const target = event.target instanceof HTMLElement ? event.target : null;
     if (!target) return;
+    if (target.closest("[data-patient-intake], [data-journey-dialog], [data-payment-entry], [data-invoice-items]")) return;
     if (event.key === 'Enter' && target.closest('[data-native-enter]')) return;
 
     if (event.key === 'Escape') {

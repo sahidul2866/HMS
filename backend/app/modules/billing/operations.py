@@ -106,7 +106,7 @@ class BillingOperations:
         self.db.execute(select(User.id).where(User.id==actor.id).with_for_update())
         payment_ids=select(BillingCashHandoverEntry.payment_id).where(BillingCashHandoverEntry.payment_id.is_not(None))
         refund_ids=select(BillingCashHandoverEntry.refund_id).where(BillingCashHandoverEntry.refund_id.is_not(None))
-        payments=list(self.db.scalars(self.scoped(select(BillingPayment).where(BillingPayment.collected_by_user_id==actor.id,BillingPayment.payment_method=='cash',BillingPayment.id.notin_(payment_ids)),BillingPayment,actor)))
+        payments=list(self.db.scalars(self.scoped(select(BillingPayment).where(BillingPayment.collected_by_user_id==actor.id,BillingPayment.payment_method=='cash',BillingPayment.status=='settled',BillingPayment.id.notin_(payment_ids)),BillingPayment,actor)))
         # Cash custody follows the actual recorded refund payout method.
         refunds=list(self.db.scalars(self.scoped(select(BillingRefund).where(BillingRefund.refunded_by_user_id==actor.id,BillingRefund.amount>0,BillingRefund.id.notin_(refund_ids)),BillingRefund,actor)))
         refunds=[r for r in refunds if r.payment_method=='cash']

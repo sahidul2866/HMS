@@ -1,3 +1,4 @@
+import { AppointmentConfirmationComponent } from '../../components/appointment-confirmation/appointment-confirmation.component';
 import { CommonModule } from '@angular/common';
 import { Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -15,11 +16,13 @@ import { AppointmentsService } from '../../services/appointments.service';
 @Component({
   selector: 'app-appointments-overview',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule],
+  imports: [AppointmentConfirmationComponent, CommonModule, FormsModule, ReactiveFormsModule],
   templateUrl: './appointments-overview.component.html',
   styleUrls: ['./appointments-overview.component.scss'],
 })
 export class AppointmentsOverviewComponent {
+  journeyAppointmentId = "";
+
   private readonly appointmentsService = inject(AppointmentsService);
   private readonly doctorDirectoryService = inject(DoctorDirectoryService);
   private readonly notificationService = inject(NotificationService);
@@ -52,6 +55,7 @@ export class AppointmentsOverviewComponent {
   constructor() {
     this.doctorDirectoryService.listDoctors().subscribe((doctors) => (this.doctors = doctors));
     this.route.queryParamMap.subscribe(params => {
+      this.journeyAppointmentId = params.get('confirmation') || '';
       this.requestedAppointmentId = params.get('appointmentId') || '';
       const selected = this.appointments.find(item => item.id === this.requestedAppointmentId);
       if (selected) this.selectAppointment(selected);

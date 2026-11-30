@@ -1,5 +1,6 @@
+import { PatientIntakeComponent } from '../../../patients/components/patient-intake/patient-intake.component';
 import { CommonModule } from '@angular/common';
-import { Component, inject, OnDestroy } from '@angular/core';
+import { Component, ViewChild, inject, OnDestroy } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { debounceTime, distinctUntilChanged, finalize, Subscription } from 'rxjs';
@@ -9,7 +10,7 @@ import { DoctorDirectoryService } from '../../../../core/services/doctor-directo
 import { NotificationService } from '../../../../core/services/notification.service';
 import { PatientContextPanelComponent } from '../../../../shared/components/patient-context-panel/patient-context-panel.component';
 import { FormValidationUi } from '../../../../shared/utils/form-validation';
-import { CreatePatientPayload, Patient, PatientLookupResult } from '../../../patients/models/patient.models';
+import { Patient, PatientLookupResult } from '../../../patients/models/patient.models';
 import { PatientService } from '../../../patients/services/patient.service';
 import { DoctorSlotAvailability } from '../../../appointments/models/appointment.models';
 import { AppointmentsService } from '../../../appointments/services/appointments.service';
@@ -21,11 +22,12 @@ type PatientSearchContext = 'lookup' | 'phone' | 'email' | null;
 @Component({
   selector: 'app-opd-register',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule, PatientContextPanelComponent],
+  imports: [PatientIntakeComponent, CommonModule, FormsModule, ReactiveFormsModule, PatientContextPanelComponent],
   templateUrl: './opd-register.component.html',
   styleUrls: ['./opd-register.component.scss'],
 })
 export class OPDRegisterComponent implements OnDestroy {
+  @ViewChild(PatientIntakeComponent) intake?: PatientIntakeComponent;
   private readonly fb = inject(FormBuilder);
   private readonly opdService = inject(OPDService);
   private readonly patientService = inject(PatientService);
@@ -60,7 +62,7 @@ export class OPDRegisterComponent implements OnDestroy {
   readonly form = this.fb.group({
     patient_id: [''],
     first_name: ['', Validators.required],
-    last_name: ['', Validators.required],
+    last_name: [''],
     phone: [''],
     email: ['', Validators.email],
     gender: [''],
@@ -119,6 +121,11 @@ export class OPDRegisterComponent implements OnDestroy {
       this.patientSearchResults = results;
       this.activePatientSearchContext = results.length ? context : null;
     });
+  }
+
+  intakeReady(patient: PatientLookupResult): void {
+    this.applyPatient(patient);
+    setTimeout(() => document.querySelector<HTMLInputElement>('[formControlName="visit_date"]')?.focus());
   }
 
   applyPatient(result: PatientLookupResult): void {
@@ -397,7 +404,7 @@ export class OPDRegisterComponent implements OnDestroy {
   }
 
   hasUnsavedChanges(): boolean {
-    return !this.completed && !this.saving && (this.form.dirty || this.patientLookupControl.dirty || !!this.selectedSlot);
+    return !this.completed && !this.saving && (!!this.intake?.form.dirty || this.form.dirty || this.patientLookupControl.dirty || !!this.selectedSlot);
   }
 
   resetPage(): void {
@@ -409,6 +416,8 @@ export class OPDRegisterComponent implements OnDestroy {
   }
 
   submit(): void {
+    if (!this.form.getRawValue().patient_id) { this.notificationService.warning('Select or register a patient first using Continue to visit.'); return; }
+
     this.submitted = true;
     if (this.form.invalid || this.saving) {
       this.form.markAllAsTouched();
@@ -458,35 +467,7 @@ export class OPDRegisterComponent implements OnDestroy {
       });
     };
 
-    if (value.patient_id) {
-      createVisit(value.patient_id);
-      return;
-    }
-
-    if (!value.phone?.trim() || value.phone.trim().replace(/\D/g, '').length < 6) {
-      this.saving = false;
-      this.notificationService.warning('A valid mobile number is required for a new patient.');
-      return;
-    }
-
-    const patientPayload: CreatePatientPayload = {
-      first_name: value.first_name ?? '',
-      last_name: value.last_name ?? '',
-      phone: value.phone.trim(),
-      email: value.email || null,
-      gender: value.gender || null,
-      date_of_birth: value.date_of_birth || null,
-      address: value.address || null,
-      emergency_contact_name: value.emergency_contact_name || null,
-      emergency_contact_phone: value.emergency_contact_phone || null,
-    };
-
-    this.patientService.create(patientPayload).subscribe({
-      next: (patient) => createVisit(patient.id),
-      error: () => {
-        this.saving = false;
-      },
-    });
+    createVisit(value.patient_id!);
   }
 
   get hasExistingPatientSelection(): boolean {

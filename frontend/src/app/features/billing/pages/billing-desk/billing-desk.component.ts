@@ -1,3 +1,7 @@
+import { SplitPaymentComponent } from '../../components/split-payment.component';
+import { AppointmentHandoverComponent } from '../../../appointments/components/appointment-handover.component';
+import { AppointmentJourneyService } from '../../../appointments/services/appointment-journey.service';
+import { AppointmentConfirmationComponent } from '../../../appointments/components/appointment-confirmation/appointment-confirmation.component';
 import { CommonModule } from '@angular/common';
 import { Component, ElementRef, ViewChild, inject } from '@angular/core';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
@@ -24,11 +28,19 @@ import { BillingServiceApi } from '../../services/billing.service';
 @Component({
   selector: 'app-billing-desk',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, FormsModule],
+  imports: [SplitPaymentComponent, AppointmentHandoverComponent, AppointmentConfirmationComponent, CommonModule, ReactiveFormsModule, FormsModule],
   templateUrl: './billing-desk.component.html',
   styleUrls: ['./billing-desk.component.scss'],
 })
 export class BillingDeskComponent {
+  @ViewChild(SplitPaymentComponent) splitPayment?: SplitPaymentComponent;
+  private paymentRequestId:string=crypto.randomUUID();
+  get pendingAmount():number{return (this.latestInvoice?.payments || []).filter(p=>p.status==='pending').reduce((sum,p)=>sum+Number(p.amount),0);}
+  resolvePayment(paymentId:string,status:string):void{if(!this.latestInvoice)return;const reason=window.prompt(status==='settled'?'Confirm funds received / cheque cleared. Enter verification reason:':'Enter reason for failed payment:');if(!reason||reason.trim().length<3)return;this.billingService.resolvePayment(this.latestInvoice.id,paymentId,status,reason).subscribe(invoice=>{this.latestInvoice=invoice;this.loadInvoices();this.journey.invoiceConfirmation(invoice.id).subscribe(data=>{if(data?.serial_confirmed)this.journeyAppointmentId=data.appointment_id;});});}
+
+  journeyAppointmentId = "";
+  private readonly journey = inject(AppointmentJourneyService);
+
   private static readonly STATE_KEY = 'ui-state:billing:desk';
   private readonly fb = inject(FormBuilder);
   private readonly billingService = inject(BillingServiceApi);
@@ -108,6 +120,7 @@ export class BillingDeskComponent {
       const shouldPrint = params.get('printInvoice') === '1';
       if (invoiceId) {
         this.loadInvoiceDetail(invoiceId, shouldPrint);
+        if (params.get("confirmSerial") === "1") this.journey.invoiceConfirmation(invoiceId).subscribe(data => { if (data?.serial_confirmed) this.journeyAppointmentId = data.appointment_id; });
       }
     });
     this.invoiceFilterForm.valueChanges.subscribe(() => this.persistState());
@@ -235,7 +248,7 @@ export class BillingDeskComponent {
 
   get paymentMethodSummary(): Array<{ label: string; value: string }> {
     const map = new Map<string, number>();
-    for (const payment of this.latestInvoice?.payments || []) {
+    for (const payment of (this.latestInvoice?.payments || []).filter(p=>!p.status || p.status==="settled")) {
       map.set(payment.payment_method, (map.get(payment.payment_method) || 0) + Number(payment.amount || 0));
     }
     return [...map.entries()].map(([label, value]) => ({ label: this.formatStatus(label), value: this.formatCurrency(value) }));
@@ -310,7 +323,7 @@ export class BillingDeskComponent {
       )
       .join('');
     const paymentProofRows = (invoice.payments ?? []).length
-      ? `<tr><td colspan="5"><b>Received :</b> ${(invoice.payments ?? []).map((payment) => escapePrintHtml(`${this.formatStatus(payment.payment_method)}${payment.payment_provider ? ' ' + this.paymentProviderLabel(payment.payment_provider) : ''}${payment.reference_number ? ' ref ' + payment.reference_number : ''} ${this.formatCurrency(payment.amount)}`)).join('; ')}</td></tr>`
+      ? `<tr><td colspan="5"><b>Payment records :</b> ${(invoice.payments ?? []).map((payment) => escapePrintHtml(`${payment.status || 'settled'}: ${payment.receipt_number} ${this.formatStatus(payment.payment_method)}${payment.payment_provider ? ' ' + this.paymentProviderLabel(payment.payment_provider) : ''}${payment.reference_number ? ' ref ' + payment.reference_number : ''} ${this.formatCurrency(payment.amount)}`)).join('; ')}</td></tr>`
       : '';
     const summaryDiscountRows = `
       ${itemDiscountAmount > 0 ? `<tr><td colspan="4" style="text-align:right;"><b>Item Discount</b></td><td>${this.formatCurrency(itemDiscountAmount)}</td></tr>` : ''}
@@ -475,6 +488,7 @@ export class BillingDeskComponent {
 
   loadInvoiceDetail(invoiceId: string, openPreview = false): void {
     this.billingService.getInvoice(invoiceId).subscribe((invoice) => {
+      if(this.latestInvoice?.id!==invoice.id){this.splitPayment?.reset();this.paymentRequestId=sessionStorage.getItem("billing.payment.request."+invoice.id)||crypto.randomUUID();}
       this.latestInvoice = invoice;
       this.invoicePanel=this.isDueMode?'transactions':'summary';
       this.editReason='';this.editNote=invoice.note||'';this.editDiscount=Number(invoice.discount_percentage);this.editType=invoice.billing_type_id||'';
@@ -494,29 +508,17 @@ export class BillingDeskComponent {
   }
 
   collectPayment(): void {
-    if (!this.latestInvoice || this.latestInvoice.status === 'void' || this.collectingPayment || this.paymentForm.invalid) {
-      return;
-    }
-
-    const raw = this.paymentForm.getRawValue();
-    const method = raw.payment_method ?? 'cash';
-    const reference = (raw.reference_number ?? '').trim();
-    if (method !== 'cash' && !reference) {
-      this.notificationService.warning(method === 'mobile_banking' ? 'Enter the mobile banking transaction ID (TrxID).' : method === 'card' ? 'Enter the card approval code.' : 'Enter the transfer or cheque number.');
-      return;
-    }
-    this.collectingPayment = true;
-    this.billingService
-      .collectPayment(this.latestInvoice.id, {
-        amount: Number(raw.amount ?? 0),
-        payment_method: method,
-        payment_provider: method === 'mobile_banking' ? raw.payment_provider || null : null,
-        reference_number: method === 'cash' ? null : reference,
-        note: raw.note?.trim() || null,
-      })
+    if(!this.latestInvoice||this.collectingPayment||!this.splitPayment?.payments.length)return;
+    const violation=this.splitPayment.validation();if(violation){this.notificationService.warning(violation);return;}
+    sessionStorage.setItem("billing.payment.request."+this.latestInvoice.id,this.paymentRequestId);
+    this.collectingPayment=true;
+    this.billingService.collectBatch(this.latestInvoice.id,this.paymentRequestId,this.splitPayment.payments)
       .subscribe({
         next: (invoice) => {
           this.collectingPayment = false;
+          sessionStorage.removeItem("billing.payment.request."+invoice.id);
+          this.paymentRequestId=crypto.randomUUID();this.splitPayment?.reset();
+          this.journey.invoiceConfirmation(invoice.id).subscribe(data => { if (data?.serial_confirmed) this.journeyAppointmentId = data.appointment_id; });
           this.latestInvoice = invoice;
           this.syncPaymentForm(invoice);
           this.syncRefundForm(invoice);

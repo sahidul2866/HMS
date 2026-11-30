@@ -254,3 +254,5 @@
     <button type="button" class="assistant-send" (click)="send()" [disabled]="loading || !input.trim()">Send</button>
   </footer>
 </div>
+
+<app-appointment-confirmation *ngIf="journeyAppointmentId" [appointmentId]="journeyAppointmentId" (closed)="journeyAppointmentId = ''"></app-appointment-confirmation>

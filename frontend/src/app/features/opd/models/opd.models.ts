@@ -21,6 +21,7 @@ export interface OPDVisitOrder {
 }
 
 export interface OPDVisit {
+  source_appointment_id?: string | null;
   id: string;
   visit_number: string;
   visit_date: string;

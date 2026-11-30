@@ -1,7 +1,8 @@
+import { AppointmentConfirmationComponent } from '../../../appointments/components/appointment-confirmation/appointment-confirmation.component';
 import { CommonModule } from '@angular/common';
 import { afterNextRender, Component, DestroyRef, ElementRef, inject, Injector, ViewChild } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { finalize, Subscription } from 'rxjs';
 import { DialogDirective } from '../../../../shared/directives/dialog.directive';
 
@@ -94,11 +95,13 @@ interface PatientPreferences {
 @Component({
   selector: 'app-patient-portal',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule, DialogDirective],
+  imports: [AppointmentConfirmationComponent, CommonModule, FormsModule, ReactiveFormsModule, DialogDirective],
   templateUrl: './patient-portal.component.html',
   styleUrls: ['./patient-portal.component.scss'],
 })
 export class PatientPortalComponent {
+  journeyAppointmentId = "";
+
   private readonly portalService = inject(PatientPortalService);
   private readonly botService = inject(PatientBotService);
   private readonly fb = inject(FormBuilder);
@@ -226,6 +229,8 @@ export class PatientPortalComponent {
     { id: 'request', name: 'Link family member', relation: 'Child, parent or spouse', status: 'Approval required' },
   ];
 
+  private readonly route = inject(ActivatedRoute);
+
   constructor() {
     this.destroyRef.onDestroy(() => this.slotsRequest?.unsubscribe());
     const user = this.sessionService.snapshot.user;
@@ -238,6 +243,12 @@ export class PatientPortalComponent {
     this.form.controls.slot_date.valueChanges.subscribe(() => this.loadSlots());
     this.loadPortal();
     this.loadBotSettings();
+    this.route.queryParamMap.subscribe(params => {
+      const tab = params.get("tab");
+      if (tab === "billing" || tab === "appointments") this.setTab(tab);
+      const reference = params.get("appointmentReference");
+      if (reference) this.portalMessage = `Show appointment ${reference} at the Billing Desk to complete payment. / বিলিং কাউন্টারে ${reference} নম্বরটি দেখিয়ে পরামর্শ ফি পরিশোধ করুন।`;
+    });
   }
 
   retryPortal(): void {
@@ -322,12 +333,10 @@ export class PatientPortalComponent {
   }
 
   showBookingDetails(appointment: PatientAppointment): void {
+    this.journeyAppointmentId = appointment.id;
     this.bookingConfirmation = appointment;
     this.setTab('appointments');
-    afterNextRender(() => {
-      this.bookingReceipt?.nativeElement.focus();
-      this.bookingReceipt?.nativeElement.scrollIntoView({ block: 'start' });
-    }, { injector: this.injector });
+
   }
 
   get confirmationDoctor(): User | null {

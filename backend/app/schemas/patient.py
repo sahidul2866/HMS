@@ -1,20 +1,55 @@
 from datetime import date, datetime
 from uuid import UUID
+from typing import Literal
+from zoneinfo import ZoneInfo
 
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, model_validator
 
 
 class PatientCreate(BaseModel):
     branch_id: UUID | None = None
-    first_name: str = Field(min_length=2, max_length=100)
-    last_name: str = Field(min_length=2, max_length=100)
-    phone: str = Field(min_length=6, max_length=30)
+    first_name: str = Field(default="", max_length=200)
+    full_name: str | None = Field(default=None, max_length=200)
+    last_name: str = Field(default="", max_length=100)
+    phone: str = Field(pattern=r"^01[0-9]{9}$")
     email: EmailStr | None = None
     gender: str | None = None
     date_of_birth: date | None = None
     address: str | None = None
     emergency_contact_name: str | None = None
     emergency_contact_phone: str | None = None
+    reported_age_value: int | None = Field(default=None, ge=0, strict=True)
+    reported_age_unit: Literal["years", "months", "days"] | None = None
+    registration_request_id: UUID | None = None
+
+    @model_validator(mode="after")
+    def validate_registration(self):
+        today = datetime.now(ZoneInfo("Asia/Dhaka")).date()
+        if self.full_name is not None:
+            self.full_name = " ".join(self.full_name.split())
+            self.first_name, self.last_name = self.full_name, ""
+            if not self.gender or self.gender.lower() not in {"male", "female", "other", "others"}:
+                raise ValueError("Select a gender")
+        self.first_name = self.first_name.strip()
+        self.last_name = self.last_name.strip()
+        if not self.first_name:
+            raise ValueError("Full name is required")
+        if (self.reported_age_value is None) != (self.reported_age_unit is None):
+            raise ValueError("Provide both reported age and its unit")
+        if self.reported_age_value is not None:
+            if self.reported_age_value > {"years": 130, "months": 1560, "days": 47483}[self.reported_age_unit]:
+                raise ValueError("Age must not exceed 130 years")
+        if self.date_of_birth:
+            born = self.date_of_birth
+            years = today.year - born.year - ((today.month, today.day) < (born.month, born.day))
+            if born > today or years > 130:
+                raise ValueError("Date of birth must be within the past 130 years")
+            if self.reported_age_value is not None:
+                actual = {"years": years, "months": (today.year-born.year)*12+today.month-born.month-(today.day<born.day), "days": (today-born).days}[self.reported_age_unit]
+                if actual != self.reported_age_value:
+                    raise ValueError("Age conflicts with date of birth; correct one before continuing")
+        return self
+
 
 
 class PatientRead(BaseModel):
@@ -30,6 +65,10 @@ class PatientRead(BaseModel):
     address: str | None = None
     emergency_contact_name: str | None = None
     emergency_contact_phone: str | None = None
+    reported_age_value: int | None = None
+    reported_age_unit: str | None = None
+    age_reference_date: date | None = None
+
 
     model_config = {"from_attributes": True}
 
@@ -66,13 +105,26 @@ class PatientLookupResult(PatientRead):
     full_name: str
 
 
+class PatientMobileMatch(BaseModel):
+    id: UUID
+    patient_number: str
+    first_name: str
+    last_name: str
+    full_name: str
+    gender: str | None = None
+    date_of_birth: date | None = None
+    reported_age_value: int | None = None
+    reported_age_unit: str | None = None
+    age_reference_date: date | None = None
+
+
 class PatientMobileLookupRead(BaseModel):
     mobile: str
     normalized_mobile: str
-    max_patients_allowed: int
+    max_patients_allowed: int | None = None
     current_patient_count: int
     can_add_more: bool
-    patients: list[PatientLookupResult]
+    patients: list[PatientMobileMatch]
 
 
 class PatientHistoryOrderRead(BaseModel):

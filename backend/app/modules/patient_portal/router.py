@@ -49,3 +49,10 @@ def update_patient_appointment_status(
     db: Session = Depends(get_db),
 ) -> PatientAppointmentRead:
     return PatientPortalService(db).update_appointment_status(appointment_id, payload.status, user)
+
+
+@router.get("/appointments/{appointment_id}/confirmation")
+def patient_appointment_confirmation(appointment_id: UUID, user=Depends(get_current_patient_account_or_superadmin_demo), db: Session = Depends(get_db)):
+    from app.modules.appointments.journey import AppointmentJourney
+    patient_id=PatientPortalService(db)._require_patient_account(user)
+    return AppointmentJourney(db).confirmation(appointment_id,user,patient_id=patient_id)

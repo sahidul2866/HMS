@@ -76,6 +76,8 @@ class BillingInvoiceItemCreate(BaseModel):
 
 
 class BillingInvoiceCreate(BaseModel):
+    request_id: UUID | None = None
+    initial_payments: list["BillingPaymentCreate"] = Field(default_factory=list,max_length=6)
     branch_id: UUID | None = None
     patient_id: UUID
     source_opd_visit_id: UUID | None = None
@@ -243,17 +245,42 @@ class BillingInvoiceVoidRequest(BaseModel):
 
 
 class BillingPaymentCreate(BaseModel):
+    @model_validator(mode="before")
+    @classmethod
+    def default_unconfirmed(cls,data):
+        if isinstance(data,dict) and 'status' not in data and data.get('payment_method') in {'cheque','bangla_qr'}:
+            data={**data,'status':'pending'}
+        return data
     model_config = {"str_strip_whitespace": True}
-    amount: Decimal = Field(gt=0)
-    payment_method: str = Field(pattern="^(cash|card|mobile_banking|bank_transfer)$")
-    # Mobile banking: provider (bkash, nagad, rocket, upay, other) and TrxID. Card: approval code. Bank: cheque / transfer reference.
-    payment_provider: str | None = Field(default=None, max_length=30)
-    reference_number: str | None = Field(default=None, max_length=80)
-    note: str | None = None
+    request_id: UUID | None = None
+    amount: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
+    payment_method: str = Field(pattern="^(cash|card|mobile_banking|bangla_qr|bank_transfer|cheque)$")
+    payment_provider: str | None = Field(default=None,max_length=30)
+    reference_number: str | None = Field(default=None,max_length=80)
+    status: str = Field(default="settled",pattern="^(settled|pending)$")
+    cash_received: Decimal | None = Field(default=None,ge=0,max_digits=12,decimal_places=2)
+    bank_account_id: UUID | None = None
+    bank_name: str | None = Field(default=None,max_length=100)
+    cheque_date: date | None = None
+    transfer_date: date | None = None
+    note: str | None = Field(default=None,max_length=500)
     received_at: datetime | None = None
 
 
+class BillingPaymentBatch(BaseModel):
+    request_id: UUID
+    payments: list[BillingPaymentCreate] = Field(min_length=1,max_length=6)
+
+
+class BillingPaymentStatusUpdate(BaseModel):
+    status: str = Field(pattern="^(settled|failed)$")
+    reason: str = Field(min_length=3,max_length=500)
+
+
 class BillingPaymentRead(BaseModel):
+    status: str = "settled"
+    payment_details: dict | None = None
+    settled_at: datetime | None = None
     id: UUID
     invoice_id: UUID
     patient_id: UUID
@@ -432,3 +459,5 @@ class BillingHandoverCreate(BaseModel):
 class BillingHandoverAccept(BaseModel):
     model_config = {"str_strip_whitespace": True}
     note: str = Field(min_length=3, max_length=1000)
+
+BillingInvoiceCreate.model_rebuild()

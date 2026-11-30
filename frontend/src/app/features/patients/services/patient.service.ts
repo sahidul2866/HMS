@@ -48,7 +48,7 @@ export class PatientService extends ApiBaseService {
 
   lookupByMobile(mobile: string): Observable<PatientMobileLookup> {
     const params = new URLSearchParams({ mobile });
-    return this.cache.get(`patients:mobile:${mobile}`, () => this.http.get<PatientMobileLookup>(this.url(`/patients/by-mobile?${params.toString()}`)));
+    return this.http.get<PatientMobileLookup>(this.url(`/patients/by-mobile?${params.toString()}`));
   }
 
   get(patientId: string): Observable<Patient> {

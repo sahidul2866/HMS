@@ -1032,7 +1032,7 @@ class StaffBotService:
             stmt = stmt.where(BillingInvoice.branch_id == branch_id)
         count = int(self.db.scalar(stmt) or 0)
 
-        collected_stmt = select(func.coalesce(func.sum(BillingPayment.amount), 0)).where(cast(BillingPayment.received_at, Date) == today)
+        collected_stmt = select(func.coalesce(func.sum(BillingPayment.amount), 0)).where(BillingPayment.status == "settled", cast(BillingPayment.received_at, Date) == today)
         if branch_id:
             collected_stmt = collected_stmt.where(BillingPayment.branch_id == branch_id)
         collected = float(self.db.scalar(collected_stmt) or 0)
@@ -1091,7 +1091,7 @@ class StaffBotService:
         opd_stmt = select(func.count(OPDVisit.id)).where(OPDVisit.visit_date == today)
         apt_stmt = select(func.count(Appointment.id)).where(cast(Appointment.appointment_at, Date) == today)
         due_stmt = select(func.coalesce(func.sum(BillingInvoice.due_amount), 0)).where(BillingInvoice.status == "posted")
-        collection_stmt = select(func.coalesce(func.sum(BillingPayment.amount), 0)).where(cast(BillingPayment.received_at, Date) == today)
+        collection_stmt = select(func.coalesce(func.sum(BillingPayment.amount), 0)).where(BillingPayment.status == "settled", cast(BillingPayment.received_at, Date) == today)
         occupied_stmt = select(func.count(IPDBed.id)).where(IPDBed.status.in_(["occupied", "booked"]))
         bed_total_stmt = select(func.count(IPDBed.id))
         low_stock_stmt = select(func.count(PharmacyMedicine.id)).where(PharmacyMedicine.stock_quantity <= PharmacyMedicine.reorder_level)
@@ -1154,7 +1154,7 @@ class StaffBotService:
             BillingInvoice.status == "posted",
             cast(BillingInvoice.created_at, Date) >= start_date,
         )
-        collected_stmt = select(func.coalesce(func.sum(BillingPayment.amount), 0)).where(cast(BillingPayment.received_at, Date) >= start_date)
+        collected_stmt = select(func.coalesce(func.sum(BillingPayment.amount), 0)).where(BillingPayment.status == "settled", cast(BillingPayment.received_at, Date) >= start_date)
         due_stmt = select(func.coalesce(func.sum(BillingInvoice.due_amount), 0)).where(BillingInvoice.status == "posted")
         if actor.branch_id:
             billed_stmt = billed_stmt.where(BillingInvoice.branch_id == actor.branch_id)
@@ -1265,6 +1265,7 @@ class StaffBotService:
         self.db.commit()
         return StaffBotResponse(
             conversation_id=conversation.id,
+            appointment_id=created.id,
             message=f"OPD appointment booked successfully. {created.appointment_number} at {created.appointment_at.isoformat()} with {created.doctor_name}.",
             intent="opd_booking",
             source_module="Appointment / OPD Module",
@@ -1276,7 +1277,7 @@ class StaffBotService:
                 StaffBotDetailRow(label="Doctor", value=created.doctor_name),
                 StaffBotDetailRow(label="Time", value=created.appointment_at.isoformat()),
             ],
-            next_action="Open Appointments list to confirm or check-in.",
+            next_action="Complete the full consultation fee payment at Billing. Booking alone does not confirm a serial. Check in on arrival, then complete nursing assessment.",
             quick_replies=["Show today's appointments", "Show OPD summary today", "Book another OPD appointment"],
         )
 

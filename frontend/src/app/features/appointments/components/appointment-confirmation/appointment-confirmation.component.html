@@ -1,0 +1,53 @@
+<dialog #dialog data-journey-dialog aria-labelledby="confirmation-title" (cancel)="$event.preventDefault(); close()">
+  <header><h2 id="confirmation-title">{{confirmedSerial ? 'Consultation serial / পরামর্শের সিরিয়াল' : 'Appointment details / অ্যাপয়েন্টমেন্টের তথ্য'}}</h2><button type="button" class="ghost-btn" (click)="close()">Close / বন্ধ করুন</button></header>
+  @if(loading){<p role="status">Loading confirmed details… / নিশ্চিত তথ্য লোড হচ্ছে…</p>}
+  @if(error){<p class="error" role="alert">{{error}}</p>@if(!data){<button class="secondary-btn" type="button" (click)="load()">Retry / আবার চেষ্টা করুন</button>}}
+  @if(data; as d){
+    <div class="slip-content">
+      <h3>{{d.branch_name || 'Hospital / হাসপাতাল'}}</h3><p>{{d.location || 'Please confirm location with Information Desk / তথ্যকেন্দ্রে ঠিকানা নিশ্চিত করুন'}}</p>
+      @if(d.hospital_phone){<p>Contact / যোগাযোগ: {{d.hospital_phone}}</p>}
+      @if(confirmedSerial){
+        <div class="bilingual" aria-live="polite">
+          <div lang="en"><p>Your consultation billing has been completed successfully.</p><p class="serial">Your consultation serial number is: {{d.serial_number}}</p><p>Please proceed to the Nursing Desk for your initial health assessment and vital signs measurement before your doctor consultation.</p><p>Please arrive or check in at the hospital as instructed.</p></div>
+          <div lang="bn"><p>আপনার ডাক্তারের পরামর্শ ফি-এর বিলিং সফলভাবে সম্পন্ন হয়েছে।</p><p class="serial">আপনার সিরিয়াল নম্বর: {{d.serial_number}}</p><p>ডাক্তারের পরামর্শ গ্রহণের পূর্বে প্রাথমিক স্বাস্থ্য পরীক্ষা ও ভাইটাল সাইন পরিমাপের জন্য অনুগ্রহ করে নার্সিং কাউন্টারে যোগাযোগ করুন।</p><p>নির্ধারিত নির্দেশনা অনুযায়ী হাসপাতালে উপস্থিত হয়ে চেক-ইন করুন।</p></div>
+        </div>
+      } @else if(d.appointment_status !== 'cancelled' && d.appointment_status !== 'completed'){
+        <div class="bilingual">
+          <div lang="en"><p>Your appointment has been booked successfully.</p><p>Please proceed to the Billing Desk to complete your consultation billing. Your consultation serial number will be confirmed once the required billing process is completed.</p><p>Booking an appointment does not automatically confirm your consultation serial.</p><p>For assistance, please contact our hospital customer service or Information Desk.</p></div>
+          <div lang="bn"><p>আপনার অ্যাপয়েন্টমেন্ট সফলভাবে বুক করা হয়েছে।</p><p>ডাক্তারের পরামর্শ ফি-এর বিলিং সম্পন্ন করতে অনুগ্রহ করে বিলিং কাউন্টারে যোগাযোগ করুন। প্রয়োজনীয় বিলিং প্রক্রিয়া সম্পন্ন হওয়ার পর আপনার সিরিয়াল নম্বর নিশ্চিত করা হবে।</p><p>শুধুমাত্র অ্যাপয়েন্টমেন্ট বুক করার মাধ্যমে আপনার সিরিয়াল নম্বর নিশ্চিত হবে না।</p><p>যেকোনো সহায়তার জন্য হাসপাতালের কাস্টমার সার্ভিস অথবা তথ্যকেন্দ্রে যোগাযোগ করুন।</p></div>
+        </div>
+      }
+      <dl>
+        <dt>Patient / রোগী</dt><dd>{{d.patient_name}}</dd><dt>Patient ID / রোগীর আইডি</dt><dd>{{d.patient_number}}</dd>
+        <dt>Appointment reference / অ্যাপয়েন্টমেন্ট নম্বর</dt><dd>{{d.appointment_number}}</dd>
+        <dt>Doctor / ডাক্তার</dt><dd>{{d.doctor_name}}</dd><dt>Department & specialization / বিভাগ ও বিশেষজ্ঞতা</dt><dd>{{d.department}} @if(d.specialization){ · {{d.specialization}}}</dd>
+        <dt>Date & slot (Bangladesh time) / তারিখ ও সময়</dt><dd>{{time(d.appointment_at)}} — {{time(d.slot_end_at)}}</dd>
+        <dt>Consultation fee / পরামর্শ ফি</dt><dd>{{money(d.consultation_fee)}}</dd>
+        <dt>Appointment status / অ্যাপয়েন্টমেন্টের অবস্থা</dt><dd>{{status(d.appointment_status)}}</dd>
+        <dt>Billing / বিলিং</dt><dd>{{status(d.billing_status)}}</dd><dt>Payment / পেমেন্ট</dt><dd>{{status(d.payment_status)}}</dd>
+        <dt>Serial / সিরিয়াল</dt><dd>{{d.serial_number || 'Not assigned / বরাদ্দ হয়নি'}}</dd><dt>Queue status / সিরিয়ালের অবস্থা</dt><dd>{{status(d.queue_status)}}</dd>
+        <dt>Attendance / উপস্থিতি</dt><dd>{{status(d.attendance_status)}}</dd>
+        @if(d.invoice_id){
+          <dt>Invoice / বিল নম্বর</dt><dd>{{d.invoice_number}}</dd><dt>Total billed / মোট বিল</dt><dd>{{money(d.total_amount)}}</dd>
+          <dt>Paid / পরিশোধিত</dt><dd>{{money(d.paid_amount)}}</dd><dt>Outstanding / বাকি</dt><dd>{{money(d.due_amount)}}</dd>
+          <dt>Payment receipts / পেমেন্ট রসিদ</dt><dd>{{d.receipt_references.join(', ') || 'No receipt issued / রসিদ দেওয়া হয়নি'}}</dd>
+        }
+      </dl>
+      <div #barcode class="barcode" aria-label="Appointment barcode"></div>
+      @if(!d.serial_confirmed && d.appointment_status !== 'cancelled') {<p>Full consultation payment is required for serial confirmation. / সিরিয়াল নিশ্চিত করতে পরামর্শ ফি সম্পূর্ণ পরিশোধ করতে হবে।</p>}
+      @if(d.nursing_assessed){<p>Nursing assessment completed. Follow the doctor queue instructions. / নার্সিং মূল্যায়ন সম্পন্ন হয়েছে। ডাক্তারের সিরিয়ালের নির্দেশনা অনুসরণ করুন।</p>}
+    </div>
+    @if(help){<p role="status" class="help">{{help}}</p>}
+    <footer>
+      @if(!confirmedSerial && (portal || canBill) && d.appointment_status !== 'cancelled'){<button class="primary-btn" type="button" [disabled]="busy" (click)="bill()">Proceed to Billing / বিলিং করুন</button>}
+      <button class="secondary-btn" type="button" (click)="download()">Download Appointment Slip / অ্যাপয়েন্টমেন্ট স্লিপ ডাউনলোড করুন</button>
+      <button class="secondary-btn" type="button" (click)="print()">{{confirmedSerial ? 'Print Serial Slip / সিরিয়াল স্লিপ প্রিন্ট করুন' : 'Print Appointment Slip / অ্যাপয়েন্টমেন্ট স্লিপ প্রিন্ট করুন'}}</button>
+      @if(d.receipt_references.length){<button class="secondary-btn" type="button" (click)="download(true)">Download Receipt / রসিদ ডাউনলোড করুন</button>}
+      @if(confirmedSerial){<button class="secondary-btn" type="button" (click)="load()">View Queue Status / সিরিয়ালের অবস্থা দেখুন</button>}
+      @if(!portal && session.hasPermission('opd.nursing.assess') && d.attendance_status==='present' && confirmedSerial && !d.nursing_assessed){<button class="primary-btn" type="button" (click)="nursing()">Proceed to Nursing / নার্সিং কাউন্টারে যান</button>}
+      <button class="ghost-btn" type="button" (click)="contact()">Contact Hospital / হাসপাতালে যোগাযোগ করুন</button>
+      @if(portal || session.hasPermission('appointment.view')){<button class="ghost-btn" type="button" (click)="viewAppointments()">View My Appointments / আমার অ্যাপয়েন্টমেন্ট দেখুন</button>}
+    </footer>
+    @if(canAssess){<section class="assessment"><label>Vital signs / ভাইটাল সাইন<textarea [(ngModel)]="vitals" rows="3" maxlength="4000"></textarea></label><button class="primary-btn" type="button" [disabled]="busy || vitals.trim().length < 3" (click)="assess()">Complete Nursing Assessment / নার্সিং মূল্যায়ন সম্পন্ন করুন</button></section>}
+  }
+</dialog>

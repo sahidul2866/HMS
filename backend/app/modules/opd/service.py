@@ -65,7 +65,7 @@ class OPDService:
             completed_visits=totals[3],
         )
 
-    def create_visit(self, payload: OPDVisitCreate, actor: User, context: dict[str, str | None], source_appointment_id=None, *, commit: bool = True) -> OPDVisit:
+    def create_visit(self, payload: OPDVisitCreate, actor: User, context: dict[str, str | None], source_appointment_id=None, *, commit: bool = True, defer_arrival: bool = False) -> OPDVisit:
         patient = self.patients.get_patient(payload.patient_id)
         if not patient:
             raise AppException(404, "patient_not_found", "Patient not found")
@@ -111,6 +111,9 @@ class OPDService:
             visit_number=visit_number,
             branch_id=patient.branch_id or actor.branch_id,
             source_appointment_id=source_appointment_id,
+            billing_serial_required=bool(source_appointment_id),
+            attendance_status="not_arrived" if defer_arrival else "present",
+
             consulting_doctor_user_id=consulting_doctor.id if consulting_doctor else None,
             slot_start_at=slot_start_at,
             consultation_fee=consultation_fee,
@@ -121,26 +124,30 @@ class OPDService:
         )
         self.repository.create_visit(visit)
         self.db.flush()
-        QueueService(self.db).ensure_token(
-            QueueTokenCreate(
-                queue_scope="opd",
-                module="opd",
-                service_area="consultation",
-                department_name=visit.department_name,
-                doctor_user_id=visit.consulting_doctor_user_id,
-                patient_id=visit.patient_id,
-                patient_label=patient_label(patient),
-                priority="follow_up" if payload.visit_type.value == "follow_up" else "normal",
-                source_type="opd_visit",
-                source_id=visit.id,
-                visit_id=visit.id,
-                appointment_id=source_appointment_id,
-                due_at=slot_start_at,
-                meta={"visit_type": payload.visit_type.value, "visit_number": visit.visit_number, "entry_type": "appointment" if source_appointment_id else "walk_in"},
-            ),
-            actor,
-            commit=False,
-        )
+        if source_appointment_id:
+            visit.status = "awaiting_billing"
+            visit.queue_status = "not_assigned"
+        else:
+            QueueService(self.db).ensure_token(
+                QueueTokenCreate(
+                    queue_scope="opd",
+                    module="opd",
+                    service_area="consultation",
+                    department_name=visit.department_name,
+                    doctor_user_id=visit.consulting_doctor_user_id,
+                    patient_id=visit.patient_id,
+                    patient_label=patient_label(patient),
+                    priority="follow_up" if payload.visit_type.value == "follow_up" else "normal",
+                    source_type="opd_visit",
+                    source_id=visit.id,
+                    visit_id=visit.id,
+                    appointment_id=source_appointment_id,
+                    due_at=slot_start_at,
+                    meta={"visit_type": payload.visit_type.value, "visit_number": visit.visit_number, "entry_type": "appointment" if source_appointment_id else "walk_in"},
+                ),
+                actor,
+                commit=False,
+            )
         if consulting_doctor and slot_start_at:
             self._create_slot_booking_for_visit(
                 visit=visit,
@@ -164,6 +171,8 @@ class OPDService:
 
     def update_visit(self, visit_id, payload: OPDVisitUpdate, actor: User, context: dict[str, str | None]) -> OPDVisit:
         visit = self.get_visit(visit_id, actor)
+        if visit.billing_serial_required:
+            raise AppException(409, "appointment_billing_started", "Do not change a billed appointment through the visit editor")
         if visit.status not in {"waiting", "billed"}:
             raise AppException(409, "opd_visit_active", "Only a waiting visit can be reassigned or rescheduled")
         previous_doctor_id = visit.consulting_doctor_user_id
@@ -222,6 +231,8 @@ class OPDService:
 
     def update_payment(self, visit_id, payload: OPDVisitPaymentUpdate, actor: User, context: dict[str, str | None]) -> OPDVisit:
         visit = self.get_visit(visit_id, actor)
+        if visit.billing_serial_required:
+            raise AppException(409, "appointment_billing_required", "Collect appointment payments through the consultation invoice")
         visit.consultation_fee = self._money(payload.amount)
         visit.consultation_discount = self._money(payload.discount)
         visit.consultation_total = self._money(payload.amount - payload.discount)
@@ -248,7 +259,13 @@ class OPDService:
 
     def update_status(self, visit_id, status: str, actor: User, context: dict[str, str | None]) -> OPDVisit:
         visit = self.get_visit(visit_id, actor)
+        if visit.billing_serial_required and status in {"in_consultation", "prescribed", "completed"}:
+            if visit.consultation_payment_status != "paid" or visit.attendance_status != "present" or not visit.nursing_assessed_at:
+                raise AppException(409, "consultation_not_ready", "Complete consultation billing, check-in and nursing assessment first")
         transitions = {
+            "awaiting_billing": {"cancelled"},
+            "awaiting_arrival": {"cancelled"},
+            "waiting_nursing": {"cancelled"},
             "waiting": {"in_consultation", "cancelled"},
             "billed": {"in_consultation", "cancelled"},
             "in_consultation": {"prescribed", "completed", "waiting", "cancelled"},

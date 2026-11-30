@@ -534,6 +534,16 @@ class BillingServiceManager:
     def create_invoice(self, payload: BillingInvoiceCreate, actor: User, context: dict[str, str | None], *, commit: bool = True) -> BillingInvoice:
         from app.modules.support_posting.service import lock_branch
         lock_branch(self.db,actor)
+        from app.modules.billing.split_payments import lock_request, fingerprint
+        lock_request(self.db,payload.request_id)
+        request_digest=fingerprint(payload)
+        payload=payload.model_copy(deep=True)
+        if payload.request_id:
+            previous=self.db.scalar(select(BillingInvoice).where(BillingInvoice.request_id==payload.request_id))
+            if previous:
+                self._ensure_branch_scope(previous,actor)
+                if previous.request_hash!=request_digest: raise AppException(409,"invoice_retry_changed","This request already posted an invoice with different details")
+                return self.get_invoice(previous.id,actor)
         if (payload.discount_percentage>0 or (payload.discount_amount or 0)>0 or any(item.discount_percentage>0 or (item.discount_amount or 0)>0 for item in payload.items)) and len((payload.discount_reason or '').strip())<3:
             raise AppException(422,"billing_discount_reason_required","Enter the discount reason or approval reference (at least 3 characters)")
         patient = self._get_patient(payload.patient_id, actor)
@@ -548,6 +558,11 @@ class BillingServiceManager:
             if not source_visit or source_visit.patient_id != patient.id:
                 raise AppException(422, "billing_visit_patient_mismatch", "The OPD visit must belong to the billed patient")
             self._ensure_branch_scope(source_visit, actor)
+            if source_visit.billing_serial_required and payload.billing_stage == "opd":
+                expected = self._consultation_service_for_visit(source_visit, actor)
+                if not expected or len(payload.items) != 1 or payload.items[0].billing_service_id != expected.id or payload.items[0].quantity != 1:
+                    raise AppException(422, "appointment_consultation_required", "Use the appointment's consultation service once; bill other services separately")
+
         if payload.source_ipd_admission_id:
             admission = self.db.scalar(select(IPDAdmission).where(IPDAdmission.id==payload.source_ipd_admission_id).with_for_update())
             if not admission or admission.patient_id != patient.id:
@@ -592,6 +607,7 @@ class BillingServiceManager:
         resolved_items = self._resolve_invoice_items(payload.items, actor)
         preview = self._build_preview(payload.discount_percentage, resolved_items, actor.branch_id, carried, payload.discount_amount)
         invoice = BillingInvoice(
+            request_id=payload.request_id, request_hash=request_digest if payload.request_id else None,
             patient_id=patient.id,
             source_opd_visit_id=payload.source_opd_visit_id,
             source_ipd_admission_id=payload.source_ipd_admission_id,
@@ -824,6 +840,8 @@ class BillingServiceManager:
             detail={"invoice_number": invoice.invoice_number, "patient_id": str(invoice.patient_id)},
             context=context,
         )
+        self._recalculate_invoice_balance(invoice)
+        self._sync_opd_payment(invoice, actor)
         record_event(self.db, invoice, actor, "invoice_created", getattr(payload,"reason",None) or getattr(payload,"discount_reason",None))
         from app.modules.support_posting.service import enroll_invoice
         enroll_invoice(self.db,actor,invoice,carried)
@@ -840,7 +858,7 @@ class BillingServiceManager:
             return None, None
         reference = re.sub(r"\s+", "", payload.reference_number or "").upper()
         provider = (payload.payment_provider or "").strip().lower() or None
-        rules = {"mobile_banking": (6, 30, "mobile banking transaction ID (TrxID)"), "card": (4, 30, "card approval code or last digits"), "bank_transfer": (3, 40, "bank transfer or cheque reference")}
+        rules = {"mobile_banking": (6, 30, "mobile banking transaction ID (TrxID)"), "card": (4, 30, "card approval code or last digits"), "bank_transfer": (3, 40, "bank transfer reference"), "bangla_qr": (3, 40, "Bangla QR transaction reference"), "cheque": (3, 40, "cheque number")}
         low, high, label = rules[method]
         if not reference:
             raise AppException(422, "billing_payment_reference_required", f"Enter the {label}")
@@ -851,6 +869,8 @@ class BillingServiceManager:
                 raise AppException(422, "billing_payment_provider_required", "Choose the mobile banking provider (bKash, Nagad, Rocket, Upay or Other)")
         else:
             provider = None
+        from app.modules.billing.split_payments import lock_request
+        lock_request(self.db, f"payment-reference:{method}:{provider or ''}:{reference}")
         duplicate = self.db.scalar(select(BillingPayment.receipt_number).where(
             BillingPayment.payment_method == method,
             func.coalesce(BillingPayment.payment_provider, "") == (provider or ""),
@@ -860,20 +880,31 @@ class BillingServiceManager:
             raise AppException(409, "billing_payment_reference_used", f"This reference was already recorded on receipt {duplicate}")
         return provider, reference
 
-    def create_payment(self, invoice_id: UUID, payload: BillingPaymentCreate, actor: User, context: dict[str, str | None]) -> BillingInvoice:
+    def create_payment(self, invoice_id: UUID, payload: BillingPaymentCreate, actor: User, context: dict[str, str | None], *, commit: bool = True, batch_hash: str | None = None) -> BillingInvoice:
         from app.modules.support_posting.service import lock_branch
         lock_branch(self.db,actor)
         self.db.execute(select(BillingInvoice.id).where(BillingInvoice.id == invoice_id).with_for_update())
         invoice = self.get_invoice(invoice_id, actor)
-        if invoice.status == "void":
-            raise AppException(409, "billing_invoice_void", "Cannot collect payment for a void invoice")
+        from app.modules.billing.split_payments import fingerprint, lock_request, pending_total, payment_details
+        lock_request(self.db,payload.request_id)
+        digest=batch_hash or fingerprint(payload)
+        if payload.request_id:
+            previous=self.db.scalar(select(BillingPayment).where(BillingPayment.request_id==payload.request_id))
+            if previous:
+                if previous.invoice_id!=invoice.id or previous.request_hash!=digest: raise AppException(409,"payment_retry_changed","This payment request was already used with different details")
+                return invoice
+        if invoice.status != "posted":
+            raise AppException(409, "billing_invoice_void", "Cannot collect payment for a closed invoice")
         if invoice.payment_status == "paid" or invoice.due_amount <= Decimal("0.00"):
             raise AppException(409, "billing_invoice_paid", "Invoice is already fully paid")
-        if payload.amount > invoice.due_amount:
-            raise AppException(400, "billing_payment_exceeds_due", "Payment amount cannot exceed invoice due amount")
+        if payload.amount > invoice.due_amount - pending_total(self.db,invoice.id):
+            raise AppException(400, "billing_payment_exceeds_due", "Payment exceeds unreserved outstanding balance; resolve pending payments first")
 
         provider, reference = self._payment_reference(payload)
+        details=payment_details(self.db,payload,invoice)
         payment = BillingPayment(
+            request_id=payload.request_id, request_hash=digest, status=payload.status, payment_details=details,
+            settled_at=datetime.now(UTC) if payload.status=="settled" else None,
             invoice_id=invoice.id,
             patient_id=invoice.patient_id,
             branch_id=invoice.branch_id,
@@ -890,10 +921,22 @@ class BillingServiceManager:
         )
         self.repository.create_payment(payment)
 
-        entity = self.repository.get_invoice_entity(invoice_id)
+        if payment.status == "settled":
+            self._settle_payment(invoice,payment,actor,context)
+        else:
+            AuditService(self.db).log(user_id=actor.id,action="billing.payment.pending",module="billing",entity_type="billing_payment",entity_id=str(payment.id),detail={"amount":str(payment.amount),"method":payment.payment_method},context=context)
+        if commit: self.db.commit()
+        else: self.db.flush()
+        return self.get_invoice(invoice_id,actor)
+
+    def _settle_payment(self,invoice,payment,actor,context):
+        entity = self.repository.get_invoice_entity(invoice.id)
         if not entity:
             raise AppException(404, "billing_invoice_not_found", "Billing invoice not found")
-        entity.paid_amount = self._money(entity.paid_amount + payment.amount)
+        self.db.flush()
+        settled = sum((row.amount for row in self.db.scalars(select(BillingPayment).where(BillingPayment.invoice_id == invoice.id, BillingPayment.status == "settled"))), Decimal("0"))
+        refunded = sum((row.amount for row in self.db.scalars(select(BillingRefund).where(BillingRefund.invoice_id == invoice.id))), Decimal("0"))
+        entity.paid_amount = self._money(max(Decimal("0"), settled - refunded))
         self._recalculate_invoice_balance(entity)
         self._sync_opd_payment(entity, actor)
         if entity.source_ipd_admission_id and entity.billing_stage == "ipd_final" and entity.due_amount <= Decimal("0.00"):
@@ -917,11 +960,9 @@ class BillingServiceManager:
             },
             context=context,
         )
-        record_event(self.db, entity, actor, "payment_collected", getattr(payload,"reason",None) or getattr(payload,"discount_reason",None))
+        record_event(self.db, entity, actor, "payment_collected", payment.note)
         from app.modules.support_posting.service import billing_cash_event
         billing_cash_event(self.db,actor,entity,payment,"billing_payment")
-        self.db.commit()
-        return self.get_invoice(invoice_id, actor)
 
     def create_refund(self, invoice_id: UUID, payload: BillingRefundCreate, actor: User, context: dict[str, str | None]) -> BillingInvoice:
         from app.modules.support_posting.service import lock_branch
@@ -940,6 +981,7 @@ class BillingServiceManager:
             payment = self.repository.get_payment(payload.payment_id)
             if not payment or payment.invoice_id != invoice.id:
                 raise AppException(404, "billing_payment_not_found", "Billing payment not found for this invoice")
+            if payment.status != "settled": raise AppException(409,"payment_unsettled","Only settled payments can be refunded")
             already_refunded = sum((refund.amount for refund in payment.refunds), start=Decimal("0.00"))
             refundable_amount = self._money(payment.amount - already_refunded)
             if payload.amount > refundable_amount:
@@ -1047,6 +1089,7 @@ class BillingServiceManager:
             payment = self.repository.get_payment(payload.payment_id)
             if not payment or payment.invoice_id != invoice.id:
                 raise AppException(404, "billing_payment_not_found", "Billing payment not found for this invoice")
+            if payment.status != "settled": raise AppException(409,"payment_unsettled","Only settled payments can be refunded")
             already_refunded = sum((refund.amount for refund in payment.refunds), start=Decimal("0.00"))
             refundable_amount = self._money(payment.amount - already_refunded)
             if payout > refundable_amount:
@@ -1842,6 +1885,9 @@ class BillingServiceManager:
                     visit.consultation_payment_status = "returned"
                     visit.consultation_paid_at = None
             visit.updated_by = actor.id
+            if visit.billing_serial_required:
+                from app.modules.appointments.journey import AppointmentJourney
+                AppointmentJourney(self.db).sync_serial(visit, actor)
 
     def _recalculate_invoice_balance(self, invoice: BillingInvoice) -> None:
         returned = sum((refund.credit_amount for refund in self.db.scalars(select(BillingRefund).where(BillingRefund.invoice_id == invoice.id, BillingRefund.refund_type == "return"))), Decimal("0"))

@@ -69,8 +69,8 @@ class ReportingRepository:
         unpaid_invoice_stmt = select(func.count(BillingInvoice.id)).where(BillingInvoice.payment_status == "unpaid", BillingInvoice.status == "posted")
         partial_invoice_stmt = select(func.count(BillingInvoice.id)).where(BillingInvoice.payment_status == "partial", BillingInvoice.status == "posted")
         paid_invoice_stmt = select(func.count(BillingInvoice.id)).where(BillingInvoice.payment_status == "paid", BillingInvoice.status == "posted")
-        payment_receipts_stmt = select(func.count(BillingPayment.id))
-        collected_amount_stmt = select(func.coalesce(func.sum(BillingPayment.amount), 0))
+        payment_receipts_stmt = select(func.count(BillingPayment.id)).where(BillingPayment.status == "settled")
+        collected_amount_stmt = select(func.coalesce(func.sum(BillingPayment.amount), 0)).where(BillingPayment.status == "settled")
         outstanding_due_stmt = select(func.coalesce(func.sum(BillingInvoice.due_amount), 0)).where(BillingInvoice.status == "posted")
         refunded_amount_stmt = select(func.coalesce(func.sum(BillingRefund.amount), 0))
         if branch_id:
@@ -130,8 +130,8 @@ class ReportingRepository:
         unpaid_invoice_stmt = select(func.count(BillingInvoice.id)).where(BillingInvoice.payment_status == "unpaid", BillingInvoice.status == "posted")
         partial_invoice_stmt = select(func.count(BillingInvoice.id)).where(BillingInvoice.payment_status == "partial", BillingInvoice.status == "posted")
         paid_invoice_stmt = select(func.count(BillingInvoice.id)).where(BillingInvoice.payment_status == "paid", BillingInvoice.status == "posted")
-        payment_receipts_stmt = select(func.count(BillingPayment.id))
-        collected_amount_stmt = select(func.coalesce(func.sum(BillingPayment.amount), 0))
+        payment_receipts_stmt = select(func.count(BillingPayment.id)).where(BillingPayment.status == "settled")
+        collected_amount_stmt = select(func.coalesce(func.sum(BillingPayment.amount), 0)).where(BillingPayment.status == "settled")
         outstanding_due_stmt = select(func.coalesce(func.sum(BillingInvoice.due_amount), 0)).where(BillingInvoice.status == "posted")
         refunded_amount_stmt = select(func.coalesce(func.sum(BillingRefund.amount), 0))
         if branch_id:
@@ -219,8 +219,8 @@ class ReportingRepository:
         unpaid_invoice_stmt = select(func.count(BillingInvoice.id)).where(BillingInvoice.payment_status == "unpaid", BillingInvoice.status == "posted")
         partial_invoice_stmt = select(func.count(BillingInvoice.id)).where(BillingInvoice.payment_status == "partial", BillingInvoice.status == "posted")
         paid_invoice_stmt = select(func.count(BillingInvoice.id)).where(BillingInvoice.payment_status == "paid", BillingInvoice.status == "posted")
-        payment_receipts_stmt = select(func.count(BillingPayment.id))
-        collected_amount_stmt = select(func.coalesce(func.sum(BillingPayment.amount), 0))
+        payment_receipts_stmt = select(func.count(BillingPayment.id)).where(BillingPayment.status == "settled")
+        collected_amount_stmt = select(func.coalesce(func.sum(BillingPayment.amount), 0)).where(BillingPayment.status == "settled")
         outstanding_due_stmt = select(func.coalesce(func.sum(BillingInvoice.due_amount), 0)).where(BillingInvoice.status == "posted")
         refunded_amount_stmt = select(func.coalesce(func.sum(BillingRefund.amount), 0))
         if branch_id:
@@ -280,8 +280,8 @@ class ReportingRepository:
         unpaid_invoice_stmt = select(func.count(BillingInvoice.id)).where(BillingInvoice.payment_status == "unpaid", BillingInvoice.status == "posted")
         partial_invoice_stmt = select(func.count(BillingInvoice.id)).where(BillingInvoice.payment_status == "partial", BillingInvoice.status == "posted")
         paid_invoice_stmt = select(func.count(BillingInvoice.id)).where(BillingInvoice.payment_status == "paid", BillingInvoice.status == "posted")
-        payment_receipts_stmt = select(func.count(BillingPayment.id))
-        collected_amount_stmt = select(func.coalesce(func.sum(BillingPayment.amount), 0))
+        payment_receipts_stmt = select(func.count(BillingPayment.id)).where(BillingPayment.status == "settled")
+        collected_amount_stmt = select(func.coalesce(func.sum(BillingPayment.amount), 0)).where(BillingPayment.status == "settled")
         outstanding_due_stmt = select(func.coalesce(func.sum(BillingInvoice.due_amount), 0)).where(BillingInvoice.status == "posted")
         refunded_amount_stmt = select(func.coalesce(func.sum(BillingRefund.amount), 0))
         if branch_id:
@@ -426,7 +426,7 @@ class ReportingRepository:
 
     def get_revenue_summary(self, branch_id=None) -> dict[str, float]:
         total_revenue_stmt = select(func.coalesce(func.sum(BillingInvoice.total_amount), 0)).where(BillingInvoice.status == "posted")
-        collected_revenue_stmt = select(func.coalesce(func.sum(BillingPayment.amount), 0))
+        collected_revenue_stmt = select(func.coalesce(func.sum(BillingPayment.amount), 0)).where(BillingPayment.status == "settled")
         outstanding_revenue_stmt = select(func.coalesce(func.sum(BillingInvoice.due_amount), 0)).where(BillingInvoice.status == "posted")
         if branch_id:
             total_revenue_stmt = total_revenue_stmt.where(BillingInvoice.branch_id == branch_id)
@@ -641,6 +641,7 @@ class ReportingRepository:
 
     def _count(self, model, *, branch_id=None, date_column=None, start: date | None = None, end: date | None = None, extra: list | None = None) -> int:
         stmt = select(func.count(model.id))
+        if model is BillingPayment: stmt = stmt.where(BillingPayment.status == "settled")
         if branch_id is not None and hasattr(model, "branch_id"):
             stmt = stmt.where(model.branch_id == branch_id)
         if date_column is not None and start is not None and end is not None:
@@ -651,6 +652,7 @@ class ReportingRepository:
 
     def _sum(self, column, model, *, branch_id=None, date_column=None, start: date | None = None, end: date | None = None, extra: list | None = None) -> float:
         stmt = select(func.coalesce(func.sum(column), 0))
+        if model is BillingPayment: stmt = stmt.where(BillingPayment.status == "settled")
         if branch_id is not None and hasattr(model, "branch_id"):
             stmt = stmt.where(model.branch_id == branch_id)
         if date_column is not None and start is not None and end is not None:
@@ -675,6 +677,7 @@ class ReportingRepository:
     def _daily_series(self, model, date_column, branch_id, start: date, end: date, extra: list | None = None) -> list[dict]:
         rows = { (start + timedelta(days=index)).isoformat(): 0 for index in range((end - start).days + 1) }
         stmt = select(cast(date_column, Date).label("day"), func.count(model.id)).where(cast(date_column, Date) >= start, cast(date_column, Date) <= end)
+        if model is BillingPayment: stmt = stmt.where(BillingPayment.status == "settled")
         if branch_id and hasattr(model, "branch_id"):
             stmt = stmt.where(model.branch_id == branch_id)
         for clause in extra or []:
@@ -688,6 +691,7 @@ class ReportingRepository:
     def _daily_sum_series(self, model, date_column, amount_column, branch_id, start: date, end: date) -> list[dict]:
         rows = { (start + timedelta(days=index)).isoformat(): 0.0 for index in range((end - start).days + 1) }
         stmt = select(cast(date_column, Date).label("day"), func.coalesce(func.sum(amount_column), 0)).where(cast(date_column, Date) >= start, cast(date_column, Date) <= end)
+        if model is BillingPayment: stmt = stmt.where(BillingPayment.status == "settled")
         if branch_id and hasattr(model, "branch_id"):
             stmt = stmt.where(model.branch_id == branch_id)
         stmt = stmt.group_by("day").order_by("day")
@@ -710,6 +714,7 @@ class ReportingRepository:
             cast(date_column, Date) >= start_month,
             cast(date_column, Date) <= end,
         )
+        if model is BillingPayment: stmt = stmt.where(BillingPayment.status == "settled")
         if branch_id and hasattr(model, "branch_id"):
             stmt = stmt.where(model.branch_id == branch_id)
         stmt = stmt.group_by("month").order_by("month")
@@ -726,6 +731,7 @@ class ReportingRepository:
             cast(date_column, Date) >= date(start_year, 1, 1),
             cast(date_column, Date) <= end,
         )
+        if model is BillingPayment: stmt = stmt.where(BillingPayment.status == "settled")
         if branch_id and hasattr(model, "branch_id"):
             stmt = stmt.where(model.branch_id == branch_id)
         stmt = stmt.group_by("year").order_by("year")
@@ -737,6 +743,7 @@ class ReportingRepository:
     def _monthly_series(self, model, date_column, branch_id) -> list[dict]:
         start = date.today().replace(day=1) - timedelta(days=180)
         stmt = select(func.to_char(date_column, "YYYY-MM").label("month"), func.count(model.id)).where(cast(date_column, Date) >= start)
+        if model is BillingPayment: stmt = stmt.where(BillingPayment.status == "settled")
         if branch_id and hasattr(model, "branch_id"):
             stmt = stmt.where(model.branch_id == branch_id)
         stmt = stmt.group_by("month").order_by("month")
@@ -744,6 +751,7 @@ class ReportingRepository:
 
     def _group_counts(self, column, model, branch_id, limit: int = 8, extra: list | None = None) -> list[dict]:
         stmt = select(func.coalesce(column, "Unassigned"), func.count(model.id))
+        if model is BillingPayment: stmt = stmt.where(BillingPayment.status == "settled")
         if branch_id and hasattr(model, "branch_id"):
             stmt = stmt.where(model.branch_id == branch_id)
         for clause in extra or []:
@@ -753,6 +761,7 @@ class ReportingRepository:
 
     def _group_sums(self, label_column, amount_column, model, branch_id, limit: int = 8) -> list[dict]:
         stmt = select(func.coalesce(label_column, "Other"), func.coalesce(func.sum(amount_column), 0))
+        if model is BillingPayment: stmt = stmt.where(BillingPayment.status == "settled")
         if branch_id and hasattr(model, "branch_id"):
             stmt = stmt.where(model.branch_id == branch_id)
         stmt = stmt.group_by(label_column).order_by(desc(func.sum(amount_column))).limit(limit)
@@ -878,6 +887,7 @@ class ReportingRepository:
         return sorted(rows, key=lambda row: row["time"], reverse=True)[:10]
 
     def _branch(self, stmt, model, branch_id):
+        if model is BillingPayment: stmt = stmt.where(BillingPayment.status == "settled")
         if branch_id and hasattr(model, "branch_id"):
             return stmt.where(model.branch_id == branch_id)
         return stmt

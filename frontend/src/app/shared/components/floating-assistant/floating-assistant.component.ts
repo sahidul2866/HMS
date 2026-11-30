@@ -1,3 +1,4 @@
+import { AppointmentConfirmationComponent } from '../../../features/appointments/components/appointment-confirmation/appointment-confirmation.component';
 import { CommonModule } from '@angular/common';
 import { Component, HostListener, Input, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -20,11 +21,12 @@ type AssistantMode = 'chat' | 'booking' | 'patients' | 'doctors' | 'operations';
 @Component({
   selector: 'app-floating-assistant',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [AppointmentConfirmationComponent, CommonModule, FormsModule],
   templateUrl: './floating-assistant.component.html',
   styleUrls: ['./floating-assistant.component.scss'],
 })
 export class FloatingAssistantComponent {
+  journeyAppointmentId = "";
   private readonly botService = inject(StaffBotService);
   private readonly appointmentService = inject(AppointmentsService);
   private readonly doctorDirectoryService = inject(DoctorDirectoryService);
@@ -140,6 +142,7 @@ export class FloatingAssistantComponent {
 
     this.botService.sendMessage({ message: text, conversation_id: this.conversationId, context: this.resolvedContext }).subscribe({
       next: (response) => {
+        if (response.appointment_id) this.journeyAppointmentId = response.appointment_id;
         this.conversationId = response.conversation_id || this.conversationId;
         this.messages = [...this.messages, { sender: 'bot', text: response.message || 'Okay.', createdAt: Date.now(), response }];
         this.loading = false;
@@ -297,6 +300,7 @@ export class FloatingAssistantComponent {
       })
       .subscribe({
         next: (appointment) => {
+          this.journeyAppointmentId = appointment.id;
           this.recentAppointment = appointment;
           this.bookingSaving = false;
           this.notificationService.success(`Appointment ${appointment.appointment_number} created.`);

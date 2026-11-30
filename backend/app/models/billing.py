@@ -61,6 +61,8 @@ class ReferredDoctor(Base, BaseModelMixin):
 
 class BillingInvoice(Base, BaseModelMixin):
     __tablename__ = "billing_invoices"
+    request_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True), unique=True)
+    request_hash: Mapped[str | None] = mapped_column(String(64))
 
     branch_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True), ForeignKey("branches.id"))
     patient_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), ForeignKey("patients.id"), nullable=False)
@@ -180,6 +182,11 @@ class BillingInvoiceItem(Base, BaseModelMixin):
 
 class BillingPayment(Base, BaseModelMixin):
     __tablename__ = "billing_payments"
+    request_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True), unique=True)
+    request_hash: Mapped[str | None] = mapped_column(String(64))
+    status: Mapped[str] = mapped_column(String(20), default="settled", server_default="settled", nullable=False)
+    payment_details: Mapped[dict | None] = mapped_column(JSON)
+    settled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     invoice_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), ForeignKey("billing_invoices.id"), nullable=False)
     patient_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), ForeignKey("patients.id"), nullable=False)

@@ -137,6 +137,8 @@ class AppointmentsService:
         appointment = self._get_accessible_appointment(appointment_id, actor)
         if appointment.status not in {"scheduled", "confirmed"}:
             raise AppException(409, "appointment_not_editable", "Only scheduled or confirmed appointments can be rescheduled")
+        if self.db.scalar(select(OPDVisit.id).where(OPDVisit.source_appointment_id==appointment.id)):
+            raise AppException(409,"appointment_billing_started","Billing or check-in has started; reconcile the visit before rescheduling")
         patient, doctor = self._validate_patient_doctor(appointment.patient_id, payload.doctor_user_id, actor)
         new_start = self._normalize_dt(payload.slot_start_at)
         new_end = self._slot_end_for_doctor(doctor.id, new_start, actor)
@@ -190,6 +192,8 @@ class AppointmentsService:
         appointment.updated_by = actor.id
         if status == "cancelled":
             self._release_slot(appointment.id)
+            from app.modules.appointments.journey import AppointmentJourney
+            AppointmentJourney(self.db).cancelled(appointment)
         self.db.commit()
         self.db.refresh(appointment)
         return self._serialize(appointment)
@@ -201,9 +205,16 @@ class AppointmentsService:
             raise AppException(409, "appointment_not_checkable", "Only scheduled or confirmed appointments can be checked in")
         if appointment.status == "checked_in":
             raise AppException(409, "appointment_already_checked_in", "Appointment already checked in")
-        existing_visit = self.db.scalar(select(OPDVisit.id).where(OPDVisit.source_appointment_id == appointment.id))
+        existing_visit = self.db.scalar(select(OPDVisit).where(OPDVisit.source_appointment_id == appointment.id))
         if existing_visit:
-            raise AppException(409, "appointment_already_linked", "Appointment already linked to an OPD visit")
+            if not existing_visit.billing_serial_required:
+                raise AppException(409, "appointment_already_linked", "Appointment already linked to an OPD visit")
+            existing_visit.attendance_status = "present"
+            appointment.status = "checked_in"
+            from app.modules.appointments.journey import AppointmentJourney
+            AppointmentJourney(self.db).sync_serial(existing_visit, actor)
+            self.db.commit()
+            return existing_visit
 
         visit = OPDService(self.db).create_visit(
             OPDVisitCreate(

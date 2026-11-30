@@ -188,7 +188,19 @@ def create_billing_invoice(
     user=Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> BillingInvoiceRead:
-    invoice = BillingServiceManager(db).create_invoice(payload, user, context)
+    from app.modules.billing.split_payments import batch
+    from app.schemas.billing import BillingPaymentBatch
+    if payload.initial_payments:
+        require_permissions("billing.payment.collect")(user,db)
+        if not payload.request_id:
+            from app.core.exceptions import AppException
+            raise AppException(422,"request_id_required","A request ID is required for invoice payment batches")
+    manager=BillingServiceManager(db)
+    invoice = manager.create_invoice(payload,user,context,commit=False)
+    if payload.initial_payments:
+        invoice=batch(manager,invoice.id,BillingPaymentBatch(request_id=payload.request_id,payments=payload.initial_payments),user,context,commit=False)
+    db.commit()
+    invoice=manager.get_invoice(invoice.id,user)
     return BillingInvoiceRead.model_validate(invoice, from_attributes=True)
 
 
@@ -328,3 +340,32 @@ def saved_billing_reports(user=Depends(get_current_user),db: Session=Depends(get
     from app.models.billing import BillingReportSnapshot
     stmt=BillingOperations(db).scoped(select(BillingReportSnapshot),BillingReportSnapshot,user).order_by(BillingReportSnapshot.created_at.desc()).limit(100)
     return operation_payload(list(db.scalars(stmt)))
+
+
+@router.get("/invoices/{invoice_id}/appointment-confirmation", dependencies=[Depends(require_permissions("billing.view"))])
+def invoice_appointment_confirmation(invoice_id: UUID,user=Depends(get_current_user),db: Session=Depends(get_db)):
+    from app.modules.appointments.journey import AppointmentJourney
+    invoice=BillingServiceManager(db).get_invoice(invoice_id,user)
+    visit=invoice.source_opd_visit
+    if not visit or not visit.source_appointment_id: return None
+    return AppointmentJourney(db).confirmation(visit.source_appointment_id,user)
+
+
+from app.schemas.billing import BillingPaymentBatch, BillingPaymentStatusUpdate
+@router.post("/invoices/{invoice_id}/payment-batches",response_model=BillingInvoiceRead,dependencies=[Depends(require_permissions("billing.payment.collect"))])
+def collect_payment_batch(invoice_id:UUID,payload:BillingPaymentBatch,user=Depends(get_current_user),context=Depends(get_request_context),db:Session=Depends(get_db)):
+    from app.modules.billing.split_payments import batch
+    return batch(BillingServiceManager(db),invoice_id,payload,user,context)
+
+@router.put("/invoices/{invoice_id}/payments/{payment_id}/status",response_model=BillingInvoiceRead,dependencies=[Depends(require_permissions("billing.payment.collect"))])
+def confirm_pending_payment(invoice_id:UUID,payment_id:UUID,payload:BillingPaymentStatusUpdate,user=Depends(get_current_user),context=Depends(get_request_context),db:Session=Depends(get_db)):
+    from app.modules.billing.split_payments import resolve
+    return resolve(BillingServiceManager(db),invoice_id,payment_id,payload,user,context)
+
+@router.get("/payment-options",dependencies=[Depends(require_permissions("billing.view"))])
+def payment_options(user=Depends(get_current_user),db:Session=Depends(get_db)):
+    from sqlalchemy import select
+    from app.models.accounting import BankAccount
+    stmt=select(BankAccount).where(BankAccount.is_active.is_(True))
+    if user.branch_id: stmt=stmt.where(BankAccount.branch_id==user.branch_id)
+    return {"mobile_providers":["bkash","nagad","rocket","upay","other"],"bank_accounts":[{"id":str(b.id),"name":b.account_name} for b in db.scalars(stmt)],"manual_recording":True}

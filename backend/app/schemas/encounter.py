@@ -112,6 +112,10 @@ class OPDVisitOrderRead(OPDVisitOrderCreate):
 
 
 class OPDVisitRead(OPDVisitCreate):
+    source_appointment_id: UUID | None = None
+    attendance_status: str = "present"
+    billing_serial_required: bool = False
+    nursing_assessed_at: datetime | None = None
     id: UUID
     visit_number: str
     status: str
