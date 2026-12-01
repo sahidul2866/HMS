@@ -608,8 +608,11 @@ class BillingServiceManager:
         resolved_items = self._resolve_invoice_items(payload.items, actor)
 <<<<<<< Updated upstream
 <<<<<<< Updated upstream
+<<<<<<< Updated upstream
         preview = self._build_preview(payload.discount_percentage, resolved_items, actor.branch_id)
 =======
+=======
+>>>>>>> Stashed changes
 =======
 >>>>>>> Stashed changes
         if not payload.discount_percentage and not payload.discount_amount and not any(item.discount_percentage or item.discount_amount for item in resolved_items):
@@ -1387,8 +1390,11 @@ class BillingServiceManager:
 
 <<<<<<< Updated upstream
 <<<<<<< Updated upstream
+<<<<<<< Updated upstream
     def _build_preview(self, discount_percentage: Decimal, items, branch_id: UUID | None) -> BillingInvoicePreview:
 =======
+=======
+>>>>>>> Stashed changes
 =======
 >>>>>>> Stashed changes
     def _service_allows_discount(self, service_id: UUID | None, actor: User) -> bool:
@@ -1804,6 +1810,9 @@ class BillingServiceManager:
                 from app.modules.opd.service import OPDService
                 OPDService(self.db).sync_walk_in_queue(visit, actor, commit=False)
 <<<<<<< Updated upstream
+<<<<<<< Updated upstream
+>>>>>>> Stashed changes
+=======
 >>>>>>> Stashed changes
 =======
 >>>>>>> Stashed changes

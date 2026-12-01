@@ -132,6 +132,9 @@ def appointment_handover(appointment_id: UUID, user=Depends(get_current_user), d
 def nursing_assessment(appointment_id: UUID, payload: NursingAssessmentRequest, user=Depends(get_current_user), db: Session = Depends(get_db)):
     return AppointmentJourney(db).assess(appointment_id,payload.vital_signs,user,payload.current_problem,payload.history,payload.allergy)
 <<<<<<< Updated upstream
+<<<<<<< Updated upstream
+>>>>>>> Stashed changes
+=======
 >>>>>>> Stashed changes
 =======
 >>>>>>> Stashed changes

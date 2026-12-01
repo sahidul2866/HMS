@@ -354,8 +354,11 @@ export class OPDRegisterComponent {
       const daysSinceLastVisit = Math.floor((new Date(currentVisitDate).getTime() - new Date(lastVisit.visit_date).getTime()) / (1000 * 60 * 60 * 24));
 <<<<<<< Updated upstream
 <<<<<<< Updated upstream
+<<<<<<< Updated upstream
       this.isFollowUpAllowed = daysSinceLastVisit <= (doctor.opd_follow_up_days ?? 30);
 =======
+=======
+>>>>>>> Stashed changes
 =======
 >>>>>>> Stashed changes
       this.isFollowUpAllowed = daysSinceLastVisit >= 0 && daysSinceLastVisit <= (doctor.opd_follow_up_days ?? 3);

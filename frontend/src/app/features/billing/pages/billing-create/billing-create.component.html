@@ -551,7 +551,11 @@
       <div class="submit-row sticky-actions">
 <<<<<<< Updated upstream
 <<<<<<< Updated upstream
+<<<<<<< Updated upstream
         <span class="form-helper">{{ hasUnsavedChanges() ? postReadinessMessage : 'Invoice draft clean' }}</span>
+=======
+        <span class="form-helper">Remaining due: {{formatCurrency(splitPayment?.outstanding ?? (paymentDuePreview-(form.getRawValue().payment_amount||0)))}}</span>
+>>>>>>> Stashed changes
 =======
         <span class="form-helper">Remaining due: {{formatCurrency(splitPayment?.outstanding ?? (paymentDuePreview-(form.getRawValue().payment_amount||0)))}}</span>
 >>>>>>> Stashed changes

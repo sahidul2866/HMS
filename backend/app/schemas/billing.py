@@ -19,7 +19,10 @@ class BillingServiceCreate(BaseModel):
     max_discount_amount: Decimal | None = Field(default=None, ge=0)
 <<<<<<< Updated upstream
 <<<<<<< Updated upstream
+<<<<<<< Updated upstream
 =======
+=======
+>>>>>>> Stashed changes
 =======
 >>>>>>> Stashed changes
     discount_allowed: bool = True

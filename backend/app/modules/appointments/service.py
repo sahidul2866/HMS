@@ -224,6 +224,9 @@ class AppointmentsService:
             validate_slot_schedule=False,
             create_slot_booking=False,
 <<<<<<< Updated upstream
+<<<<<<< Updated upstream
+>>>>>>> Stashed changes
+=======
 >>>>>>> Stashed changes
 =======
 >>>>>>> Stashed changes
