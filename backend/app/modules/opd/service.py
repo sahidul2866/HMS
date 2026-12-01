@@ -64,7 +64,22 @@ class OPDService:
             completed_visits=totals[3],
         )
 
+<<<<<<< Updated upstream
     def create_visit(self, payload: OPDVisitCreate, actor: User, context: dict[str, str | None], source_appointment_id=None) -> OPDVisit:
+=======
+    def create_visit(
+        self,
+        payload: OPDVisitCreate,
+        actor: User,
+        context: dict[str, str | None],
+        source_appointment_id=None,
+        *,
+        commit: bool = True,
+        defer_arrival: bool = False,
+        validate_slot_schedule: bool = True,
+        create_slot_booking: bool = True,
+    ) -> OPDVisit:
+>>>>>>> Stashed changes
         patient = self.patients.get_patient(payload.patient_id)
         if not patient:
             raise AppException(404, "patient_not_found", "Patient not found")
@@ -98,7 +113,7 @@ class OPDService:
         if slot_start_at and not slot_start_at.tzinfo:
             slot_start_at = slot_start_at.replace(tzinfo=UTC)
 
-        if payload.doctor_user_id:
+        if payload.doctor_user_id and validate_slot_schedule:
             if not slot_start_at:
                 raise AppException(400, "slot_required", "Slot time is required when doctor is selected")
             self._assert_slot_within_schedule(payload.doctor_user_id, slot_start_at)
@@ -119,6 +134,7 @@ class OPDService:
         )
         self.repository.create_visit(visit)
         self.db.flush()
+<<<<<<< Updated upstream
         QueueService(self.db).ensure_token(
             QueueTokenCreate(
                 queue_scope="opd",
@@ -140,6 +156,15 @@ class OPDService:
             commit=False,
         )
         if consulting_doctor and slot_start_at:
+=======
+        if source_appointment_id:
+            visit.status = "awaiting_billing"
+            visit.queue_status = "not_assigned"
+        else:
+            visit.status = "awaiting_billing"
+            visit.queue_status = "not_assigned"
+        if consulting_doctor and slot_start_at and create_slot_booking:
+>>>>>>> Stashed changes
             self._create_slot_booking_for_visit(
                 visit=visit,
                 doctor_user_id=consulting_doctor.id,
@@ -161,6 +186,14 @@ class OPDService:
 
     def update_visit(self, visit_id, payload: OPDVisitUpdate, actor: User, context: dict[str, str | None]) -> OPDVisit:
         visit = self.get_visit(visit_id, actor)
+<<<<<<< Updated upstream
+=======
+        if visit.billing_serial_required:
+            raise AppException(409, "appointment_billing_started", "Do not change a billed appointment through the visit editor")
+        if visit.status not in {"awaiting_billing", "waiting", "billed"}:
+            raise AppException(409, "opd_visit_active", "Only a waiting visit can be reassigned or rescheduled")
+        previous_doctor_id = visit.consulting_doctor_user_id
+>>>>>>> Stashed changes
         consulting_doctor = self._get_doctor(payload.doctor_user_id, actor) if payload.doctor_user_id else None
         new_slot_start = payload.slot_start_at or visit.slot_start_at
         if new_slot_start and not new_slot_start.tzinfo:
@@ -215,6 +248,7 @@ class OPDService:
         if visit.status in {"waiting", "in_consultation", "prescribed"}:
             visit.status = "billed"
         visit.updated_by = actor.id
+        self.sync_walk_in_queue(visit, actor, commit=False)
         AuditService(self.db).log(
             user_id=actor.id,
             action=AuditAction.BILLING_PAYMENT_CREATE,
@@ -231,6 +265,48 @@ class OPDService:
         )
         self.db.commit()
         self.db.refresh(visit)
+        return visit
+
+    def sync_walk_in_queue(self, visit: OPDVisit, actor: User, *, commit: bool = True) -> OPDVisit:
+        if visit.billing_serial_required or visit.consultation_payment_status != "paid":
+            return visit
+        patient = self.patients.get_patient(visit.patient_id)
+        if not patient:
+            raise AppException(404, "patient_not_found", "Patient not found")
+        token = self.db.scalar(select(QueueToken).where(QueueToken.visit_id == visit.id, QueueToken.queue_scope == "opd"))
+        if token:
+            if token.status not in {"called", "recalled", "in_progress", "completed", "cancelled", "no_show"}:
+                token.status = "waiting"
+                visit.queue_status = "waiting"
+                visit.status = "waiting"
+            visit.queue_number = token.token_number
+        else:
+            token = QueueService(self.db).ensure_token(
+                QueueTokenCreate(
+                    queue_scope="opd",
+                    module="opd",
+                    service_area="consultation",
+                    department_name=visit.department_name,
+                    doctor_user_id=visit.consulting_doctor_user_id,
+                    patient_id=visit.patient_id,
+                    patient_label=patient_label(patient),
+                    priority="normal",
+                    source_type="opd_visit",
+                    source_id=visit.id,
+                    visit_id=visit.id,
+                    due_at=visit.slot_start_at,
+                    meta={"visit_number": visit.visit_number, "entry_type": "walk_in"},
+                ),
+                actor,
+                commit=False,
+            )
+            visit.queue_number = token.token_number
+            visit.queue_status = token.status
+            visit.status = token.status
+        visit.updated_by = actor.id
+        if commit:
+            self.db.commit()
+            self.db.refresh(visit)
         return visit
 
     def update_status(self, visit_id, status: str, actor: User, context: dict[str, str | None]) -> OPDVisit:

@@ -20,6 +20,8 @@ import {
   BillingInvoiceItemPayload,
   BillingSettings,
   BillingService,
+  ReferredDoctor,
+  CreateReferredDoctorPayload,
   CreateBillingInvoicePayload,
   CreateBillingServicePayload,
   UpdateBillingServiceControlsPayload,
@@ -30,6 +32,21 @@ export class BillingServiceApi extends ApiBaseService {
   private readonly cache = inject(ApiCacheService);
   private readonly dataSync = inject(DataSyncService);
 
+<<<<<<< Updated upstream
+=======
+  listTypes(): Observable<BillingType[]> { return this.http.get<BillingType[]>(this.url('/billing/types')); }
+  createType(payload: {code:string;name:string;department:string}): Observable<BillingType> { return this.http.post<BillingType>(this.url('/billing/types'),payload); }
+  listDoctors(): Observable<ReferredDoctor[]> { return this.http.get<ReferredDoctor[]>(this.url('/billing/doctors')); }
+  createDoctor(payload: CreateReferredDoctorPayload): Observable<ReferredDoctor> {
+    return this.http.post<ReferredDoctor>(this.url('/billing/doctors'), payload);
+  }
+  operations<T>(path:string): Observable<T> { return this.http.get<T>(this.url('/billing/'+path)); }
+  postOperation<T>(path:string,payload:unknown): Observable<T> { return this.http.post<T>(this.url('/billing/'+path),payload); }
+  amendInvoice(id:string,payload:unknown): Observable<BillingInvoice> { return this.http.patch<BillingInvoice>(this.url('/billing/invoices/'+id),payload); }
+
+  refreshServices():Observable<BillingService[]> {this.cache.clear('billing:services:v3');return this.listServices();}
+
+>>>>>>> Stashed changes
   listServices(): Observable<BillingService[]> {
     return this.cache.getPersistent('billing:services:v2', () => this.http.get<BillingService[]>(this.url('/billing/services')));
   }

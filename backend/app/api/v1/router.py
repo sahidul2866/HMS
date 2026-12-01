@@ -22,6 +22,7 @@ from app.modules.ot.router import router as ot_router
 from app.modules.outpatient.router import router as outpatient_router
 from app.modules.er.router import router as er_router
 from app.modules.patients.router import router as patients_router
+from app.modules.partner_programs.router import router as partner_programs_router
 from app.modules.permissions.router import router as permissions_router
 from app.modules.patient_portal.router import router as patient_portal_router
 from app.modules.patient_bot.router import router as patient_bot_router
@@ -72,6 +73,7 @@ api_router.include_router(radiology_router)
 api_router.include_router(queue_router)
 api_router.include_router(reporting_router)
 api_router.include_router(patients_router)
+api_router.include_router(partner_programs_router)
 api_router.include_router(pharmacy_router)
 api_router.include_router(inventory_router)
 api_router.include_router(accounting_router)

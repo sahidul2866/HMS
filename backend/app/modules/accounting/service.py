@@ -570,6 +570,7 @@ class AccountingService:
             total_debit=total_debit,
             total_credit=total_credit,
             posted_at=datetime.now(UTC),
+            posting_applied_at=datetime.now(UTC),
             approved_by_user_id=actor.id,
             created_by=actor.id,
             updated_by=actor.id,

@@ -87,6 +87,10 @@
               }
             </label>
             <label class="field">
+              <div class="field-label-row"><span>Visit Type</span><span class="field-label-meta"><span class="field-badge field-badge--required">Required</span></span></div>
+              <select formControlName="visit_type"><option value="new">New consultation</option><option value="follow_up">Follow-up consultation</option></select>
+            </label>
+            <label class="field">
               <div class="field-label-row">
                 <span>Slot Date</span>
                 <span class="field-label-meta">
@@ -148,6 +152,11 @@
                   <option value="Other">Other</option>
                 </select>
               </label>
+              <label class="field">
+                <div class="field-label-row"><span>Age</span><span class="field-label-meta"><span class="field-badge field-badge--optional">Optional</span></span></div>
+                <div class="age"><input type="number" min="0" formControlName="reported_age_value" placeholder="Age" [readonly]="!!form.controls.date_of_birth.value" /><select formControlName="reported_age_unit" aria-label="Age unit"><option value="years">Years</option><option value="months">Months</option><option value="days">Days</option></select></div>
+              </label>
+              <div class="field age-or-divider" aria-hidden="true">or</div>
               <label class="field">
                 <div class="field-label-row"><span>Date of Birth</span><span class="field-label-meta"><span class="field-badge field-badge--optional">Optional</span></span></div>
                 <input type="date" formControlName="date_of_birth" />

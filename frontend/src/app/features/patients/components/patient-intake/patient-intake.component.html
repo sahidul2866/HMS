@@ -1,0 +1,52 @@
+<section data-patient-intake class="no-smart-input intake" [formGroup]="form" (keydown)="key($event)">
+  <fieldset [disabled]="busy">
+  <div class="mode">{{selected ? 'Existing patient' : 'New patient / find existing patient'}}</div>
+  @if (selected) {
+    <div class="selected"><strong>{{selected.first_name}} {{selected.last_name}}</strong><span>{{selected.patient_number}} &middot; {{ageText(selected)}} &middot; {{selected.gender || 'Gender not recorded'}}</span><span>{{selected.phone}}</span></div>
+    <button type="button" class="secondary-btn" (click)="newFamily()">Register New Patient with This Number</button>
+    <button type="button" class="ghost-btn" (click)="newFamily(); phoneChanged(); focus('phone')">Change patient / search</button>
+  } @else {
+    <label><span>Mobile Number *</span><input data-field="phone" type="tel" inputmode="numeric" autocomplete="off" formControlName="phone" (input)="phoneChanged()" (focus)="choosing = state === 'matches'" role="combobox" aria-autocomplete="list" [attr.aria-expanded]="choosing" aria-controls="patient-matches" [attr.aria-activedescendant]="choosing && active >= 0 ? 'patient-option-' + active : null" /></label>
+    @if (form.controls.phone.invalid && (form.controls.phone.touched || attempted)) {<p class="error">Enter exactly 11 digits starting with 01 (for example 01712345678).</p>}
+    <div aria-live="polite">
+      @if (state === 'loading') {<p>Checking this mobile number...</p>}
+      @if (state === 'empty') {<p class="hint">Ready to register a new patient with this number.</p>}
+      @if (state === 'error') {<p class="error">Patient lookup failed. Please retry before registering.</p><button type="button" class="secondary-btn" (click)="lookup()">Retry lookup</button>}
+    </div>
+    @if (choosing && matches.length) {
+      <div id="patient-matches" role="listbox" aria-label="Matching patients" class="suggestions">
+        @for (patient of matches; track patient.id; let i = $index) {
+          <button type="button" role="option" [id]="'patient-option-' + i" [attr.aria-selected]="active === i" class="suggestion" [class.active]="active === i" (click)="choose(patient)"><strong>{{patient.full_name}}</strong><span>{{ageText(patient)}} &middot; {{patient.gender || 'Gender not recorded'}} &middot; {{patient.patient_number}}</span></button>
+        }
+        <button type="button" role="option" [id]="'patient-option-' + matches.length" [attr.aria-selected]="active === matches.length" class="suggestion" [class.active]="active === matches.length" (click)="newFamily()">+ Register New Patient with This Number</button>
+      </div>
+    }
+    <div class="fields">
+      <label class="wide">Full Name *<input data-field="full_name" formControlName="full_name" autocomplete="off" /></label>
+      @if (form.controls.full_name.invalid && (form.controls.full_name.touched || attempted)) {<p class="error wide">Full name is required (up to 200 characters).</p>}
+      <label>Age<div class="age"><input data-field="age" type="number" min="0" step="1" formControlName="age" [readOnly]="!!form.controls.dob.value" /><select data-field="unit" formControlName="unit" aria-label="Age unit" [attr.disabled]="form.controls.dob.value ? '' : null"><option value="years">Years</option><option value="months">Months</option><option value="days">Days</option></select></div></label>
+      <div class="gender" (focusout)="genderFocusOut($event)"><label id="gender-label">Gender *</label><button class="gender-control" type="button" data-field="gender" role="combobox" aria-labelledby="gender-label" aria-controls="gender-options" [attr.aria-expanded]="genderOpen" [attr.aria-activedescendant]="genderOpen ? 'gender-' + genderIndex : null" (focus)="genderOpen = true" (click)="genderOpen = true">{{form.controls.gender.value || 'Select gender'}} &#9662;</button>
+        @if (genderOpen) {<div id="gender-options" role="listbox" aria-label="Gender" class="gender-options">@for (gender of genders; track gender; let i = $index) {<button type="button" role="option" [id]="'gender-' + i" [attr.aria-selected]="genderIndex === i" [class.active]="genderIndex === i" (click)="selectGender(i)">{{gender}}</button>}</div>}
+        @if (attempted && form.controls.gender.invalid) {<p class="error">Select a gender.</p>}
+      </div>
+      <div class="field-separator" aria-hidden="true">or</div>
+      <label>Date of Birth (optional)<input data-field="dob" type="date" formControlName="dob" [max]="today" (change)="dobChanged()" /></label>
+      @if(form.controls.dob.value){<p class="hint wide">Age is calculated from Date of Birth (Bangladesh date). Clear Date of Birth to enter a reported age instead.</p>}
+      <label class="wide">Address (optional)<textarea data-field="address" rows="2" formControlName="address"></textarea></label>
+      @if (partnerPrograms.length) {
+        <label class="wide"><input type="checkbox" formControlName="corporate" /> Corporate / community discount</label>
+        @if (form.controls.corporate.value) {
+          <label>Partner program<select formControlName="partner_program_id"><option value="">Select partner</option>@for (program of partnerPrograms; track program.id) {<option [value]="program.id">{{program.title}} · {{program.discount_value}}{{program.discount_type === 'percentage' ? '%' : '৳'}}</option>}</select></label>
+          <label>Member / resident ID (optional)<input formControlName="partner_member_identifier" /></label>
+          <label>Proof type (optional)<select formControlName="partner_evidence_type"><option value="">Not provided</option><option value="nid_copy">NID photocopy</option><option value="address_proof">Proof of address</option><option value="member_id">Member / employee ID</option><option value="committee_letter">Committee letter</option></select></label>
+          <label>Proof reference (optional)<input formControlName="partner_evidence_reference" placeholder="Document name or masked reference" /></label>
+          <label class="wide">Issuer / committee (optional)<input formControlName="partner_issuer_or_committee" /></label>
+          <p class="hint wide">Eligibility will remain pending until Administration verifies the optional proof.</p>
+        }
+      }
+    </div>
+  }
+  @if (error) {<p class="error" role="alert">{{error}}</p>}
+  <div class="actions"><button type="button" data-field="continue" class="primary-btn" [disabled]="busy" (click)="proceed()">{{busy ? 'Please wait...' : continueLabel}}</button></div>
+</fieldset>
+</section>

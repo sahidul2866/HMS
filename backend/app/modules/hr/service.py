@@ -30,6 +30,14 @@ from app.models.hr import (
     HRShift,
 )
 from app.models.user import User
+<<<<<<< Updated upstream
+=======
+from app.models.encounter import DoctorOPDSchedule
+from app.modules.auth.service import AuthService
+from app.models.operational_posting import HRSalaryRevision, HRPayrollAdjustment
+from app.models.catering import CateringStaffMealOrder
+from app.modules.support_posting.service import journal, ZERO, lock_branch
+>>>>>>> Stashed changes
 from app.schemas.hr import (
     HRAttendanceCreate,
     HRCandidateCreate,
@@ -253,7 +261,56 @@ class HRService:
     def list_roster(self, actor: User) -> list[HRDutyRoster]:
         return list(self.db.scalars(select(HRDutyRoster).options(selectinload(HRDutyRoster.employee), selectinload(HRDutyRoster.shift)).where(HRDutyRoster.branch_id == actor.branch_id).order_by(HRDutyRoster.roster_date.desc())))
 
+    @staticmethod
+    def _time_window(value: str) -> tuple[int, int]:
+        hour, minute = (int(part) for part in value.split(":", 1))
+        start = hour * 60 + minute
+        return start, start
+
+    def _validate_doctor_ipd_roster_against_opd(self, employee: HREmployee, shift: HRShift, roster_date: date, branch_id: UUID) -> None:
+        """Prevent an IPD duty shift from overlapping the doctor's OPD roster."""
+        if not employee.user_id:
+            return
+
+        try:
+            shift_start = self._time_window(shift.start_time)[0]
+            shift_end = self._time_window(shift.end_time)[0]
+        except (TypeError, ValueError):
+            return
+        if shift_end <= shift_start:
+            shift_end += 24 * 60
+
+        schedules = self.db.scalars(
+            select(DoctorOPDSchedule).where(
+                DoctorOPDSchedule.doctor_user_id == employee.user_id,
+                DoctorOPDSchedule.branch_id == branch_id,
+                DoctorOPDSchedule.weekday == roster_date.weekday(),
+            )
+        )
+        for schedule in schedules:
+            try:
+                opd_start = self._time_window(schedule.start_time)[0]
+                opd_end = self._time_window(schedule.end_time)[0]
+            except (TypeError, ValueError):
+                continue
+            if opd_end <= opd_start:
+                opd_end += 24 * 60
+            if max(shift_start, opd_start) < min(shift_end, opd_end):
+                raise AppException(
+                    409,
+                    "ipd_opd_roster_conflict",
+                    f"IPD duty overlaps this doctor's OPD roster on {roster_date.isoformat()}.",
+                )
+
     def create_roster(self, payload: HRDutyRosterCreate, actor: User) -> HRDutyRoster:
+<<<<<<< Updated upstream
+=======
+        employee = self._get_employee(payload.employee_id, actor)
+        shift = self.db.get(HRShift, payload.shift_id)
+        if not shift or shift.branch_id != actor.branch_id:
+            raise AppException(404, "hr_shift_not_found", "Shift not found")
+        self._validate_doctor_ipd_roster_against_opd(employee, shift, payload.roster_date, actor.branch_id)
+>>>>>>> Stashed changes
         conflict = self.db.scalar(select(HRDutyRoster).where(HRDutyRoster.employee_id == payload.employee_id, HRDutyRoster.roster_date == payload.roster_date, HRDutyRoster.shift_id == payload.shift_id))
         if conflict:
             raise AppException(409, "hr_roster_conflict", "Employee already has this shift on the selected date")

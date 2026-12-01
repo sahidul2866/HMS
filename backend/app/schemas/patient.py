@@ -15,6 +15,45 @@ class PatientCreate(BaseModel):
     address: str | None = None
     emergency_contact_name: str | None = None
     emergency_contact_phone: str | None = None
+<<<<<<< Updated upstream
+=======
+    reported_age_value: int | None = Field(default=None, ge=0, strict=True)
+    reported_age_unit: Literal["years", "months", "days"] | None = None
+    registration_request_id: UUID | None = None
+    partner_program_id: UUID | None = None
+    partner_member_identifier: str | None = Field(default=None, max_length=80)
+    partner_relationship_type: str | None = Field(default=None, max_length=40)
+    partner_evidence_type: str | None = Field(default=None, max_length=40)
+    partner_evidence_reference: str | None = Field(default=None, max_length=120)
+    partner_issuer_or_committee: str | None = Field(default=None, max_length=180)
+
+    @model_validator(mode="after")
+    def validate_registration(self):
+        today = datetime.now(ZoneInfo("Asia/Dhaka")).date()
+        if self.full_name is not None:
+            self.full_name = " ".join(self.full_name.split())
+            self.first_name, self.last_name = self.full_name, ""
+            if not self.gender or self.gender.lower() not in {"male", "female", "other", "others"}:
+                raise ValueError("Select a gender")
+        self.first_name = self.first_name.strip()
+        self.last_name = self.last_name.strip()
+        if not self.first_name:
+            raise ValueError("Full name is required")
+        if (self.reported_age_value is None) != (self.reported_age_unit is None):
+            raise ValueError("Provide both reported age and its unit")
+        if self.reported_age_value is not None:
+            if self.reported_age_value > {"years": 130, "months": 1560, "days": 47483}[self.reported_age_unit]:
+                raise ValueError("Age must not exceed 130 years")
+        if self.date_of_birth:
+            if self.reported_age_value is not None:
+                raise ValueError("Provide either date of birth or reported age, not both")
+            born = self.date_of_birth
+            years = today.year - born.year - ((today.month, today.day) < (born.month, born.day))
+            if born > today or years > 130:
+                raise ValueError("Date of birth must be within the past 130 years")
+        return self
+
+>>>>>>> Stashed changes
 
 
 class PatientRead(BaseModel):

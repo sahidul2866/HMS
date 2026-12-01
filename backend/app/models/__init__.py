@@ -25,6 +25,26 @@ from app.models.accounting import (
 from app.models.audit_log import AuditLog
 from app.models.billing import BillingInvoice, BillingInvoiceItem, BillingItemConfig, BillingPayment, BillingRefund, BillingService, ReferredDoctor
 from app.models.billing_links import BillingItemLink
+from app.models.inventory import (
+    InventoryCategory,
+    InventoryItem,
+    InventoryRequisition,
+    InventoryStockTransaction,
+    InventoryStore,
+    InventoryStoreItem,
+    PurchaseRequest,
+    Reagent,
+    ReagentBatch,
+    ReagentTestMapping,
+    ReagentUsage,
+    ReagentWastage,
+    StockAdjustment,
+    StockBatch,
+    StockIssue,
+    StockReceiving,
+    StockTransfer,
+    Supplier,
+)
 from app.models.catering import (
     CateringDietOrder,
     CateringDietType,
@@ -53,6 +73,7 @@ from app.models.blood_bank import (
 from app.models.laboratory import LabAttachment, LabOrder, LabOrderItem, LabResult, LabResultItem
 from app.models.branch import Branch
 from app.models.configuration import ConfigurationProfile
+from app.models.partner_program import PatientPartnerEnrollment, PartnerProgram
 from app.models.department import Department
 from app.models.encounter import (
     ERVisit,
@@ -191,6 +212,8 @@ __all__ = [
     "SupplierInvoice",
     "SupplierPayment",
     "AuditLog",
+    "PartnerProgram",
+    "PatientPartnerEnrollment",
     "BillingInvoice",
     "BillingInvoiceItem",
     "BillingPayment",
@@ -198,6 +221,24 @@ __all__ = [
     "BillingService",
     "ReferredDoctor",
     "BillingItemLink",
+    "InventoryCategory",
+    "InventoryItem",
+    "InventoryRequisition",
+    "InventoryStockTransaction",
+    "InventoryStore",
+    "InventoryStoreItem",
+    "PurchaseRequest",
+    "Reagent",
+    "ReagentBatch",
+    "ReagentTestMapping",
+    "ReagentUsage",
+    "ReagentWastage",
+    "StockAdjustment",
+    "StockBatch",
+    "StockIssue",
+    "StockReceiving",
+    "StockTransfer",
+    "Supplier",
     "CateringDietOrder",
     "CateringDietType",
     "CateringInventoryUsage",

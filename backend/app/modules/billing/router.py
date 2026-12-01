@@ -28,6 +28,8 @@ from app.schemas.billing import (
     BillingSummaryRead,
     BillingServiceCreate,
     BillingServiceRead,
+    ReferredDoctorCreate,
+    ReferredDoctorRead,
 )
 
 router = APIRouter(prefix="/billing", tags=["Billing"])
@@ -82,6 +84,27 @@ def update_billing_service_controls(
 ) -> BillingServiceRead:
     service = BillingServiceManager(db).update_service_controls(service_id, payload, user, context)
     return BillingServiceRead.model_validate(service)
+
+
+@router.get("/doctors", response_model=list[ReferredDoctorRead], dependencies=[Depends(require_permissions("billing.view"))])
+def list_billing_doctors(user=Depends(get_current_user), db: Session = Depends(get_db)) -> list[ReferredDoctorRead]:
+    doctors = BillingServiceManager(db).list_doctors(user)
+    return [ReferredDoctorRead.model_validate(doctor) for doctor in doctors]
+
+
+@router.post(
+    "/doctors",
+    response_model=ReferredDoctorRead,
+    dependencies=[Depends(require_permissions("billing.doctor.manage"))],
+)
+def create_billing_doctor(
+    payload: ReferredDoctorCreate,
+    context=Depends(get_request_context),
+    user=Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> ReferredDoctorRead:
+    doctor = BillingServiceManager(db).create_doctor(payload, user, context)
+    return ReferredDoctorRead.model_validate(doctor)
 
 
 @router.get("/invoices", response_model=list[BillingInvoiceListItem], dependencies=[Depends(require_permissions("billing.view"))])

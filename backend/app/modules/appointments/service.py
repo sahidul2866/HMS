@@ -64,6 +64,7 @@ class AppointmentsService:
             appointment_at=slot_start,
             slot_start_at=slot_start,
             status="scheduled",
+            visit_type=payload.visit_type,
             reason=payload.reason,
             note=payload.note,
             booked_by_user_id=actor.id,
@@ -105,6 +106,7 @@ class AppointmentsService:
             appointment_at=slot_start,
             slot_start_at=slot_start,
             status="scheduled",
+            visit_type=payload.visit_type,
             reason=payload.reason,
             note=payload.note,
             booked_by_user_id=actor.id if isinstance(actor, User) else None,
@@ -170,6 +172,7 @@ class AppointmentsService:
         appointment.doctor = doctor
         appointment.slot_start_at = new_start
         appointment.appointment_at = new_start
+        appointment.visit_type = payload.visit_type
         appointment.reason = payload.reason
         appointment.note = payload.note
         appointment.updated_by = actor.id
@@ -206,11 +209,21 @@ class AppointmentsService:
                 consulting_doctor_name=appointment.doctor.full_name,
                 chief_complaint=payload.chief_complaint or appointment.reason,
                 consultation_fee=payload.consultation_fee,
+                visit_type=appointment.visit_type or "new",
                 note=payload.note or appointment.note,
             ),
             actor,
             context,
             source_appointment_id=appointment.id,
+<<<<<<< Updated upstream
+=======
+            commit=False,
+            # The appointment booking already passed slot validation. Do not
+            # reject billing/check-in later because the doctor's schedule was
+            # edited after the appointment was booked.
+            validate_slot_schedule=False,
+            create_slot_booking=False,
+>>>>>>> Stashed changes
         )
         visit.updated_by = actor.id
         appointment.status = "checked_in"

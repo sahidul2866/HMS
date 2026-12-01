@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.core.exceptions import AppException
 from app.models.patient import Patient
+from app.models.partner_program import PatientPartnerEnrollment, PartnerProgram
 from app.models.scanner import ScanCode, ScanSetting
 from app.models.user import User
 from app.modules.audit.service import AuditService
@@ -222,6 +223,7 @@ class PatientsService:
         if not normalized_phone or len(normalized_phone) < 6:
             raise AppException(400, "invalid_mobile", "A valid mobile number is required")
         branch_scope = payload.branch_id or actor.branch_id
+<<<<<<< Updated upstream
         existing_count = self.repository.count_patients_by_phone(normalized_phone, branch_scope)
         max_allowed = get_settings().max_patients_per_mobile
         if existing_count >= max_allowed:
@@ -230,6 +232,22 @@ class PatientsService:
                 "mobile_patient_limit_reached",
                 f"This mobile number already has the maximum allowed {max_allowed} patient records",
             )
+=======
+        if actor.branch_id and branch_scope != actor.branch_id:
+            raise AppException(403, "forbidden", "Patient belongs to a different branch")
+        partner_values = payload.model_dump(include={"partner_program_id", "partner_member_identifier", "partner_relationship_type", "partner_evidence_type", "partner_evidence_reference", "partner_issuer_or_committee"})
+        values = payload.model_dump(exclude={"phone", "branch_id", "full_name", *partner_values.keys()})
+        if payload.registration_request_id:
+            # Serialize retries across workers without locking unrelated family members.
+            lock = payload.registration_request_id.int % (2**63 - 1)
+            self.db.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": lock})
+            previous = self.db.scalar(select(Patient).where(Patient.registration_request_id == payload.registration_request_id))
+            if previous:
+                if previous.created_by != actor.id or previous.branch_id != branch_scope or previous.phone != payload.phone or any(getattr(previous, k) != v for k, v in values.items()):
+                    raise AppException(409, "registration_conflict", "Registration request already used; review the saved patient")
+                return previous
+        values["age_reference_date"] = datetime.now(ZoneInfo("Asia/Dhaka")).date() if payload.reported_age_value is not None else None
+>>>>>>> Stashed changes
 
         sequence = datetime.now(UTC).strftime("%Y%m%d%H%M%S")
         patient = Patient(
@@ -241,6 +259,22 @@ class PatientsService:
             updated_by=actor.id,
         )
         self.repository.create_patient(patient)
+        if partner_values["partner_program_id"]:
+            program = self.db.scalar(select(PartnerProgram).where(PartnerProgram.id == partner_values["partner_program_id"], PartnerProgram.is_active.is_(True)))
+            if not program or (program.branch_id and program.branch_id != branch_scope):
+                raise AppException(422, "partner_program_invalid", "Selected corporate or community program is not available")
+            self.db.add(PatientPartnerEnrollment(
+                branch_id=branch_scope,
+                patient_id=patient.id,
+                partner_program_id=program.id,
+                member_identifier=partner_values["partner_member_identifier"],
+                relationship_type=partner_values["partner_relationship_type"],
+                evidence_type=partner_values["partner_evidence_type"],
+                evidence_reference=partner_values["partner_evidence_reference"],
+                issuer_or_committee=partner_values["partner_issuer_or_committee"],
+                status="pending" if program.approval_required else "verified",
+                verified_by=actor.id if not program.approval_required else None,
+            ))
         self._ensure_patient_id_card_code(patient, actor)
         AuditService(self.db).log(
             user_id=actor.id,

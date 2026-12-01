@@ -4,7 +4,7 @@ import { Observable, map, tap } from 'rxjs';
 import { ApiBaseService } from '../../../core/services/api-base.service';
 import { ApiCacheService } from '../../../core/services/api-cache.service';
 import { DataSyncService } from '../../../core/services/data-sync.service';
-import { CreatePatientPayload, Patient, PatientClinicalHistory, PatientIdCard, PatientIdCardTemplate, PatientLookupResult, PatientMobileLookup } from '../models/patient.models';
+import { CreatePatientPayload, Patient, PatientClinicalHistory, PatientIdCard, PatientIdCardTemplate, PatientLookupResult, PatientMobileLookup, PartnerProgram } from '../models/patient.models';
 
 @Injectable({ providedIn: 'root' })
 export class PatientService extends ApiBaseService {
@@ -49,6 +49,10 @@ export class PatientService extends ApiBaseService {
   lookupByMobile(mobile: string): Observable<PatientMobileLookup> {
     const params = new URLSearchParams({ mobile });
     return this.cache.get(`patients:mobile:${mobile}`, () => this.http.get<PatientMobileLookup>(this.url(`/patients/by-mobile?${params.toString()}`)));
+  }
+
+  partnerPrograms(): Observable<PartnerProgram[]> {
+    return this.cache.get('partner-programs:active', () => this.http.get<PartnerProgram[]>(this.url('/partner-programs/active')));
   }
 
   get(patientId: string): Observable<Patient> {

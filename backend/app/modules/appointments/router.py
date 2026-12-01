@@ -99,3 +99,36 @@ def check_in_appointment(
 ) -> OPDVisitRead:
     visit = AppointmentsService(db).check_in_to_opd(appointment_id, payload, user, context)
     return OPDVisitRead.model_validate(visit, from_attributes=True)
+<<<<<<< Updated upstream
+=======
+
+
+from pydantic import BaseModel, Field
+from app.modules.appointments.journey import AppointmentJourney
+
+class NursingAssessmentRequest(BaseModel):
+    vital_signs: str = Field(min_length=3,max_length=4000)
+    current_problem: str | None = Field(default=None, max_length=4000)
+    history: str | None = Field(default=None, max_length=4000)
+    allergy: str | None = Field(default=None, max_length=2000)
+
+@router.get("/handover-search", dependencies=[Depends(require_permissions("billing.view"))])
+def handover_search(q: str, user=Depends(get_current_user), db: Session = Depends(get_db)):
+    return AppointmentJourney(db).lookup(q,user)
+
+@router.get("/nursing-queue", dependencies=[Depends(require_permissions("opd.nursing.assess"))])
+def nursing_queue(user=Depends(get_current_user), db: Session = Depends(get_db)):
+    return AppointmentJourney(db).nursing_queue(user)
+
+@router.get("/{appointment_id}/confirmation", dependencies=[Depends(require_any_permissions("appointment.view","appointment.book","billing.view","opd.nursing.assess"))])
+def appointment_confirmation(appointment_id: UUID, user=Depends(get_current_user), db: Session = Depends(get_db)):
+    return AppointmentJourney(db).confirmation(appointment_id,user)
+
+@router.post("/{appointment_id}/billing-handover", dependencies=[Depends(require_permissions("billing.invoice.create"))])
+def appointment_handover(appointment_id: UUID, user=Depends(get_current_user), db: Session = Depends(get_db)):
+    return AppointmentJourney(db).handover(appointment_id,user)
+
+@router.post("/{appointment_id}/nursing-assessment", dependencies=[Depends(require_permissions("opd.nursing.assess"))])
+def nursing_assessment(appointment_id: UUID, payload: NursingAssessmentRequest, user=Depends(get_current_user), db: Session = Depends(get_db)):
+    return AppointmentJourney(db).assess(appointment_id,payload.vital_signs,user,payload.current_problem,payload.history,payload.allergy)
+>>>>>>> Stashed changes

@@ -13,8 +13,10 @@ from app.models.encounter import IPDAdmission, IPDBed, IPDOrder, OPDVisit, OPDVi
 from app.models.laboratory import LabOrder, LabOrderItem
 from app.models.radiology import RadiologyOrder
 from app.models.patient import Patient
+from app.models.partner_program import PatientPartnerEnrollment, PartnerProgram
 from app.models.pharmacy import PharmacyDispense, PharmacyInvestigationSetting, PharmacyMedicine
 from app.models.inventory import InventoryItem
+from app.models.catering import CateringMealPlan
 from app.models.user import User
 from app.modules.audit.service import AuditService
 from app.modules.billing.repository import BillingRepository
@@ -77,6 +79,7 @@ class BillingServiceManager:
                 "doctor_share_percentage": item.doctor_share_percentage,
                 "max_discount_percentage": item.max_discount_percentage,
                 "max_discount_amount": item.max_discount_amount,
+                "discount_allowed": item.discount_allowed,
                 "room_number": item.room_number,
                 "source_module": item.source_module,
                 "source_entity_id": item.source_entity_id,
@@ -100,6 +103,14 @@ class BillingServiceManager:
             unit_price=self._money(payload.unit_price),
             doctor_share_percentage=self._money(payload.doctor_share_percentage),
             billing_instruction=payload.description,
+<<<<<<< Updated upstream
+=======
+            billing_type_id=classification(self.db,payload.billing_type_id,actor).id if payload.billing_type_id else None,
+            max_discount_percentage=payload.max_discount_percentage,
+            max_discount_amount=payload.max_discount_amount,
+            discount_allowed=payload.discount_allowed,
+            room_number=payload.room_number,
+>>>>>>> Stashed changes
             created_by=actor.id,
             updated_by=actor.id,
         )
@@ -125,6 +136,7 @@ class BillingServiceManager:
             "doctor_share_percentage": config.doctor_share_percentage,
             "max_discount_percentage": config.max_discount_percentage,
             "max_discount_amount": config.max_discount_amount,
+            "discount_allowed": config.discount_allowed,
             "room_number": config.room_number,
             "source_module": config.source_module,
             "source_entity_id": config.source_entity_id,
@@ -138,6 +150,8 @@ class BillingServiceManager:
             raise AppException(404, "billing_service_not_found", "Billing item config not found")
         config.max_discount_percentage = self._money(payload.max_discount_percentage) if payload.max_discount_percentage is not None else None
         config.max_discount_amount = self._money(payload.max_discount_amount) if payload.max_discount_amount is not None else None
+        if payload.discount_allowed is not None:
+            config.discount_allowed = payload.discount_allowed
         config.doctor_share_percentage = self._money(payload.doctor_share_percentage)
         config.room_number = payload.room_number.strip() if payload.room_number else None
         if payload.is_active is not None:
@@ -154,6 +168,7 @@ class BillingServiceManager:
                 "service_code": config.service_code,
                 "max_discount_percentage": str(config.max_discount_percentage) if config.max_discount_percentage is not None else None,
                 "max_discount_amount": str(config.max_discount_amount) if config.max_discount_amount is not None else None,
+                "discount_allowed": config.discount_allowed,
                 "doctor_share_percentage": str(config.doctor_share_percentage),
                 "room_number": config.room_number,
             },
@@ -171,6 +186,7 @@ class BillingServiceManager:
             "doctor_share_percentage": config.doctor_share_percentage,
             "max_discount_percentage": config.max_discount_percentage,
             "max_discount_amount": config.max_discount_amount,
+            "discount_allowed": config.discount_allowed,
             "room_number": config.room_number,
             "source_module": config.source_module,
             "source_entity_id": config.source_entity_id,
@@ -511,8 +527,75 @@ class BillingServiceManager:
             items=items,
         )
 
+<<<<<<< Updated upstream
     def create_invoice(self, payload: BillingInvoiceCreate, actor: User, context: dict[str, str | None]) -> BillingInvoice:
         patient = self._get_patient(payload.patient_id, actor)
+=======
+    def create_invoice(self, payload: BillingInvoiceCreate, actor: User, context: dict[str, str | None], *, commit: bool = True) -> BillingInvoice:
+        from app.modules.support_posting.service import lock_branch
+        lock_branch(self.db,actor)
+        from app.modules.billing.split_payments import lock_request, fingerprint
+        lock_request(self.db,payload.request_id)
+        request_digest=fingerprint(payload)
+        payload=payload.model_copy(deep=True)
+        if payload.request_id:
+            previous=self.db.scalar(select(BillingInvoice).where(BillingInvoice.request_id==payload.request_id))
+            if previous:
+                self._ensure_branch_scope(previous,actor)
+                if previous.request_hash!=request_digest: raise AppException(409,"invoice_retry_changed","This request already posted an invoice with different details")
+                return self.get_invoice(previous.id,actor)
+        patient = self._get_patient(payload.patient_id, actor)
+        policy_date = datetime.now(UTC).date()
+        if payload.source_opd_visit_id and payload.billing_stage == "opd" and not payload.discount_percentage and not payload.discount_amount:
+            enrollment, program = self.db.execute(
+                select(PatientPartnerEnrollment, PartnerProgram)
+                .join(PartnerProgram, PartnerProgram.id == PatientPartnerEnrollment.partner_program_id)
+                .where(
+                    PatientPartnerEnrollment.patient_id == patient.id,
+                    PatientPartnerEnrollment.status == "verified",
+                    PartnerProgram.is_active.is_(True),
+                    or_(PartnerProgram.valid_from.is_(None), PartnerProgram.valid_from <= policy_date),
+                    or_(PartnerProgram.valid_until.is_(None), PartnerProgram.valid_until >= policy_date),
+                    PartnerProgram.service_scope.contains(["opd_consultation"]),
+                ).order_by(PatientPartnerEnrollment.verified_at.desc().nullslast())
+            ).first() or (None, None)
+            if program and all(self._service_allows_discount(item.billing_service_id, actor) for item in payload.items):
+                payload.discount_percentage = program.discount_value if program.discount_type == "percentage" else Decimal("0")
+                payload.discount_amount = program.discount_value if program.discount_type == "fixed" else None
+                payload.discount_reason = f"Partner program: {program.title}"
+        if (payload.discount_percentage>0 or (payload.discount_amount or 0)>0 or any(item.discount_percentage>0 or (item.discount_amount or 0)>0 for item in payload.items)) and len((payload.discount_reason or '').strip())<3:
+            raise AppException(422,"billing_discount_reason_required","Enter the discount reason or approval reference (at least 3 characters)")
+        if actor.branch_id and payload.branch_id and payload.branch_id!=actor.branch_id:
+            raise AppException(403,"billing_branch_scope","Choose this user’s billing branch")
+        order_ids=[line.source_opd_visit_order_id for line in payload.items if line.source_opd_visit_order_id]
+        if len(order_ids)!=len(set(order_ids)):
+            raise AppException(422,"billing_order_duplicate","An order can appear only once on an invoice")
+        invoice_type = classification(self.db,payload.billing_type_id,actor)
+        if payload.source_opd_visit_id:
+            source_visit = self.db.scalar(select(OPDVisit).where(OPDVisit.id == payload.source_opd_visit_id).with_for_update(of=OPDVisit))
+            if not source_visit or source_visit.patient_id != patient.id:
+                raise AppException(422, "billing_visit_patient_mismatch", "The OPD visit must belong to the billed patient")
+            self._ensure_branch_scope(source_visit, actor)
+            if source_visit.billing_serial_required and payload.billing_stage == "opd":
+                expected = self._consultation_service_for_visit(source_visit, actor)
+                if not expected or len(payload.items) != 1 or payload.items[0].billing_service_id != expected.id or payload.items[0].quantity != 1:
+                    raise AppException(422, "appointment_consultation_required", "Use the appointment's consultation service once; bill other services separately")
+
+        if payload.source_ipd_admission_id:
+            admission = self.db.scalar(select(IPDAdmission).where(IPDAdmission.id==payload.source_ipd_admission_id).with_for_update())
+            if not admission or admission.patient_id != patient.id:
+                raise AppException(422, "billing_admission_patient_mismatch", "The admission must belong to the billed patient")
+            self._ensure_branch_scope(admission,actor)
+        for line in payload.items:
+            if line.source_opd_visit_order_id:
+                order=self.db.get(OPDVisitOrder,line.source_opd_visit_order_id)
+                if not order or order.visit.patient_id!=patient.id:
+                    raise AppException(422,"billing_order_patient_mismatch","The order must belong to the billed patient")
+            if line.source_record_type=="ipd_order" and line.source_record_id:
+                order=self.db.get(IPDOrder,line.source_record_id)
+                if not order or order.admission_id!=payload.source_ipd_admission_id:
+                    raise AppException(422,"billing_order_admission_mismatch","The inpatient order must belong to the billed admission")
+>>>>>>> Stashed changes
         internal_referral_user = self._get_internal_referral_user(payload.internal_referral_user_id, actor) if payload.internal_referral_user_id else None
         duplicate_billed_order = next((item.source_opd_visit_order_id for item in payload.items if item.source_opd_visit_order_id and self.repository.has_item_for_opd_order(item.source_opd_visit_order_id)), None)
         if duplicate_billed_order:
@@ -523,7 +606,38 @@ class BillingServiceManager:
             raise AppException(409, "billing_invoice_duplicate_source", "Billing invoice already exists for this IPD admission and stage")
         prior_ipd_invoices = self.repository.list_invoices_for_ipd_admission(payload.source_ipd_admission_id) if payload.source_ipd_admission_id and payload.billing_stage == "ipd_final" else []
         resolved_items = self._resolve_invoice_items(payload.items, actor)
+<<<<<<< Updated upstream
         preview = self._build_preview(payload.discount_percentage, resolved_items, actor.branch_id)
+=======
+        if not payload.discount_percentage and not payload.discount_amount and not any(item.discount_percentage or item.discount_amount for item in resolved_items):
+            partner_row = self.db.execute(
+                select(PartnerProgram)
+                .join(PatientPartnerEnrollment, PatientPartnerEnrollment.partner_program_id == PartnerProgram.id)
+                .where(
+                    PatientPartnerEnrollment.patient_id == patient.id,
+                    PatientPartnerEnrollment.status == "verified",
+                    PartnerProgram.is_active.is_(True),
+                    or_(PartnerProgram.valid_from.is_(None), PartnerProgram.valid_from <= policy_date),
+                    or_(PartnerProgram.valid_until.is_(None), PartnerProgram.valid_until >= policy_date),
+                    PartnerProgram.service_policies != [],
+                ).order_by(PatientPartnerEnrollment.verified_at.desc().nullslast())
+            ).scalars().first()
+            if partner_row:
+                policies = {str(policy.get("service_id")): policy for policy in (partner_row.service_policies or []) if policy.get("enabled", True)}
+                for item in resolved_items:
+                    policy = policies.get(str(item.billing_service_id))
+                    if not policy:
+                        continue
+                    if not self._service_allows_discount(item.billing_service_id, actor):
+                        continue
+                    if policy.get("discount_type") == "fixed":
+                        item.discount_amount = Decimal(str(policy.get("discount_value", 0)))
+                    else:
+                        item.discount_percentage = Decimal(str(policy.get("discount_value", 0)))
+                if any(item.discount_percentage or item.discount_amount for item in resolved_items):
+                    payload.discount_reason = f"Partner program: {partner_row.title}"
+        preview = self._build_preview(payload.discount_percentage, resolved_items, actor.branch_id, carried, payload.discount_amount)
+>>>>>>> Stashed changes
         invoice = BillingInvoice(
             patient_id=patient.id,
             source_opd_visit_id=payload.source_opd_visit_id,
@@ -1268,7 +1382,30 @@ class BillingServiceManager:
         return normalized
 
 
+<<<<<<< Updated upstream
     def _build_preview(self, discount_percentage: Decimal, items, branch_id: UUID | None) -> BillingInvoicePreview:
+=======
+    def _service_allows_discount(self, service_id: UUID | None, actor: User) -> bool:
+        if not service_id:
+            return True
+        config = self.repository.get_item_config(service_id, actor.branch_id)
+        return config is None or config.discount_allowed
+
+    def _discount_of(self, gross: Decimal, percentage: Decimal, amount: Decimal | None) -> tuple[Decimal, Decimal]:
+        """Discount in Taka and its percentage of the gross, from either a percentage or a flat amount (never both)."""
+        percentage = Decimal(percentage or 0)
+        if amount is not None and Decimal(amount) > 0:
+            if percentage > 0:
+                raise AppException(422, "billing_discount_ambiguous", "Give the discount as a percentage or as a Taka amount, not both")
+            discount = self._money(Decimal(amount))
+            if discount > self._money(gross):
+                raise AppException(400, "billing_discount_exceeds_amount", "Discount cannot be more than the amount it is taken from")
+            return discount, (self._money(discount * Decimal("100") / gross) if gross else Decimal("0.00"))
+        return self._money(gross * percentage / Decimal("100")), self._money(percentage)
+
+    def _build_preview(self, discount_percentage: Decimal, items, branch_id: UUID | None, carried: dict | None = None, discount_amount: Decimal | None = None) -> BillingInvoicePreview:
+        carried = carried or {}
+>>>>>>> Stashed changes
         settings = self._get_settings_by_branch(branch_id)
         if discount_percentage > settings.max_invoice_discount_percentage:
             raise AppException(
@@ -1289,7 +1426,15 @@ class BillingServiceManager:
         for item in items:
             config = configs[item.billing_service_id]
             item_discount_cap = config.max_discount_percentage if config.max_discount_percentage is not None else settings.max_item_discount_percentage
+<<<<<<< Updated upstream
             if item.discount_percentage > item_discount_cap:
+=======
+            gross_line_total = config.unit_price * item.quantity
+            line_discount_amount, line_discount_percentage = self._discount_of(gross_line_total, item.discount_percentage, item.discount_amount)
+            if not config.discount_allowed and line_discount_amount > 0:
+                raise AppException(400, "billing_discount_not_allowed", f"{config.service_name} has a fixed price and does not allow discounts")
+            if line_discount_percentage > item_discount_cap:
+>>>>>>> Stashed changes
                 raise AppException(
                     400,
                     "billing_item_discount_limit_exceeded",
@@ -1311,7 +1456,19 @@ class BillingServiceManager:
 
         sub_total = self._money(sub_total)
         item_discount_amount = self._money(item_discount_amount)
+<<<<<<< Updated upstream
         invoice_discount_amount = self._money(sub_total * discount_percentage / Decimal("100"))
+=======
+        invoice_discount_amount, discount_percentage = self._discount_of(sub_total, discount_percentage, discount_amount)
+        if invoice_discount_amount > 0 and any(not configs[item.billing_service_id].discount_allowed for item in items if item.billing_service_id):
+            raise AppException(400, "billing_discount_not_allowed", "This bill includes a fixed-price service; remove the invoice discount or bill it separately")
+        if discount_percentage > settings.max_invoice_discount_percentage:
+            raise AppException(
+                400,
+                "billing_invoice_discount_limit_exceeded",
+                f"Invoice discount cannot exceed {settings.max_invoice_discount_percentage}%",
+            )
+>>>>>>> Stashed changes
         if settings.max_invoice_discount_amount is not None and invoice_discount_amount > settings.max_invoice_discount_amount:
             raise AppException(
                 400,
@@ -1469,6 +1626,22 @@ class BillingServiceManager:
                 default_referral=default_referral,
             )
 
+        meal_stmt = select(CateringMealPlan).where(CateringMealPlan.is_active.is_(True))
+        if branch_id:
+            meal_stmt = meal_stmt.where((CateringMealPlan.branch_id == branch_id) | (CateringMealPlan.branch_id.is_(None)))
+        for meal in self.db.scalars(meal_stmt).all():
+            self._upsert_item_config(
+                actor=actor,
+                source_module="catering",
+                source_entity_id=meal.id,
+                service_code=f"CATERING-{meal.id}",
+                service_name=f"Catering · {meal.name}",
+                unit_price=meal.billable_amount,
+                room_number=None,
+                instruction=meal.description or f"Catering meal plan · {meal.meal_type}",
+                default_referral=default_referral,
+            )
+
         legacy_opd = self.db.scalars(
             select(BillingItemConfig).where(
                 BillingItemConfig.service_code.in_(["OPD-CONS-GEN", "OPD-FOLLOWUP"])
@@ -1521,7 +1694,110 @@ class BillingServiceManager:
         return config
 
     def _money(self, value: Decimal) -> Decimal:
+<<<<<<< Updated upstream
         return value.quantize(TWOPLACES, rounding=ROUND_HALF_UP)
+=======
+        return Decimal(str(value)).quantize(TWOPLACES, rounding=ROUND_HALF_UP)
+
+    def _carried_lines(self, items, actor: User, admission_id: UUID | None = None) -> dict[int, dict]:
+        """Resolve interim lines carried onto a final bill, keyed by position in the request."""
+        carried: dict[int, dict] = {}
+        seen: set[UUID] = set()
+        for index, item in enumerate(items):
+            if not item.carry_forward_item_id:
+                continue
+            if item.carry_forward_item_id in seen:
+                raise AppException(422, "billing_carry_duplicate", "An interim line can be carried forward only once")
+            seen.add(item.carry_forward_item_id)
+            prior = self.db.get(BillingInvoiceItem, item.carry_forward_item_id)
+            invoice = prior.invoice if prior else None
+            if (not invoice or invoice.billing_stage != "ipd_interim" or invoice.status != "posted" or not invoice.is_active
+                    or (admission_id and invoice.source_ipd_admission_id != admission_id)):
+                raise AppException(422, "billing_carry_invalid", "The carried-forward line must come from an open interim bill of this admission")
+            if actor.branch_id and invoice.branch_id != actor.branch_id:
+                raise AppException(403, "billing_branch_scope", "The carried-forward line belongs to another branch")
+            remaining = Decimal(prior.quantity) - self._returned_quantities(invoice).get(str(prior.id), Decimal("0"))
+            if item.quantity > remaining:
+                raise AppException(422, "billing_carry_quantity", f"Only {remaining} of {prior.service_name} remains to carry forward")
+            net_line = self._net_line_amounts(invoice)[prior.id]
+            carried[index] = {
+                "prior": prior,
+                "quantity": item.quantity,
+                "gross": self._money(prior.unit_price * item.quantity),
+                "net": self._money(net_line * item.quantity / prior.quantity),
+            }
+        return carried
+
+    def _ensure_complete_carry_forward(self, prior_invoices, items, carried: dict[int, dict]) -> None:
+        """A final bill replaces its interim bills, so it must carry every outstanding interim line."""
+        expected: dict[UUID, Decimal] = {}
+        for invoice in prior_invoices:
+            if invoice.billing_stage != "ipd_interim":
+                continue
+            returned = self._returned_quantities(invoice)
+            for prior in invoice.items:
+                remaining = Decimal(prior.quantity) - returned.get(str(prior.id), Decimal("0"))
+                if remaining > 0:
+                    expected[prior.id] = remaining
+        given = {frozen["prior"].id: frozen["quantity"] for frozen in carried.values()}
+        if given != expected:
+            raise AppException(422, "billing_carry_incomplete", "Reload the final draft: every interim line must be carried forward in full so billed charges are not dropped")
+
+    @staticmethod
+    def _final_discount_reason(reason: str | None, carried: dict[int, dict]) -> str | None:
+        reasons = [frozen["prior"].invoice.discount_reason for frozen in carried.values() if frozen["prior"].invoice.discount_reason]
+        parts = ([reason] if reason else []) + list(dict.fromkeys(reasons))
+        return " · ".join(parts)[:500] or None
+
+    def _net_line_amounts(self, invoice: BillingInvoice) -> dict[UUID, Decimal]:
+        from app.utils.billing_amounts import net_line_amounts
+        return net_line_amounts(invoice)
+
+    @staticmethod
+    def _returned_quantities(invoice: BillingInvoice) -> dict[str, Decimal]:
+        quantities: dict[str, Decimal] = {}
+        for refund in invoice.refunds:
+            if refund.refund_type != "return":
+                continue
+            for entry in refund.return_items or []:
+                key = entry["invoice_item_id"]
+                quantities[key] = quantities.get(key, Decimal("0")) + Decimal(entry["quantity"])
+        return quantities
+
+    def _sync_opd_payment(self, invoice: BillingInvoice, actor: User) -> None:
+        if invoice.source_ipd_admission_id and invoice.billing_stage=='ipd_final':
+            admission=self.db.get(IPDAdmission,invoice.source_ipd_admission_id)
+            if admission:
+                admission.billing_status='cleared' if invoice.status!='void' and invoice.due_amount<=0 else 'final_billed'
+                admission.updated_by=actor.id
+        if not invoice.source_opd_visit_id or invoice.billing_stage != "opd":
+            return
+        visit = self.db.get(OPDVisit, invoice.source_opd_visit_id)
+        if visit:
+            visit.consultation_payment_status = invoice.payment_status if invoice.status != "void" else "unpaid"
+            visit.consultation_paid_at = datetime.now(UTC) if visit.consultation_payment_status == "paid" else None
+            consultation_items = [item for item in invoice.items if item.source_module in {"opd", "opd_visit"} and not item.source_opd_visit_order_id]
+            if consultation_items:
+                fee = sum((item.unit_price * item.quantity for item in consultation_items), Decimal("0"))
+                line_total = sum((item.line_total for item in consultation_items), Decimal("0"))
+                after_item_discounts = invoice.sub_total - invoice.item_discount_amount
+                invoice_share = invoice.invoice_discount_amount * line_total / after_item_discounts if after_item_discounts else Decimal("0")
+                visit.consultation_fee = self._money(fee)
+                visit.consultation_total = self._money(line_total - invoice_share)
+                visit.consultation_discount = self._money(fee - visit.consultation_total)
+                returned_quantities = self._returned_quantities(invoice)
+                if invoice.status != "void" and all(returned_quantities.get(str(item.id), Decimal("0")) >= item.quantity for item in consultation_items):
+                    # The consultation itself was returned, even if other lines on the invoice remain paid.
+                    visit.consultation_payment_status = "returned"
+                    visit.consultation_paid_at = None
+            visit.updated_by = actor.id
+            if visit.billing_serial_required:
+                from app.modules.appointments.journey import AppointmentJourney
+                AppointmentJourney(self.db).sync_serial(visit, actor)
+            else:
+                from app.modules.opd.service import OPDService
+                OPDService(self.db).sync_walk_in_queue(visit, actor, commit=False)
+>>>>>>> Stashed changes
 
     def _recalculate_invoice_balance(self, invoice: BillingInvoice) -> None:
         invoice.due_amount = self._money(invoice.total_amount - invoice.paid_amount)

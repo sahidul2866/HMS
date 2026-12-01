@@ -90,6 +90,7 @@
           <th class="sortable-th" (click)="toggleSort('doctor_share')">Doctor Share</th>
           <th>Max Discount %</th>
           <th>Max Discount Amt</th>
+          <th>Discount Rule</th>
           <th>Room</th>
           <th class="sortable-th" (click)="toggleSort('status')">Status</th>
           <th>Description</th>
@@ -122,6 +123,13 @@
                 <input type="number" min="0" step="0.01" [(ngModel)]="editDraft.max_discount_amount" [name]="'maxa-'+service.id" />
               } @else {
                 {{ service.max_discount_amount ? formatCurrency(service.max_discount_amount) : '-' }}
+              }
+            </td>
+            <td>
+              @if (editingServiceId === service.id) {
+                <label><input type="checkbox" [(ngModel)]="editDraft.discount_allowed" [name]="'discount-allowed-'+service.id" /> Eligible</label>
+              } @else {
+                {{ service.discount_allowed ? 'Discountable' : 'Fixed price' }}
               }
             </td>
             <td>

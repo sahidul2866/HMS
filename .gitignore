@@ -16,3 +16,4 @@ coverage/
 *.log
 .db_data/
 .vs/
+.runtime/dev-cert/

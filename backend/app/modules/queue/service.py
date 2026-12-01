@@ -161,9 +161,25 @@ class QueueService:
         existing = self.db.scalar(select(QueueToken).where(QueueToken.queue_scope == payload.queue_scope, QueueToken.source_type == payload.source_type, QueueToken.source_id == payload.source_id))
         if existing:
             return existing
+<<<<<<< Updated upstream
         today = date.today()
         sequence = self._next_sequence(actor.branch_id, payload.queue_scope, today, payload.doctor_user_id)
         token_number = self._format_token(payload.queue_scope, payload.department_name, payload.service_area, sequence, payload.doctor_user_id, actor.branch_id)
+=======
+        branch_id = actor.branch_id
+        source_visit = self.db.get(OPDVisit, payload.visit_id) if payload.visit_id else None
+        source_patient = self.db.get(Patient, payload.patient_id) if payload.patient_id else None
+        branch_id = (source_visit.branch_id if source_visit else None) or (source_patient.branch_id if source_patient else None) or branch_id
+        if actor.branch_id and branch_id != actor.branch_id:
+            raise AppException(403, "forbidden", "The queue patient belongs to another branch")
+        gated = bool(payload.queue_scope == "opd" and source_visit)
+        if gated and source_visit.consultation_payment_status != "paid":
+            raise AppException(409, "consultation_billing_pending", "Complete consultation payment before assigning a serial")
+        today = source_visit.visit_date if gated else date.today()
+        initial_status = ("awaiting_arrival" if source_visit.attendance_status != "present" else "waiting_nursing" if not source_visit.nursing_assessed_at else "waiting") if gated else "waiting"
+        sequence = self._next_sequence(branch_id, payload.queue_scope, today, payload.doctor_user_id)
+        token_number = self._format_token(payload.queue_scope, payload.department_name, payload.service_area, sequence, payload.doctor_user_id, branch_id)
+>>>>>>> Stashed changes
         token_data = payload.model_dump()
         meta = dict(token_data.get("meta") or {})
         if payload.queue_scope == "opd" and payload.due_at:

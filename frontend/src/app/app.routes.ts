@@ -128,12 +128,21 @@ const telemedicineRoutes: Routes = [
   { path: 'telemedicine/settings', component: TelemedicineWorkspaceComponent, canActivate: [permissionGuard], data: { permissions: ['telemedicine.settings.manage'], tabLabel: 'Telemedicine Settings', telemedicineTab: 'settings' } },
 ];
 
+<<<<<<< Updated upstream
 const outpatientRoutes: Routes = [
   { path: 'outpatient', redirectTo: 'outpatient/dashboard', pathMatch: 'full' },
   { path: 'outpatient/dashboard', component: OutpatientWorkspaceComponent, canActivate: [permissionGuard], data: { permissions: ['outpatient.report.view'], tabLabel: 'Outpatient Dashboard', outpatientTab: 'dashboard' } },
   { path: 'outpatient/queue', component: OutpatientWorkspaceComponent, canActivate: [permissionGuard], data: { permissions: ['opd.queue.manage'], tabLabel: 'Unified Outpatient Queue', outpatientTab: 'queue' } },
   { path: 'outpatient/consultation', component: OutpatientWorkspaceComponent, canActivate: [permissionGuard], data: { permissions: ['opd.consultation.start'], tabLabel: 'Outpatient Consultation', outpatientTab: 'consultation' } },
   { path: 'outpatient/reports', component: OutpatientWorkspaceComponent, canActivate: [permissionGuard], data: { permissions: ['outpatient.report.view'], tabLabel: 'Outpatient Reports', outpatientTab: 'reports' } },
+=======
+const outpatientCompatibilityRoutes: Routes = [
+  { path: 'outpatient', redirectTo: 'opd', pathMatch: 'full' },
+  { path: 'outpatient/dashboard', redirectTo: 'opd', pathMatch: 'full' },
+  { path: 'outpatient/queue', redirectTo: 'opd/queue', pathMatch: 'full' },
+  { path: 'outpatient/consultation', redirectTo: 'opd/visits', pathMatch: 'full' },
+  { path: 'outpatient/reports', redirectTo: 'opd', pathMatch: 'full' },
+>>>>>>> Stashed changes
 ];
 
 export const appRoutes: Routes = [
@@ -247,7 +256,7 @@ export const appRoutes: Routes = [
       ...cateringRoutes,
       ...transportRoutes,
       ...telemedicineRoutes,
-      ...outpatientRoutes,
+      ...outpatientCompatibilityRoutes,
       {
         path: 'scanner/settings',
         component: ScannerSettingsComponent,
@@ -259,6 +268,11 @@ export const appRoutes: Routes = [
         component: AiSettingsComponent,
         canActivate: [permissionGuard],
         data: { permissions: ['ai.assistant.configure'], tabLabel: 'AI Assistant Settings' },
+      },
+      {
+        path: 'configuration/partners',
+        loadComponent: () => import('./features/configuration/pages/partner-programs/partner-programs.component').then(module => module.PartnerProgramsComponent),
+        canActivate: [permissionGuard], data: { permissions: ['settings.configuration.manage'], tabLabel: 'Discount Management' },
       },
       {
         path: 'notifications',
@@ -318,7 +332,11 @@ export const appRoutes: Routes = [
       },
       {
         path: 'opd/configuration',
+<<<<<<< Updated upstream
         component: ConfigurationWorkspaceComponent,
+=======
+        loadComponent: () => import('./features/opd/pages/opd-configuration/opd-configuration.component').then(module => module.OPDConfigurationComponent),
+>>>>>>> Stashed changes
         canActivate: [permissionGuard],
         data: { permissions: ['opd.settings.manage'], tabLabel: 'OPD Configuration', configurationContext: 'opd' },
       },

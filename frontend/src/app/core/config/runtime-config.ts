@@ -1,5 +1,5 @@
 export const runtimeConfig = {
-  apiBaseUrl: 'http://localhost:8000/api/v1',
+  apiBaseUrl: 'https://localhost:8000/api/v1',
 };
 
 export async function loadRuntimeConfig(): Promise<void> {

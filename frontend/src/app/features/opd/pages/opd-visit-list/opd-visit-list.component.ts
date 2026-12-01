@@ -102,8 +102,8 @@ export class OPDVisitListComponent {
   adviceSearch = '';
   medicineSuggestionsLoading = false;
   investigationSuggestionsLoading = false;
-  private medicineSearchTimer: ReturnType<typeof setTimeout> | null = null;
-  private investigationSearchTimer: ReturnType<typeof setTimeout> | null = null;
+  private medicineSearchTimer: number | null = null;
+  private investigationSearchTimer: number | null = null;
   private medicineSearchToken = 0;
   private investigationSearchToken = 0;
   prescriptionDraft = {

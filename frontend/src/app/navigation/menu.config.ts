@@ -28,7 +28,7 @@ export const menuSections: MenuSection[] = [
         permissions: ['patient.view'],
         children: [
           { label: 'All Patients', icon: 'list', route: '/patients', permissions: ['patient.view'] },
-          { label: 'New Patient', icon: 'plus-user', route: '/patients/new', permissions: ['patient.create'] },
+          { label: 'New Patient Registration', icon: 'plus-user', route: '/patients/new', permissions: ['patient.create'] },
           { label: 'ID Card Settings', icon: 'settings', route: '/patients/id-card-settings', permissions: ['patient.id_card.configure'] },
         ],
       },
@@ -38,24 +38,20 @@ export const menuSections: MenuSection[] = [
         permissions: ['opd.view'],
         children: [
           { label: 'Overview', icon: 'dashboard', route: '/opd', permissions: ['opd.view'] },
+<<<<<<< Updated upstream
           { label: 'Visits', icon: 'list', route: '/opd/visits', permissions: ['opd.view'] },
           { label: 'OPD Queue', icon: 'list', route: '/opd/queue', permissions: ['opd.queue.view'] },
           { label: 'New Visit', icon: 'plus-user', route: '/opd/register', permissions: ['opd.visit.create'] },
           { label: 'Appointments', icon: 'calendar', route: '/appointments', permissions: ['appointment.view'] },
+=======
+>>>>>>> Stashed changes
           { label: 'New Appointment', icon: 'plus-user', route: '/appointments/create', permissions: ['appointment.book'] },
-          { label: 'Doctor Settings', icon: 'settings', route: '/opd/settings', permissions: ['opd.settings.manage'] },
-          { label: 'Configuration', icon: 'settings', route: '/opd/configuration', permissions: ['opd.settings.manage'] },
-        ],
-      },
-      {
-        label: 'Outpatient',
-        icon: 'doctor',
-        permissions: ['outpatient.report.view'],
-        children: [
-          { label: 'Dashboard', icon: 'dashboard', route: '/outpatient/dashboard', permissions: ['outpatient.report.view'] },
-          { label: 'Unified Queue', icon: 'list', route: '/outpatient/queue', permissions: ['opd.queue.manage'] },
-          { label: 'Consultation', icon: 'doctor', route: '/outpatient/consultation', permissions: ['opd.consultation.start'] },
-          { label: 'Reports', icon: 'reporting', route: '/outpatient/reports', permissions: ['outpatient.report.view'] },
+          { label: 'Appointment List', icon: 'calendar', route: '/appointments', permissions: ['appointment.view'] },
+          { label: 'Register OPD Visit', icon: 'plus-user', route: '/opd/register', permissions: ['opd.visit.create'] },
+          { label: 'Nurse Assessment', icon: 'list', route: '/opd/nursing', permissions: ['opd.nursing.assess'] },
+          { label: 'OPD Queue Management', icon: 'list', route: '/opd/queue', permissions: ['opd.queue.view'] },
+          { label: 'Visits', icon: 'list', route: '/opd/visits', permissions: ['opd.view'] },
+          { label: 'OPD Configuration', icon: 'settings', route: '/opd/configuration', permissions: ['opd.settings.manage'] },
         ],
       },
       {
@@ -299,6 +295,7 @@ export const menuSections: MenuSection[] = [
     permissions: ['settings.user.manage'],
     children: [
       { label: 'Configuration', icon: 'settings', route: '/configuration', permissions: ['settings.configuration.manage'] },
+      { label: 'Discount Management', icon: 'users', route: '/configuration/partners', permissions: ['settings.configuration.manage'] },
       { label: 'Queue Center', icon: 'list', route: '/queue', permissions: ['queue.view'] },
       { label: 'Notifications', icon: 'list', route: '/notifications', permissions: ['notification.view'] },
       { label: 'Notification Settings', icon: 'settings', route: '/notifications/settings', permissions: ['notification.configure'] },

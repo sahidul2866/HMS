@@ -434,6 +434,7 @@ class Appointment(Base, BaseModelMixin):
     appointment_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     slot_start_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     status: Mapped[str] = mapped_column(String(30), nullable=False, default="scheduled")
+    visit_type: Mapped[str] = mapped_column(String(20), nullable=False, default="new")
     reason: Mapped[str | None] = mapped_column(Text)
     note: Mapped[str | None] = mapped_column(Text)
     booked_by_user_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True), ForeignKey("users.id"), nullable=True)

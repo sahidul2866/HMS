@@ -43,7 +43,7 @@ class User(Base, BaseModelMixin):
     must_reset_password: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     opd_consultation_fee: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False, default=0)
     opd_follow_up_fee: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False, default=0)
-    opd_follow_up_days: Mapped[int] = mapped_column(Integer, nullable=False, default=30)
+    opd_follow_up_days: Mapped[int] = mapped_column(Integer, nullable=False, default=3)
     opd_prescription_header_name: Mapped[str | None] = mapped_column(String(180))
     opd_prescription_header_degrees: Mapped[str | None] = mapped_column(String(300))
     opd_prescription_header_specialty: Mapped[str | None] = mapped_column(String(220))

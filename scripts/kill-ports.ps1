@@ -7,7 +7,7 @@ $ErrorActionPreference = "Continue"
 Write-Host ("Cleaning up ports {0}..." -f ($Ports -join ", "))
 
 foreach ($Port in $Ports) {
-    $Connections = Get-NetTCPConnection -LocalPort $Port -ErrorAction SilentlyContinue
+    $Connections = Get-NetTCPConnection -State Listen -LocalPort $Port -ErrorAction SilentlyContinue
     $ProcessIds = $Connections | Select-Object -ExpandProperty OwningProcess -Unique
 
     foreach ($ProcessId in $ProcessIds) {
@@ -19,7 +19,7 @@ foreach ($Port in $Ports) {
             Stop-Process -Id $ProcessId -Force -ErrorAction Stop
             Write-Host "Stopped process $ProcessId on port $Port"
         } catch {
-            Write-Warning ("Could not stop process {0} on port {1}: {2}" -f $ProcessId, $Port, $_.Exception.Message)
+            throw "Could not stop process $ProcessId listening on port $Port. Close the older/elevated HMS server window, then run RUN_WINDOWS.bat again. Details: $($_.Exception.Message)"
         }
     }
 }

@@ -1,4 +1,5 @@
 from datetime import date, datetime
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field
@@ -9,6 +10,7 @@ class AppointmentCreate(BaseModel):
     doctor_user_id: UUID
     appointment_at: datetime | None = None
     slot_start_at: datetime | None = None
+    visit_type: Literal["new", "follow_up"] = "new"
     reason: str | None = None
     note: str | None = None
 
@@ -23,6 +25,7 @@ class AppointmentRead(BaseModel):
     appointment_at: datetime
     slot_start_at: datetime | None = None
     status: str
+    visit_type: str
     reason: str | None = None
     note: str | None = None
 
@@ -34,6 +37,7 @@ class AppointmentStatusUpdate(BaseModel):
 class AppointmentUpdate(BaseModel):
     doctor_user_id: UUID
     slot_start_at: datetime
+    visit_type: Literal["new", "follow_up"] = "new"
     reason: str | None = None
     note: str | None = None
 

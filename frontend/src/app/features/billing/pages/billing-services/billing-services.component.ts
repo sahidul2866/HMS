@@ -31,6 +31,7 @@ export class BillingServicesComponent {
     doctor_share_percentage: 0,
     max_discount_percentage: null,
     max_discount_amount: null,
+    discount_allowed: true,
     room_number: null,
     is_active: true,
   };
@@ -116,6 +117,7 @@ export class BillingServicesComponent {
       doctor_share_percentage: Number(service.doctor_share_percentage || 0),
       max_discount_percentage: service.max_discount_percentage === null || service.max_discount_percentage === undefined ? null : Number(service.max_discount_percentage),
       max_discount_amount: service.max_discount_amount === null || service.max_discount_amount === undefined ? null : Number(service.max_discount_amount),
+      discount_allowed: service.discount_allowed !== false,
       room_number: service.room_number || null,
       is_active: service.is_active,
     };
@@ -135,6 +137,7 @@ export class BillingServicesComponent {
       doctor_share_percentage: Number(this.editDraft.doctor_share_percentage ?? 0),
       max_discount_percentage: this.editDraft.max_discount_percentage === null || this.editDraft.max_discount_percentage === undefined ? null : Number(this.editDraft.max_discount_percentage),
       max_discount_amount: this.editDraft.max_discount_amount === null || this.editDraft.max_discount_amount === undefined ? null : Number(this.editDraft.max_discount_amount),
+      discount_allowed: this.editDraft.discount_allowed !== false,
       room_number: this.editDraft.room_number || null,
       is_active: this.editDraft.is_active ?? true,
     };

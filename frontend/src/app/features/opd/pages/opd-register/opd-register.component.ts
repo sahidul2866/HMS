@@ -352,7 +352,12 @@ export class OPDRegisterComponent {
         return;
       }
       const daysSinceLastVisit = Math.floor((new Date(currentVisitDate).getTime() - new Date(lastVisit.visit_date).getTime()) / (1000 * 60 * 60 * 24));
+<<<<<<< Updated upstream
       this.isFollowUpAllowed = daysSinceLastVisit <= (doctor.opd_follow_up_days ?? 30);
+=======
+      this.isFollowUpAllowed = daysSinceLastVisit >= 0 && daysSinceLastVisit <= (doctor.opd_follow_up_days ?? 3);
+      this.onVisitTypeChanged();
+>>>>>>> Stashed changes
     });
   }
 

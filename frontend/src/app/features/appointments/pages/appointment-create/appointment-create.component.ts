@@ -9,6 +9,7 @@ import { DoctorDirectoryService } from '../../../../core/services/doctor-directo
 import { NotificationService } from '../../../../core/services/notification.service';
 import { PatientContextPanelComponent } from '../../../../shared/components/patient-context-panel/patient-context-panel.component';
 import { FormValidationUi } from '../../../../shared/utils/form-validation';
+import { calculateAgeFromDob, normalizePatientAge, todayInDhaka } from '../../../../shared/utils/patient-age';
 import { CreatePatientPayload, Patient, PatientLookupResult } from '../../../patients/models/patient.models';
 import { PatientService } from '../../../patients/services/patient.service';
 import { AppointmentsService } from '../../services/appointments.service';
@@ -30,6 +31,7 @@ export class AppointmentCreateComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   readonly validation = FormValidationUi;
+  readonly today = todayInDhaka();
 
   patients: Patient[] = [];
   patientSearchResults: PatientLookupResult[] = [];
@@ -52,12 +54,15 @@ export class AppointmentCreateComponent {
     phone: [''],
     email: ['', Validators.email],
     gender: [''],
+    reported_age_value: [null as number | null, Validators.required],
+    reported_age_unit: ['years', Validators.required],
     date_of_birth: [''],
     address: [''],
     emergency_contact_name: [''],
     emergency_contact_phone: [''],
     doctor_user_id: ['', Validators.required],
     slot_date: [new Date().toISOString().slice(0, 10), Validators.required],
+    visit_type: ['new' as 'new' | 'follow_up', Validators.required],
     reason: [''],
     note: [''],
   });
@@ -78,6 +83,30 @@ export class AppointmentCreateComponent {
     this.form.controls.patient_id.valueChanges.subscribe(() => this.syncSelectedPatient());
     this.form.controls.doctor_user_id.valueChanges.subscribe(() => this.loadSlots());
     this.form.controls.slot_date.valueChanges.subscribe(() => this.loadSlots());
+    this.form.controls.date_of_birth.valueChanges.subscribe((value) => {
+      if (value) this.dobChanged();
+    });
+    this.form.controls.reported_age_value.valueChanges.subscribe((value) => {
+      if (value !== null) {
+        this.form.patchValue({ date_of_birth: '' }, { emitEvent: false });
+        const age = normalizePatientAge(value, this.form.controls.reported_age_unit.getRawValue() as 'years' | 'months' | 'days');
+        if (age) this.form.patchValue({ reported_age_value: age.value, reported_age_unit: age.unit }, { emitEvent: false });
+      }
+    });
+    this.form.controls.reported_age_unit.valueChanges.subscribe(() => {
+      const value = this.form.controls.reported_age_value.getRawValue();
+      const age = normalizePatientAge(value, this.form.controls.reported_age_unit.getRawValue() as 'years' | 'months' | 'days');
+      if (age) this.form.patchValue({ reported_age_value: age.value, reported_age_unit: age.unit }, { emitEvent: false });
+    });
+  }
+
+  dobChanged(): void {
+    const dob = this.form.controls.date_of_birth.getRawValue();
+    if (!dob || dob > this.today) {
+      return;
+    }
+    const age = calculateAgeFromDob(dob, this.today);
+    this.form.patchValue({ reported_age_value: age.value, reported_age_unit: age.unit }, { emitEvent: false });
   }
 
   loadPatients(): void {
@@ -141,11 +170,14 @@ export class AppointmentCreateComponent {
       phone: this.selectedPatient.phone || '',
       email: this.selectedPatient.email || '',
       gender: this.selectedPatient.gender || '',
+      reported_age_value: this.selectedPatient.reported_age_value ?? null,
+      reported_age_unit: this.selectedPatient.reported_age_unit || 'years',
       date_of_birth: this.selectedPatient.date_of_birth || '',
       address: this.selectedPatient.address || '',
       emergency_contact_name: this.selectedPatient.emergency_contact_name || '',
       emergency_contact_phone: this.selectedPatient.emergency_contact_phone || '',
     });
+    if (this.selectedPatient.date_of_birth) this.dobChanged();
     this.patientLookupControl.setValue(`${result.patient_number} - ${result.full_name}`);
     this.patientSearchResults = [];
     this.patientLookupModalOpen = false;
@@ -159,6 +191,8 @@ export class AppointmentCreateComponent {
       phone: '',
       email: '',
       gender: '',
+      reported_age_value: null,
+      reported_age_unit: 'years',
       date_of_birth: '',
       address: '',
       emergency_contact_name: '',
@@ -213,6 +247,7 @@ export class AppointmentCreateComponent {
           patient_id: patientId,
           doctor_user_id: raw.doctor_user_id || '',
           slot_start_at: this.selectedSlot?.slot_start_at || null,
+          visit_type: raw.visit_type || 'new',
           reason: raw.reason?.trim() || null,
           note: raw.note?.trim() || null,
         })
@@ -255,6 +290,8 @@ export class AppointmentCreateComponent {
       email: raw.email?.trim() || null,
       gender: raw.gender?.trim() || null,
       date_of_birth: raw.date_of_birth || null,
+      reported_age_value: raw.date_of_birth ? null : raw.reported_age_value,
+      reported_age_unit: raw.date_of_birth || raw.reported_age_value === null ? null : raw.reported_age_unit,
       address: raw.address?.trim() || null,
       emergency_contact_name: raw.emergency_contact_name?.trim() || null,
       emergency_contact_phone: raw.emergency_contact_phone?.trim() || null,
@@ -297,11 +334,14 @@ export class AppointmentCreateComponent {
         phone: this.selectedPatient.phone || '',
         email: this.selectedPatient.email || '',
         gender: this.selectedPatient.gender || '',
+        reported_age_value: this.selectedPatient.reported_age_value ?? null,
+        reported_age_unit: this.selectedPatient.reported_age_unit || 'years',
         date_of_birth: this.selectedPatient.date_of_birth || '',
         address: this.selectedPatient.address || '',
         emergency_contact_name: this.selectedPatient.emergency_contact_name || '',
         emergency_contact_phone: this.selectedPatient.emergency_contact_phone || '',
-      });
+      }, { emitEvent: false });
+      if (this.selectedPatient.date_of_birth) this.dobChanged();
     }
   }
 }

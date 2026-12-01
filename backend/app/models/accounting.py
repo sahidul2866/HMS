@@ -68,6 +68,7 @@ class JournalEntry(Base, BaseModelMixin):
     total_debit: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=0)
     total_credit: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=0)
     posted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    posting_applied_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     approved_by_user_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True), ForeignKey("users.id"))
     reversed_entry_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True), ForeignKey("journal_entries.id"))
     attachment_url: Mapped[str | None] = mapped_column(String(500))

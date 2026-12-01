@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "start": "node ./scripts/write-runtime-config.mjs && ng serve",
+    "start": "node ./scripts/write-runtime-config.mjs && ng serve --host 0.0.0.0",
     "build": "node ./scripts/write-runtime-config.mjs && ng build",
     "build:ghpages": "node ./scripts/write-runtime-config.mjs && ng build --base-href /HMS/ && cp dist/mediprofit-frontend/browser/index.html dist/mediprofit-frontend/browser/404.html",
     "deploy:ghpages": "npm run build:ghpages && gh-pages -b gh-pages -d dist/mediprofit-frontend/browser",

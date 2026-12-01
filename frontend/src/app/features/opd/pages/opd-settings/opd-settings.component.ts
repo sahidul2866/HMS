@@ -48,7 +48,7 @@ export class OPDSettingsComponent {
   readonly settingsForm = this.fb.group({
     opd_consultation_fee: [0, [Validators.required]],
     opd_follow_up_fee: [0, [Validators.required]],
-    opd_follow_up_days: [30, [Validators.required, Validators.min(1)]],
+    opd_follow_up_days: [3, [Validators.required, Validators.min(1)]],
     opd_prescription_header_name: [''],
     opd_prescription_header_degrees: [''],
     opd_prescription_header_specialty: [''],
@@ -157,7 +157,7 @@ export class OPDSettingsComponent {
     this.adminUserService.updateOPDSettings(this.selectedDoctor.id, {
       opd_consultation_fee: Number(raw.opd_consultation_fee ?? 0),
       opd_follow_up_fee: Number(raw.opd_follow_up_fee ?? 0),
-      opd_follow_up_days: Number(raw.opd_follow_up_days ?? 30),
+      opd_follow_up_days: Number(raw.opd_follow_up_days ?? 3),
       opd_prescription_header_name: raw.opd_prescription_header_name?.trim() || null,
       opd_prescription_header_degrees: raw.opd_prescription_header_degrees?.trim() || null,
       opd_prescription_header_specialty: raw.opd_prescription_header_specialty?.trim() || null,
@@ -244,7 +244,7 @@ export class OPDSettingsComponent {
   getDoctorFee(user: AdminUser): string {
     const consultation = Number(user.opd_consultation_fee ?? 0).toFixed(2);
     const followUp = Number(user.opd_follow_up_fee ?? 0).toFixed(2);
-    const days = Number(user.opd_follow_up_days ?? 30);
+    const days = Number(user.opd_follow_up_days ?? 3);
     return `${consultation} / ${followUp} (${days}d)`;
   }
 
@@ -312,7 +312,7 @@ export class OPDSettingsComponent {
     this.settingsForm.reset({
       opd_consultation_fee: Number(doctor.opd_consultation_fee ?? 0),
       opd_follow_up_fee: Number(doctor.opd_follow_up_fee ?? 0),
-      opd_follow_up_days: Number(doctor.opd_follow_up_days ?? 30),
+      opd_follow_up_days: Number(doctor.opd_follow_up_days ?? 3),
       opd_prescription_header_name: doctor.opd_prescription_header_name ?? doctor.full_name ?? '',
       opd_prescription_header_degrees: doctor.opd_prescription_header_degrees ?? '',
       opd_prescription_header_specialty: doctor.opd_prescription_header_specialty ?? '',

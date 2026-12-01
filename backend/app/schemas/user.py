@@ -22,7 +22,7 @@ class UserCreate(BaseModel):
     is_active: bool = True
     opd_consultation_fee: Decimal = Field(default=0, ge=0)
     opd_follow_up_fee: Decimal = Field(default=0, ge=0)
-    opd_follow_up_days: int = Field(default=30, ge=1)
+    opd_follow_up_days: int = Field(default=3, ge=1)
     opd_prescription_header_name: str | None = Field(default=None, max_length=180)
     opd_prescription_header_degrees: str | None = Field(default=None, max_length=300)
     opd_prescription_header_specialty: str | None = Field(default=None, max_length=220)
@@ -35,7 +35,7 @@ class UserCreate(BaseModel):
 class UserOPDSettingsUpdate(BaseModel):
     opd_consultation_fee: Decimal = Field(default=0, ge=0)
     opd_follow_up_fee: Decimal = Field(default=0, ge=0)
-    opd_follow_up_days: int = Field(default=30, ge=1)
+    opd_follow_up_days: int = Field(default=3, ge=1)
     opd_prescription_header_name: str | None = Field(default=None, max_length=180)
     opd_prescription_header_degrees: str | None = Field(default=None, max_length=300)
     opd_prescription_header_specialty: str | None = Field(default=None, max_length=220)
@@ -58,7 +58,7 @@ class UserRead(BaseModel):
     is_active: bool
     opd_consultation_fee: Decimal = 0
     opd_follow_up_fee: Decimal = 0
-    opd_follow_up_days: int = 30
+    opd_follow_up_days: int = 3
     opd_prescription_header_name: str | None = None
     opd_prescription_header_degrees: str | None = None
     opd_prescription_header_specialty: str | None = None
