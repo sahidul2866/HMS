@@ -133,6 +133,9 @@ def nursing_assessment(appointment_id: UUID, payload: NursingAssessmentRequest, 
     return AppointmentJourney(db).assess(appointment_id,payload.vital_signs,user,payload.current_problem,payload.history,payload.allergy)
 <<<<<<< Updated upstream
 <<<<<<< Updated upstream
+<<<<<<< Updated upstream
+>>>>>>> Stashed changes
+=======
 >>>>>>> Stashed changes
 =======
 >>>>>>> Stashed changes

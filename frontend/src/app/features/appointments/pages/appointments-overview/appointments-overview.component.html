@@ -86,6 +86,12 @@
 <<<<<<< Updated upstream
 <<<<<<< Updated upstream
 <<<<<<< Updated upstream
+<<<<<<< Updated upstream
+=======
+                    @if (sessionService.hasPermission('billing.invoice.create')) {
+                      <button type="button" [disabled]="billingAppointmentId === appointment.id" (click)="proceedToBilling(appointment)">{{ billingAppointmentId === appointment.id ? 'Opening Billing...' : 'Proceed to Billing' }}</button>
+                    }
+>>>>>>> Stashed changes
 =======
                     @if (sessionService.hasPermission('billing.invoice.create')) {
                       <button type="button" [disabled]="billingAppointmentId === appointment.id" (click)="proceedToBilling(appointment)">{{ billingAppointmentId === appointment.id ? 'Opening Billing...' : 'Proceed to Billing' }}</button>

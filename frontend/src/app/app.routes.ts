@@ -131,6 +131,7 @@ const telemedicineRoutes: Routes = [
 <<<<<<< Updated upstream
 <<<<<<< Updated upstream
 <<<<<<< Updated upstream
+<<<<<<< Updated upstream
 const outpatientRoutes: Routes = [
   { path: 'outpatient', redirectTo: 'outpatient/dashboard', pathMatch: 'full' },
   { path: 'outpatient/dashboard', component: OutpatientWorkspaceComponent, canActivate: [permissionGuard], data: { permissions: ['outpatient.report.view'], tabLabel: 'Outpatient Dashboard', outpatientTab: 'dashboard' } },
@@ -138,6 +139,8 @@ const outpatientRoutes: Routes = [
   { path: 'outpatient/consultation', component: OutpatientWorkspaceComponent, canActivate: [permissionGuard], data: { permissions: ['opd.consultation.start'], tabLabel: 'Outpatient Consultation', outpatientTab: 'consultation' } },
   { path: 'outpatient/reports', component: OutpatientWorkspaceComponent, canActivate: [permissionGuard], data: { permissions: ['outpatient.report.view'], tabLabel: 'Outpatient Reports', outpatientTab: 'reports' } },
 =======
+=======
+>>>>>>> Stashed changes
 =======
 >>>>>>> Stashed changes
 =======
@@ -150,6 +153,9 @@ const outpatientCompatibilityRoutes: Routes = [
   { path: 'outpatient/reports', redirectTo: 'opd', pathMatch: 'full' },
 <<<<<<< Updated upstream
 <<<<<<< Updated upstream
+<<<<<<< Updated upstream
+>>>>>>> Stashed changes
+=======
 >>>>>>> Stashed changes
 =======
 >>>>>>> Stashed changes
@@ -347,7 +353,11 @@ export const appRoutes: Routes = [
 <<<<<<< Updated upstream
 <<<<<<< Updated upstream
 <<<<<<< Updated upstream
+<<<<<<< Updated upstream
         component: ConfigurationWorkspaceComponent,
+=======
+        loadComponent: () => import('./features/opd/pages/opd-configuration/opd-configuration.component').then(module => module.OPDConfigurationComponent),
+>>>>>>> Stashed changes
 =======
         loadComponent: () => import('./features/opd/pages/opd-configuration/opd-configuration.component').then(module => module.OPDConfigurationComponent),
 >>>>>>> Stashed changes
