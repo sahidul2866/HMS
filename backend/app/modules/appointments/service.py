@@ -223,6 +223,9 @@ class AppointmentsService:
             # edited after the appointment was booked.
             validate_slot_schedule=False,
             create_slot_booking=False,
+<<<<<<< Updated upstream
+>>>>>>> Stashed changes
+=======
 >>>>>>> Stashed changes
         )
         visit.updated_by = actor.id

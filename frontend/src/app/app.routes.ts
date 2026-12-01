@@ -129,6 +129,7 @@ const telemedicineRoutes: Routes = [
 ];
 
 <<<<<<< Updated upstream
+<<<<<<< Updated upstream
 const outpatientRoutes: Routes = [
   { path: 'outpatient', redirectTo: 'outpatient/dashboard', pathMatch: 'full' },
   { path: 'outpatient/dashboard', component: OutpatientWorkspaceComponent, canActivate: [permissionGuard], data: { permissions: ['outpatient.report.view'], tabLabel: 'Outpatient Dashboard', outpatientTab: 'dashboard' } },
@@ -136,12 +137,17 @@ const outpatientRoutes: Routes = [
   { path: 'outpatient/consultation', component: OutpatientWorkspaceComponent, canActivate: [permissionGuard], data: { permissions: ['opd.consultation.start'], tabLabel: 'Outpatient Consultation', outpatientTab: 'consultation' } },
   { path: 'outpatient/reports', component: OutpatientWorkspaceComponent, canActivate: [permissionGuard], data: { permissions: ['outpatient.report.view'], tabLabel: 'Outpatient Reports', outpatientTab: 'reports' } },
 =======
+=======
+>>>>>>> Stashed changes
 const outpatientCompatibilityRoutes: Routes = [
   { path: 'outpatient', redirectTo: 'opd', pathMatch: 'full' },
   { path: 'outpatient/dashboard', redirectTo: 'opd', pathMatch: 'full' },
   { path: 'outpatient/queue', redirectTo: 'opd/queue', pathMatch: 'full' },
   { path: 'outpatient/consultation', redirectTo: 'opd/visits', pathMatch: 'full' },
   { path: 'outpatient/reports', redirectTo: 'opd', pathMatch: 'full' },
+<<<<<<< Updated upstream
+>>>>>>> Stashed changes
+=======
 >>>>>>> Stashed changes
 ];
 
@@ -333,7 +339,11 @@ export const appRoutes: Routes = [
       {
         path: 'opd/configuration',
 <<<<<<< Updated upstream
+<<<<<<< Updated upstream
         component: ConfigurationWorkspaceComponent,
+=======
+        loadComponent: () => import('./features/opd/pages/opd-configuration/opd-configuration.component').then(module => module.OPDConfigurationComponent),
+>>>>>>> Stashed changes
 =======
         loadComponent: () => import('./features/opd/pages/opd-configuration/opd-configuration.component').then(module => module.OPDConfigurationComponent),
 >>>>>>> Stashed changes

@@ -607,8 +607,11 @@ class BillingServiceManager:
         prior_ipd_invoices = self.repository.list_invoices_for_ipd_admission(payload.source_ipd_admission_id) if payload.source_ipd_admission_id and payload.billing_stage == "ipd_final" else []
         resolved_items = self._resolve_invoice_items(payload.items, actor)
 <<<<<<< Updated upstream
+<<<<<<< Updated upstream
         preview = self._build_preview(payload.discount_percentage, resolved_items, actor.branch_id)
 =======
+=======
+>>>>>>> Stashed changes
         if not payload.discount_percentage and not payload.discount_amount and not any(item.discount_percentage or item.discount_amount for item in resolved_items):
             partner_row = self.db.execute(
                 select(PartnerProgram)
@@ -1383,8 +1386,11 @@ class BillingServiceManager:
 
 
 <<<<<<< Updated upstream
+<<<<<<< Updated upstream
     def _build_preview(self, discount_percentage: Decimal, items, branch_id: UUID | None) -> BillingInvoicePreview:
 =======
+=======
+>>>>>>> Stashed changes
     def _service_allows_discount(self, service_id: UUID | None, actor: User) -> bool:
         if not service_id:
             return True
@@ -1797,6 +1803,9 @@ class BillingServiceManager:
             else:
                 from app.modules.opd.service import OPDService
                 OPDService(self.db).sync_walk_in_queue(visit, actor, commit=False)
+<<<<<<< Updated upstream
+>>>>>>> Stashed changes
+=======
 >>>>>>> Stashed changes
 
     def _recalculate_invoice_balance(self, invoice: BillingInvoice) -> None:

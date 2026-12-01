@@ -65,8 +65,11 @@ class OPDService:
         )
 
 <<<<<<< Updated upstream
+<<<<<<< Updated upstream
     def create_visit(self, payload: OPDVisitCreate, actor: User, context: dict[str, str | None], source_appointment_id=None) -> OPDVisit:
 =======
+=======
+>>>>>>> Stashed changes
     def create_visit(
         self,
         payload: OPDVisitCreate,
@@ -79,6 +82,9 @@ class OPDService:
         validate_slot_schedule: bool = True,
         create_slot_booking: bool = True,
     ) -> OPDVisit:
+<<<<<<< Updated upstream
+>>>>>>> Stashed changes
+=======
 >>>>>>> Stashed changes
         patient = self.patients.get_patient(payload.patient_id)
         if not patient:
@@ -164,6 +170,9 @@ class OPDService:
             visit.status = "awaiting_billing"
             visit.queue_status = "not_assigned"
         if consulting_doctor and slot_start_at and create_slot_booking:
+<<<<<<< Updated upstream
+>>>>>>> Stashed changes
+=======
 >>>>>>> Stashed changes
             self._create_slot_booking_for_visit(
                 visit=visit,
