@@ -41,6 +41,7 @@ class OPDVisit(Base, BaseModelMixin):
     chief_complaint: Mapped[str | None] = mapped_column(Text)
     history_of_present_illness: Mapped[str | None] = mapped_column(Text)
     past_history: Mapped[str | None] = mapped_column(Text)
+    allergy: Mapped[str | None] = mapped_column(Text)
     vital_signs: Mapped[str | None] = mapped_column(Text)
     examination_note: Mapped[str | None] = mapped_column(Text)
     provisional_diagnosis: Mapped[str | None] = mapped_column(Text)
@@ -56,6 +57,10 @@ class OPDVisit(Base, BaseModelMixin):
     consultation_total: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False, default=0)
     consultation_payment_status: Mapped[str] = mapped_column(String(30), nullable=False, default="unpaid")
     consultation_paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    billing_serial_required: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    attendance_status: Mapped[str] = mapped_column(String(30), nullable=False, default="present")
+    nursing_assessed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    nursing_assessed_by: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True), ForeignKey("users.id"))
     note: Mapped[str | None] = mapped_column(Text)
     registered_by_user_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), ForeignKey("users.id"), nullable=False)
 

@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, HostListener, OnDestroy, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { interval, Subscription } from 'rxjs';
 
 import { NotificationService } from '../../../../core/services/notification.service';
@@ -22,6 +22,7 @@ export class QueueWorkspaceComponent implements OnDestroy {
   private readonly queueService = inject(QueueService);
   private readonly notifications = inject(NotificationService);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly doctorDirectory = inject(DoctorDirectoryService);
   readonly session = inject(SessionService);
   private polling?: Subscription;
@@ -98,7 +99,11 @@ export class QueueWorkspaceComponent implements OnDestroy {
         search: this.search,
         doctor_user_id: this.selectedDoctorId,
       })
-      .subscribe((tokens) => (this.tokens = tokens));
+      .subscribe((tokens) => {
+        this.tokens = this.selectedStatus
+          ? tokens
+          : tokens.filter((token) => !['completed', 'cancelled', 'no_show'].includes(token.status));
+      });
   }
 
   loadCounters(): void {
@@ -133,6 +138,10 @@ export class QueueWorkspaceComponent implements OnDestroy {
     });
   }
 
+  openVitals(token: QueueToken): void {
+    if (token.appointment_id) void this.router.navigate(['/opd/nursing'], { queryParams: { appointment: token.appointment_id } });
+  }
+
   transfer(token: QueueToken, scope: string): void {
     this.queueService
       .transfer(token.id, {
@@ -145,7 +154,7 @@ export class QueueWorkspaceComponent implements OnDestroy {
       .subscribe(() => this.loadAll());
   }
 
-  setPriority(token: QueueToken, priority: 'urgent' | 'normal'): void {
+  setPriority(token: QueueToken, priority: string): void {
     const reason = window.prompt(`Reason for changing ${token.token_number} to ${priority}:`)?.trim();
     if (!reason) return;
     this.queueService.updatePriority(token.id, priority, reason).subscribe(() => this.loadAll());

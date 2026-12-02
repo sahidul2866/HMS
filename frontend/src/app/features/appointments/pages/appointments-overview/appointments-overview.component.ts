@@ -1,8 +1,9 @@
+import { AppointmentConfirmationComponent } from '../../components/appointment-confirmation/appointment-confirmation.component';
 import { CommonModule } from '@angular/common';
 import { Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 
 import { ActionConfirmationService } from '../../../../core/services/action-confirmation.service';
 import { User } from '../../../../core/models/auth.models';
@@ -16,11 +17,13 @@ import { AppointmentJourneyService } from '../../services/appointment-journey.se
 @Component({
   selector: 'app-appointments-overview',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule],
+  imports: [AppointmentConfirmationComponent, CommonModule, FormsModule, ReactiveFormsModule],
   templateUrl: './appointments-overview.component.html',
   styleUrls: ['./appointments-overview.component.scss'],
 })
 export class AppointmentsOverviewComponent {
+  journeyAppointmentId = "";
+
   private readonly appointmentsService = inject(AppointmentsService);
   private readonly appointmentJourneyService = inject(AppointmentJourneyService);
   private readonly doctorDirectoryService = inject(DoctorDirectoryService);
@@ -28,6 +31,8 @@ export class AppointmentsOverviewComponent {
   private readonly confirmationService = inject(ActionConfirmationService);
   private readonly fb = inject(FormBuilder);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private requestedAppointmentId = '';
   readonly sessionService = inject(SessionService);
 
   appointments: Appointment[] = [];
@@ -52,12 +57,20 @@ export class AppointmentsOverviewComponent {
 
   constructor() {
     this.doctorDirectoryService.listDoctors().subscribe((doctors) => (this.doctors = doctors));
+    this.route.queryParamMap.subscribe(params => {
+      this.journeyAppointmentId = params.get('confirmation') || '';
+      this.requestedAppointmentId = params.get('appointmentId') || '';
+      const selected = this.appointments.find(item => item.id === this.requestedAppointmentId);
+      if (selected) this.selectAppointment(selected);
+    });
     this.loadAppointments();
   }
 
   loadAppointments(): void {
     this.appointmentsService.list().subscribe((appointments) => {
       this.appointments = appointments;
+      const requested = appointments.find(item => item.id === this.requestedAppointmentId);
+      if (requested) this.selectAppointment(requested);
       if (this.selectedAppointment) {
         this.selectedAppointment = appointments.find((item) => item.id === this.selectedAppointment?.id) ?? null;
       }

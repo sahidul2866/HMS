@@ -10,3 +10,7 @@ def normalize_phone(value: str | None) -> str | None:
 
 def normalize_phone_expr(column):
     return func.replace(func.replace(func.replace(func.coalesce(column, ""), " ", ""), "-", ""), "+", "")
+
+
+def patient_phone_expr(column):
+    return normalize_phone_expr(column)

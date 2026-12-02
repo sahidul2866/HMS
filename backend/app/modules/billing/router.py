@@ -2,12 +2,15 @@ from datetime import date
 from uuid import UUID
 
 from fastapi import APIRouter, Depends
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.dependencies.auth import get_current_user, get_request_context
 from app.dependencies.permissions import require_permissions
 from app.modules.billing.service import BillingServiceManager
+from app.modules.appointments.journey import AppointmentJourney
+from app.models.encounter import OPDVisit
 from app.schemas.billing import (
     BillingDraftRead,
     BillingInvoiceCreate,
@@ -135,6 +138,17 @@ def list_billing_invoices(
 def get_billing_invoice(invoice_id: UUID, user=Depends(get_current_user), db: Session = Depends(get_db)) -> BillingInvoiceRead:
     invoice = BillingServiceManager(db).get_invoice(invoice_id, user)
     return BillingInvoiceRead.model_validate(invoice, from_attributes=True)
+
+
+@router.get("/invoices/{invoice_id}/appointment-confirmation", dependencies=[Depends(require_permissions("billing.view"))])
+def get_appointment_confirmation(invoice_id: UUID, user=Depends(get_current_user), db: Session = Depends(get_db)):
+    invoice = BillingServiceManager(db).get_invoice(invoice_id, user)
+    visit = db.scalar(select(OPDVisit).where(OPDVisit.id == invoice.source_opd_visit_id)) if invoice.source_opd_visit_id else None
+    if not visit or not visit.source_appointment_id:
+        from app.core.exceptions import AppException
+
+        raise AppException(404, "appointment_confirmation_not_found", "This invoice is not linked to an appointment")
+    return AppointmentJourney(db).confirmation(visit.source_appointment_id, user)
 
 
 @router.get(

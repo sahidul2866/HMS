@@ -55,18 +55,6 @@ export class PatientService extends ApiBaseService {
     return this.cache.get('partner-programs:active', () => this.http.get<PartnerProgram[]>(this.url('/partner-programs/active')));
   }
 
-  partnerPrograms(): Observable<PartnerProgram[]> {
-    return this.cache.get('partner-programs:active', () => this.http.get<PartnerProgram[]>(this.url('/partner-programs/active')));
-  }
-
-  partnerPrograms(): Observable<PartnerProgram[]> {
-    return this.cache.get('partner-programs:active', () => this.http.get<PartnerProgram[]>(this.url('/partner-programs/active')));
-  }
-
-  partnerPrograms(): Observable<PartnerProgram[]> {
-    return this.cache.get('partner-programs:active', () => this.http.get<PartnerProgram[]>(this.url('/partner-programs/active')));
-  }
-
   get(patientId: string): Observable<Patient> {
     return this.cache.get(`patients:detail:${patientId}`, () => this.http.get<Patient>(this.url(`/patients/${patientId}`)));
   }

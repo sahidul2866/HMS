@@ -14,15 +14,55 @@ $ViewerCommand = ".\scripts\run-viewer.cmd"
 
 Set-Location $RepoRoot
 
-$postgresServices = @(Get-Service -Name "postgresql*" -ErrorAction SilentlyContinue)
+function Start-PostgresDirect {
+    $pgCtl = Join-Path ${env:ProgramFiles} "PostgreSQL\17\bin\pg_ctl.exe"
+    $dataDir = Join-Path ${env:ProgramFiles} "PostgreSQL\17\data"
+    if (-not (Test-Path -LiteralPath $pgCtl) -or -not (Test-Path -LiteralPath $dataDir)) {
+        throw "PostgreSQL 17 direct-start files were not found. Verify PostgreSQL installation and backend/.env DATABASE_URL."
+    }
+    Write-Host "Starting PostgreSQL directly from its local data directory because the Windows service is not accessible..."
+    & $pgCtl start -D $dataDir -w -t 20
+    if ($LASTEXITCODE -ne 0) {
+        throw "PostgreSQL direct start failed with exit code $LASTEXITCODE."
+    }
+}
+
+function Start-PostgresAsAdministrator {
+    Write-Host "Requesting Administrator permission to inspect/start PostgreSQL..."
+    $adminCommand = @"
+`$ErrorActionPreference = 'Stop'
+`$services = @(Get-Service -Name 'postgresql*' -ErrorAction Stop)
+if (`$services.Count -eq 0) { throw 'PostgreSQL Windows service was not found.' }
+`$service = `$services | Where-Object Status -eq 'Running' | Select-Object -First 1
+if (-not `$service) {
+    `$service = `$services | Select-Object -First 1
+    Start-Service -Name `$service.Name
+    `$service.WaitForStatus('Running', [TimeSpan]::FromSeconds(20))
+}
+"PostgreSQL service is ready: `$service.Name"
+"@
+    $elevated = Start-Process -FilePath "powershell.exe" -Verb RunAs -Wait -PassThru -ArgumentList @(
+        "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", $adminCommand
+    )
+    if ($elevated.ExitCode -ne 0) {
+        throw "Administrator PostgreSQL command returned exit code $($elevated.ExitCode)."
+    }
+}
+
+try {
+    $postgresServices = @(Get-Service -Name "postgresql*" -ErrorAction Stop)
+} catch {
+    Start-PostgresAsAdministrator
+    $postgresServices = @()
+}
 if ($postgresServices.Count -eq 0) {
-    throw "PostgreSQL Windows service was not found. Install PostgreSQL 17 and ensure the database service is available."
+    Write-Host "PostgreSQL service status was checked in the Administrator session. Continuing with the port check."
 }
 
 $postgresService = $postgresServices |
     Where-Object Status -eq "Running" |
     Select-Object -First 1
-if (-not $postgresService) {
+if ($postgresServices.Count -gt 0 -and -not $postgresService) {
     $postgresService = $postgresServices | Select-Object -First 1
     Write-Host "PostgreSQL is stopped. Starting service $($postgresService.Name)..."
     try {
@@ -42,12 +82,22 @@ if (-not $postgresService) {
         $postgresService.Refresh()
         $postgresService.WaitForStatus("Running", [TimeSpan]::FromSeconds(15))
     } catch {
-        throw "PostgreSQL service '$($postgresService.Name)' is stopped and could not be started. Run this launcher once as Administrator, then retry. Details: $($_.Exception.Message)"
+        Write-Warning "PostgreSQL service '$($postgresService.Name)' could not be opened: $($_.Exception.Message)"
+        Start-PostgresDirect
+        $postgresService = $null
     }
 }
 
 if (-not (Test-NetConnection -ComputerName "127.0.0.1" -Port 5432 -InformationLevel Quiet)) {
-    throw "PostgreSQL service '$($postgresService.Name)' is running, but 127.0.0.1:5432 is not accepting connections. Check backend/.env DATABASE_URL and PostgreSQL configuration."
+    try {
+        Start-PostgresDirect
+    } catch {
+        $serviceLabel = if ($postgresService) { " service '$($postgresService.Name)'" } else { "" }
+        throw "PostgreSQL$serviceLabel is not accepting connections on 127.0.0.1:5432. Verify backend/.env DATABASE_URL. Details: $($_.Exception.Message)"
+    }
+}
+if (-not (Test-NetConnection -ComputerName "127.0.0.1" -Port 5432 -InformationLevel Quiet)) {
+    throw "PostgreSQL is still not accepting connections on 127.0.0.1:5432 after direct start."
 }
 
 & powershell -NoProfile -ExecutionPolicy Bypass -File $BootstrapScript
@@ -99,7 +149,7 @@ if (-not $SkipPacs) {
 }
 
 if ($NoViewer) {
-    & npx concurrently -k -n backend,frontend -c blue,green $BackendCommand $FrontendCommand
+    & npx concurrently -n backend,frontend -c blue,green $BackendCommand $FrontendCommand
 } else {
-    & npx concurrently -k -n viewer,backend,frontend -c magenta,blue,green $ViewerCommand $BackendCommand $FrontendCommand
+    & npx concurrently -n viewer,backend,frontend -c magenta,blue,green $ViewerCommand $BackendCommand $FrontendCommand
 }

@@ -21,7 +21,12 @@ type PrintPayload = {
 const DEFAULT_SECTIONS: PrintableSection[] = [
   { key: 'header', label: 'Doctor Header', placement: 'full', height: 64 },
   { key: 'patient', label: 'Patient Details', placement: 'full', height: 40 },
+  { key: 'vitals', label: 'Vitals', placement: 'left', height: 72 },
   { key: 'complaint', label: 'Chief Complaint', placement: 'left', height: 92 },
+  { key: 'history', label: 'History', placement: 'left', height: 94 },
+  { key: 'past_history', label: 'Past Illness', placement: 'left', height: 82 },
+  { key: 'allergy', label: 'Allergy', placement: 'left', height: 70 },
+  { key: 'examination', label: 'Examination', placement: 'left', height: 84 },
   { key: 'diagnosis', label: 'Diagnosis', placement: 'left', height: 82 },
   { key: 'rx', label: 'Rx', placement: 'right', height: 210 },
   { key: 'advice', label: 'Advice', placement: 'right', height: 86 },
@@ -76,6 +81,11 @@ export function printOPDPrescription(payload: PrintPayload): boolean {
       .simple-block { margin-bottom: 5px; }
       .footer { display: grid; grid-template-columns: minmax(0, 1fr) 160px; gap: 10px; align-items: end; padding-top: 7px; }
       .barcode { max-width: 180px; height: 34px; overflow: hidden; }
+      .barcode-strip { display: flex; justify-content: space-between; gap: 12px; align-items: start; min-height: 38px; }
+      .barcode-strip__item { width: 46%; font-size: 8px; color: #475569; }
+      .barcode-strip__item--right { text-align: right; }
+      .barcode-strip__item svg { display: block; width: 100%; height: 28px; margin-top: 2px; }
+      .barcode-strip__item--right svg { margin-left: auto; }
       .signature { text-align: center; border-top: 1px solid #111827; padding-top: 4px; color: #334155; }
       .muted { color: #64748b; }
       @media print {
@@ -87,6 +97,7 @@ export function printOPDPrescription(payload: PrintPayload): boolean {
   <body>
     <main class="sheet">
       ${renderDoctorHeader(visit, doctor)}
+      ${renderPatientBarcodeStrip(visit)}
       ${renderPatientBand(visit)}
       ${fullSections.length ? `<section class="full-row">${fullSections.map((section) => renderInlineSection(section, visit, prescriptionOrders)).join('')}</section>` : ''}
       <section class="body-grid">
@@ -161,6 +172,13 @@ function renderPatientBand(visit: OPDVisit): string {
   </section>`;
 }
 
+function renderPatientBarcodeStrip(visit: OPDVisit): string {
+  return `<section class="barcode-strip">
+    <div class="barcode-strip__item"><span>MRN</span>${buildBarcodeSvg(visit.patient.patient_number, visit.patient.patient_number)}</div>
+    <div class="barcode-strip__item barcode-strip__item--right"><span>Prescription / Visit</span>${buildBarcodeSvg(visit.visit_number, visit.visit_number)}</div>
+  </section>`;
+}
+
 function renderInlineSection(section: PrintableSection, visit: OPDVisit, orders: OPDVisitOrder[]): string {
   const style = `style="min-height:${Math.max(24, Math.round(section.height * 0.58))}px"`;
   switch (section.key) {
@@ -174,6 +192,10 @@ function renderInlineSection(section: PrintableSection, visit: OPDVisit, orders:
       return renderClinicalLine('C/C', visit.chief_complaint, style);
     case 'history':
       return renderClinicalLine('H/O', visit.history_of_present_illness || visit.past_history, style);
+    case 'past_history':
+      return renderClinicalLine('P/H', visit.past_history, style);
+    case 'allergy':
+      return renderClinicalLine('Allergy', visit.allergy, style);
     case 'vitals':
       return renderClinicalLine('Vitals', visit.vital_signs, style);
     case 'examination':

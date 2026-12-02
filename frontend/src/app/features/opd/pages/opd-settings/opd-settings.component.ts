@@ -5,8 +5,9 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { forkJoin } from 'rxjs';
 
 import { NotificationService } from '../../../../core/services/notification.service';
+import { SessionService } from '../../../../core/services/session.service';
 import { AppointmentsService } from '../../../appointments/services/appointments.service';
-import { AdminUser } from '../../../admin/models/admin.models';
+import { AdminUser, DepartmentOption, DoctorCategoryOption, DoctorRoomOption } from '../../../admin/models/admin.models';
 import { AdminUserService } from '../../../admin/services/admin-user.service';
 
 type OPDConfigType = 'fee' | 'header' | 'slot';
@@ -33,10 +34,14 @@ export class OPDSettingsComponent {
   private readonly adminUserService = inject(AdminUserService);
   private readonly appointmentsService = inject(AppointmentsService);
   private readonly notificationService = inject(NotificationService);
+  private readonly session = inject(SessionService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
   doctors: AdminUser[] = [];
+  departments: DepartmentOption[] = [];
+  categories: DoctorCategoryOption[] = [];
+  rooms: DoctorRoomOption[] = [];
   loading = false;
   saving = false;
   selectedDoctorId = '';
@@ -44,6 +49,10 @@ export class OPDSettingsComponent {
   activeConfigType: OPDConfigType = 'fee';
   scheduleSaving = false;
   doctorSchedules: DoctorSchedule[] = [];
+  doctorCreateOpen = false;
+  doctorCreateSaving = false;
+  inlineMasterType: 'department' | 'category' | 'room' | null = null;
+  inlineMasterSaving = false;
 
   readonly settingsForm = this.fb.group({
     opd_consultation_fee: [0, [Validators.required]],
@@ -66,8 +75,26 @@ export class OPDSettingsComponent {
     buffer_minutes: [0, [Validators.required, Validators.min(0), Validators.max(60)]],
   });
 
+  readonly doctorForm = this.fb.group({
+    full_name: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(150)]],
+    email: ['', [Validators.required, Validators.email]],
+    username: ['', [Validators.required, Validators.minLength(3), Validators.maxLength(80)]],
+    category: ['', [Validators.required, Validators.maxLength(220)]],
+    department_id: [''],
+    room_number: ['', [Validators.maxLength(80)]],
+    password: ['ChangeMe123!', [Validators.required, Validators.minLength(8)]],
+  });
+
+  readonly inlineMasterForm = this.fb.group({
+    name: ['', [Validators.required, Validators.minLength(1), Validators.maxLength(150)]],
+    description: ['', [Validators.maxLength(255)]],
+  });
+
   constructor() {
     this.loadDoctors();
+    this.loadDepartments();
+    this.loadCategories();
+    this.loadRooms();
     this.route.queryParamMap.subscribe((params) => {
       const doctorId = params.get('doctor');
       if (doctorId) {
@@ -95,12 +122,134 @@ export class OPDSettingsComponent {
       },
       error: () => {
         this.loading = false;
+        this.notificationService.error('Doctor list could not be loaded. Check your OPD settings permission and try again.');
       },
     });
   }
 
+  loadDepartments(): void {
+    this.adminUserService.listDepartments().subscribe({ next: (departments) => (this.departments = departments.filter((item) => item.is_active)) });
+  }
+
+  loadCategories(): void {
+    this.adminUserService.listDoctorCategories().subscribe({ next: (categories) => (this.categories = categories.filter((item) => item.is_active)) });
+  }
+
+  loadRooms(): void {
+    this.adminUserService.listDoctorRooms().subscribe({ next: (rooms) => (this.rooms = rooms.filter((item) => item.is_active)) });
+  }
+
   get selectedDoctor(): AdminUser | null {
     return this.doctors.find((doctor) => doctor.id === this.selectedDoctorId) ?? null;
+  }
+
+  get canManageMasterData(): boolean {
+    return this.session.hasPermission('settings.department.manage');
+  }
+
+  onDepartmentSelectionChanged(event: Event): void {
+    const value = (event.target as HTMLSelectElement).value;
+    if (value === '__add_department__' && this.canManageMasterData) {
+      this.doctorForm.controls.department_id.setValue('');
+      this.openInlineMaster('department');
+    }
+  }
+
+  onCategorySelectionChanged(event: Event): void {
+    const value = (event.target as HTMLSelectElement).value;
+    if (value === '__add_category__' && this.canManageMasterData) {
+      this.doctorForm.controls.category.setValue('');
+      this.openInlineMaster('category');
+    }
+  }
+
+  onRoomSelectionChanged(event: Event): void {
+    const value = (event.target as HTMLSelectElement).value;
+    if (value === '__add_room__' && this.canManageMasterData) {
+      this.doctorForm.controls.room_number.setValue('');
+      this.openInlineMaster('room');
+    }
+  }
+
+  get inlineMasterTitle(): string {
+    if (this.inlineMasterType === 'department') return 'Add new department';
+    if (this.inlineMasterType === 'category') return 'Add new doctor category';
+    return 'Add new room / door number';
+  }
+
+  get inlineMasterFieldLabel(): string {
+    return this.inlineMasterType === 'department' ? 'Department name' : this.inlineMasterType === 'category' ? 'Category name' : 'Room / Door Number';
+  }
+
+  get inlineMasterPlaceholder(): string {
+    return this.inlineMasterType === 'department' ? 'Department name' : this.inlineMasterType === 'category' ? 'Category name' : 'Room or door number';
+  }
+
+  openInlineMaster(type: 'department' | 'category' | 'room'): void {
+    if (!this.canManageMasterData) return;
+    this.inlineMasterType = type;
+    this.inlineMasterForm.reset({ name: '', description: '' });
+  }
+
+  closeInlineMaster(): void {
+    this.inlineMasterType = null;
+    this.inlineMasterSaving = false;
+    this.inlineMasterForm.reset({ name: '', description: '' });
+  }
+
+  createInlineMaster(): void {
+    if (!this.inlineMasterType || this.inlineMasterSaving) return;
+    if (this.inlineMasterForm.invalid) {
+      this.inlineMasterForm.markAllAsTouched();
+      this.notificationService.warning(`Enter a valid ${this.inlineMasterFieldLabel.toLowerCase()} before creating it.`);
+      return;
+    }
+    this.inlineMasterSaving = true;
+    const value = this.inlineMasterForm.getRawValue();
+    const name = value.name?.trim() || '';
+    const description = value.description?.trim() || null;
+    if (this.inlineMasterType === 'department') {
+      this.adminUserService.createDepartment({ name, description }).subscribe({
+        next: (department) => {
+          this.departments = [...this.departments, department].sort((a, b) => a.name.localeCompare(b.name));
+          this.doctorForm.controls.department_id.setValue(department.id);
+          this.notificationService.success(`${department.name} department created and selected.`);
+          this.closeInlineMaster();
+        },
+        error: () => {
+          this.inlineMasterSaving = false;
+          this.notificationService.error('Department could not be created from the Add Doctor form.');
+        },
+      });
+      return;
+    }
+    if (this.inlineMasterType === 'category') {
+      this.adminUserService.createDoctorCategory({ name, description }).subscribe({
+        next: (category) => {
+          this.categories = [...this.categories, category].sort((a, b) => a.name.localeCompare(b.name));
+          this.doctorForm.controls.category.setValue(category.name);
+          this.notificationService.success(`${category.name} category created and selected.`);
+          this.closeInlineMaster();
+        },
+        error: () => {
+          this.inlineMasterSaving = false;
+          this.notificationService.error('Doctor category could not be created from the Add Doctor form.');
+        },
+      });
+      return;
+    }
+    this.adminUserService.createDoctorRoom({ room_number: name, description }).subscribe({
+      next: (room) => {
+        this.rooms = [...this.rooms, room].sort((a, b) => a.room_number.localeCompare(b.room_number));
+        this.doctorForm.controls.room_number.setValue(room.id);
+        this.notificationService.success(`${room.room_number} room created and selected.`);
+        this.closeInlineMaster();
+      },
+      error: () => {
+        this.inlineMasterSaving = false;
+        this.notificationService.error('Room or door number could not be created from the Add Doctor form.');
+      },
+    });
   }
 
   openEditor(configType: OPDConfigType, doctorId: string): void {
@@ -120,6 +269,66 @@ export class OPDSettingsComponent {
 
   closeEditor(): void {
     this.editorOpen = false;
+  }
+
+  openAddDoctor(): void {
+    this.adminUserService.listDepartments(true).subscribe({
+      next: (departments) => (this.departments = departments.filter((item) => item.is_active)),
+      error: () => this.notificationService.error('Department list could not be refreshed.'),
+    });
+    this.adminUserService.listDoctorCategories(true).subscribe({
+      next: (categories) => (this.categories = categories.filter((item) => item.is_active)),
+      error: () => this.notificationService.error('Doctor category list could not be refreshed.'),
+    });
+    this.adminUserService.listDoctorRooms(true).subscribe({
+      next: (rooms) => (this.rooms = rooms.filter((item) => item.is_active)),
+      error: () => this.notificationService.error('Room number list could not be refreshed.'),
+    });
+    this.closeInlineMaster();
+    this.doctorForm.reset({ full_name: '', email: '', username: '', category: '', department_id: '', room_number: '', password: 'ChangeMe123!' });
+    this.doctorCreateOpen = true;
+  }
+
+  closeAddDoctor(): void {
+    this.doctorCreateOpen = false;
+    this.closeInlineMaster();
+    this.doctorForm.reset({ full_name: '', email: '', username: '', category: '', department_id: '', room_number: '', password: 'ChangeMe123!' });
+  }
+
+  createDoctor(): void {
+    if (this.doctorForm.invalid || this.doctorCreateSaving) {
+      this.doctorForm.markAllAsTouched();
+      return;
+    }
+    this.doctorCreateSaving = true;
+    const raw = this.doctorForm.getRawValue();
+    this.adminUserService.create({
+      username: raw.username?.trim() || '',
+      email: raw.email?.trim() || '',
+      full_name: raw.full_name?.trim() || '',
+      password: raw.password || '',
+      employee_id: null,
+      role_codes: ['DOCTOR'],
+      direct_permission_codes: [],
+      department_id: raw.department_id || null,
+      patient_id: null,
+      is_active: true,
+      opd_consultation_fee: 0,
+      opd_prescription_header_specialty: raw.category?.trim() || null,
+      opd_prescription_header_chamber: this.rooms.find((room) => room.id === raw.room_number)?.room_number || null,
+    }).subscribe({
+      next: (doctor) => {
+        this.doctorCreateSaving = false;
+        this.doctors = [...this.doctors, doctor];
+        this.selectedDoctorId = doctor.id;
+        this.closeAddDoctor();
+        this.notificationService.success(`${doctor.full_name} added as a doctor. No HR employee record was required.`);
+      },
+      error: () => {
+        this.doctorCreateSaving = false;
+        this.notificationService.error('Doctor could not be added. Check the entered details and try again.');
+      },
+    });
   }
 
   get isFeeEditor(): boolean {
@@ -149,6 +358,9 @@ export class OPDSettingsComponent {
 
   saveSettings(): void {
     if (!this.selectedDoctor || this.settingsForm.invalid || this.saving) {
+      if (!this.saving) {
+        this.notificationService.warning('Select a doctor and complete the OPD settings before saving.');
+      }
       return;
     }
 
@@ -176,12 +388,16 @@ export class OPDSettingsComponent {
       },
       error: () => {
         this.saving = false;
+        this.notificationService.error('OPD settings could not be saved.');
       },
     });
   }
 
   saveSlotSettings(): void {
     if (!this.selectedDoctor || this.slotForm.invalid || this.scheduleSaving) {
+      if (!this.scheduleSaving) {
+        this.notificationService.warning('Select a doctor and complete the slot schedule before saving.');
+      }
       return;
     }
     const raw = this.slotForm.getRawValue();
@@ -210,6 +426,7 @@ export class OPDSettingsComponent {
         },
         error: () => {
           this.scheduleSaving = false;
+          this.notificationService.error('Doctor slot schedule could not be saved.');
         },
       });
   }

@@ -43,7 +43,7 @@ class UsersRepository:
         stmt = (
             select(User)
             .join(User.roles)
-            .options(joinedload(User.roles), joinedload(User.direct_permissions))
+            .options(joinedload(User.roles), joinedload(User.direct_permissions), joinedload(User.department))
             .where(User.is_active.is_(True), Role.is_doctor_role.is_(True))
             .order_by(User.full_name.asc())
         )

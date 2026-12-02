@@ -4,6 +4,7 @@ import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/ro
 import { filter } from 'rxjs';
 
 import { SessionService } from '../../core/services/session.service';
+import { ModuleRegistryService } from '../../core/services/module-registry.service';
 import { MenuItem, MenuSection, menuSections } from '../menu.config';
 
 @Component({
@@ -16,6 +17,7 @@ import { MenuItem, MenuSection, menuSections } from '../menu.config';
 export class SidebarComponent {
   private readonly sessionService = inject(SessionService);
   private readonly router = inject(Router);
+  private readonly moduleRegistry = inject(ModuleRegistryService);
 
   @Input() collapsed = false;
   @Input() mobileOpen = false;
@@ -26,12 +28,26 @@ export class SidebarComponent {
   sections: MenuSection[] = [];
   items: MenuItem[] = [];
   expandedGroups = new Set<string>();
+  private enabledModules: Set<string> | null = null;
 
   constructor() {
-    this.sessionService.state$.subscribe(() => {
-      this.sections = this.filterSections(menuSections);
-      this.items = this.sections.flatMap((section) => section.items);
-      this.expandActiveGroups();
+    this.sessionService.state$.subscribe((state) => {
+      if (!state.authenticated) {
+        this.enabledModules = null;
+        this.refreshNavigation();
+        return;
+      }
+      this.moduleRegistry.availability().subscribe({
+        next: (modules) => {
+          this.enabledModules = new Set(modules.filter((item) => item.enabled).map((item) => item.module_code));
+          this.refreshNavigation();
+        },
+        error: () => {
+          // Navigation must remain usable if the availability endpoint is temporarily unavailable.
+          this.enabledModules = null;
+          this.refreshNavigation();
+        },
+      });
     });
     this.router.events.pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd)).subscribe(() => {
       this.expandActiveGroups();
@@ -112,11 +128,54 @@ export class SidebarComponent {
         };
       })
       .filter((item) => {
+        if (!this.isModuleEnabled(item)) {
+          return false;
+        }
         if (item.children?.length) {
           return item.children.length > 0;
         }
         return this.sessionService.hasPermission(item.permissions);
       });
+  }
+
+  private isModuleEnabled(item: MenuItem): boolean {
+    if (!this.enabledModules || !item.route) {
+      return true;
+    }
+    const route = item.route.split('?')[0];
+    const moduleByRoute: Array<[string, string]> = [
+      ['/opd/nursing', 'M07'],
+      ['/appointments', 'M05'],
+      ['/patients', 'M03'],
+      ['/opd', 'M08'],
+      ['/queue', 'M06'],
+      ['/billing', 'M10'],
+      ['/accounting', 'M12'],
+      ['/laboratory', 'M16'],
+      ['/radiology', 'M18'],
+      ['/pharmacy', 'M19'],
+      ['/portal', 'M20'],
+      ['/telemedicine', 'M21'],
+      ['/er', 'M22'],
+      ['/ipd', 'M29'],
+      ['/ot', 'M35'],
+      ['/blood-bank', 'M36'],
+      ['/catering', 'M38'],
+      ['/transport', 'M40'],
+      ['/inventory', 'M43'],
+      ['/hr', 'M46'],
+      ['/reporting', 'M49'],
+      ['/configuration', 'M01'],
+      ['/admin', 'M01'],
+    ];
+    const match = moduleByRoute.find(([prefix]) => route === prefix || route.startsWith(`${prefix}/`));
+    return !match || this.enabledModules.has(match[1]);
+  }
+
+  private refreshNavigation(): void {
+    this.sections = this.filterSections(menuSections);
+    this.items = this.sections.flatMap((section) => section.items);
+    this.expandActiveGroups();
   }
 
   private filterSections(sections: MenuSection[]): MenuSection[] {

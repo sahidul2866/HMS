@@ -56,6 +56,46 @@ export interface CreateRolePayload {
 export type AdminUser = User;
 export type AdminRole = Role;
 
+export interface DepartmentOption {
+  id: string;
+  code: string;
+  name: string;
+  description?: string | null;
+  is_active: boolean;
+}
+
+export interface CreateDepartmentPayload {
+  name: string;
+  description?: string | null;
+  branch_id?: string | null;
+}
+
+export interface DoctorCategoryOption {
+  id: string;
+  code: string;
+  name: string;
+  description?: string | null;
+  is_active: boolean;
+}
+
+export interface CreateDoctorCategoryPayload {
+  name: string;
+  description?: string | null;
+}
+
+export interface DoctorRoomOption {
+  id: string;
+  code: string;
+  room_number: string;
+  description?: string | null;
+  is_active: boolean;
+}
+
+export interface CreateDoctorRoomPayload {
+  room_number: string;
+  description?: string | null;
+}
+
 export interface ScopeAssignment {
   id: string;
   user_id?: string;

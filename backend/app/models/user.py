@@ -59,6 +59,10 @@ class User(Base, BaseModelMixin):
     roles = relationship("Role", secondary=user_roles, back_populates="users")
     direct_permissions = relationship("Permission", secondary=user_permissions, back_populates="users")
     refresh_tokens = relationship("RefreshToken", back_populates="user")
+
+    @property
+    def department_name(self) -> str | None:
+        return self.department.name if self.department else None
     billed_invoices = relationship(
         "BillingInvoice",
         foreign_keys="BillingInvoice.billed_by_user_id",

@@ -12,6 +12,7 @@ from app.schemas.patient import PatientRead
 class VisitType(str, Enum):
     NEW = "new"
     FOLLOW_UP = "follow_up"
+    REPORT_REVIEW = "report_review"
 
 
 class OPDVisitCreate(BaseModel):
@@ -31,6 +32,7 @@ class OPDVisitConsultationUpdate(BaseModel):
     chief_complaint: str | None = None
     history_of_present_illness: str | None = None
     past_history: str | None = None
+    allergy: str | None = None
     vital_signs: str | None = None
     examination_note: str | None = None
     provisional_diagnosis: str | None = None
@@ -122,6 +124,7 @@ class OPDVisitRead(OPDVisitCreate):
     converted_ipd_admission_id: UUID | None = None
     history_of_present_illness: str | None = None
     past_history: str | None = None
+    allergy: str | None = None
     vital_signs: str | None = None
     examination_note: str | None = None
     provisional_diagnosis: str | None = None

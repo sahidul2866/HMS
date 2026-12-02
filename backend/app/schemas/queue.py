@@ -108,7 +108,7 @@ class QueueTokenStatusUpdate(BaseModel):
 
 
 class QueueTokenPriorityUpdate(BaseModel):
-    priority: str = Field(pattern="^(emergency|urgent|pregnant|disabled|elderly|vip|follow_up|normal)$")
+    priority: str = Field(pattern="^(emergency|high|urgent|medium|pregnant|disabled|elderly|vip|follow_up|general|normal)$")
     reason: str = Field(min_length=2, max_length=240)
 
 

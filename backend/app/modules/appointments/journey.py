@@ -110,7 +110,7 @@ class AppointmentJourney:
                 doctor_user_id=visit.consulting_doctor_user_id,patient_id=visit.patient_id,patient_label=patient_label(visit.patient),source_type="opd_visit",source_id=visit.id,
                 visit_id=visit.id,appointment_id=visit.source_appointment_id,due_at=visit.slot_start_at,meta={"entry_type":"appointment","billing_required":True}),actor,commit=False)
         if token.status not in {"called","recalled","in_progress","completed","cancelled","no_show"}:
-            token.status="awaiting_arrival" if visit.attendance_status!="present" else "waiting_nursing" if not visit.nursing_assessed_at else "waiting"
+            token.status="waiting_nursing" if not visit.nursing_assessed_at else "waiting"
             visit.queue_status=token.status
             visit.status=token.status
         visit.queue_number=token.token_number
@@ -125,13 +125,15 @@ class AppointmentJourney:
     def assess(self, appointment_id, vitals, actor, current_problem=None, history=None, allergy=None):
         appointment=self.accessible(appointment_id,actor,lock=True)
         visit=self.visit(appointment)
-        if appointment.status in {"cancelled", "completed"} or not visit or not visit.billing_serial_required or visit.status == "cancelled" or visit.attendance_status!="present" or visit.consultation_payment_status!="paid":
-            raise AppException(409,"nursing_not_ready","Complete consultation payment and physical check-in first")
+        if appointment.status in {"cancelled", "completed"} or not visit or not visit.billing_serial_required or visit.status == "cancelled" or visit.consultation_payment_status!="paid":
+            raise AppException(409,"nursing_not_ready","Complete consultation payment first")
         if not visit.nursing_assessed_at:
             visit.vital_signs=vitals.strip()
             if current_problem and current_problem.strip(): visit.chief_complaint=current_problem.strip()
             if history and history.strip(): visit.history_of_present_illness=history.strip()
-            if allergy and allergy.strip(): visit.note=f"Allergy: {allergy.strip()}"
+            if allergy and allergy.strip():
+                visit.allergy = allergy.strip()
+                visit.note = f"Allergy: {allergy.strip()}"
             visit.nursing_assessed_at=datetime.now(UTC)
             visit.nursing_assessed_by=actor.id
             self.sync_serial(visit,actor)
@@ -141,7 +143,7 @@ class AppointmentJourney:
         return self.confirmation(appointment_id,actor)
 
     def nursing_queue(self, actor):
-        stmt=select(OPDVisit).where(OPDVisit.billing_serial_required.is_(True),OPDVisit.attendance_status=="present",OPDVisit.consultation_payment_status=="paid",OPDVisit.nursing_assessed_at.is_(None),OPDVisit.status!="cancelled")
+        stmt=select(OPDVisit).where(OPDVisit.billing_serial_required.is_(True),OPDVisit.consultation_payment_status=="paid",OPDVisit.nursing_assessed_at.is_(None),OPDVisit.status!="cancelled")
         if actor.branch_id: stmt=stmt.where(OPDVisit.branch_id==actor.branch_id)
         return [self.confirmation(v.source_appointment_id,actor) for v in self.db.scalars(stmt)]
 

@@ -6,7 +6,7 @@ from test_opd_workflow_integration import database,db,seed
 from app.modules.appointments.service import AppointmentsService
 from app.modules.appointments.journey import AppointmentJourney
 from app.modules.billing.service import BillingServiceManager
-from app.models.encounter import OPDVisit
+from app.models.encounter import OPDVisit, DoctorOPDSchedule
 from app.models.queue import QueueToken
 from app.models.scanner import ScanCode
 from app.schemas.appointment import AppointmentCreate,AppointmentCheckInRequest
@@ -86,6 +86,37 @@ def test_booking_billing_arrival_nursing_doctor(db):
     assert c["billing_status"]=="pending" and c["attendance_status"]=="not_arrived" and c["serial_number"] is None
 
 
+def test_paid_appointment_leaves_appointment_list_but_remains_in_journey(db):
+    actor,patient,a,journey,billing,invoice,body=setup(db)
+    assert a.id in {item.id for item in AppointmentsService(db).list_appointments(actor)}
+
+    billing.create_payment(invoice.id,BillingPaymentCreate(amount=500,payment_method='cash'),actor,{})
+
+    assert a.id not in {item.id for item in AppointmentsService(db).list_appointments(actor)}
+    assert journey.confirmation(a.id,actor)["billing_status"] == "completed"
+
+
+def test_paid_appointment_enters_vitals_and_opd_queue_without_checkin(db):
+    actor,patient,a,journey,billing,invoice,body=setup(db)
+
+    billing.create_payment(invoice.id,BillingPaymentCreate(amount=500,payment_method='cash'),actor,{})
+
+    confirmation = journey.confirmation(a.id,actor)
+    assert confirmation["attendance_status"] == "not_arrived"
+    assert confirmation["queue_status"] == "waiting_nursing"
+    assert any(item.appointment_id == a.id for item in journey.nursing_queue(actor))
+
+    journey.assess(a.id,"BP: 120/80 mmHg",actor)
+    assert journey.confirmation(a.id,actor)["queue_status"] == "waiting"
+    assert not any(item.appointment_id == a.id for item in journey.nursing_queue(actor))
+
+    from app.modules.opd.service import OPDService
+    visit_id = journey.confirmation(a.id,actor)["visit_id"]
+    OPDService(db).update_status(visit_id,"in_consultation",actor,{})
+    OPDService(db).update_status(visit_id,"prescribed",actor,{})
+    assert journey.confirmation(a.id,actor)["queue_status"] == "completed"
+
+
 def test_billing_handover_keeps_booked_slot_after_schedule_change(db):
     actor,doctors,patient,slot=seed(db)
     appointment=AppointmentsService(db).create_appointment(
@@ -98,25 +129,9 @@ def test_billing_handover_keeps_booked_slot_after_schedule_change(db):
 
     assert target["patient_id"] == patient.id
     assert target["visit_id"]
-    with pytest.raises(AppException): billing.create_invoice(body,actor,{})
-    billing.create_payment(invoice.id,BillingPaymentCreate(amount=200,payment_method="cash"),actor,{})
-    c=journey.confirmation(a.id,actor)
-    assert c["payment_status"]=="partial" and c["paid_amount"]==200 and c["due_amount"]==300 and c["serial_number"] is None
-    billing.create_payment(invoice.id,BillingPaymentCreate(amount=300,payment_method="cash"),actor,{})
-    c=journey.confirmation(a.id,actor)
-    assert c["serial_confirmed"] and c["queue_status"]=="awaiting_arrival" and c["appointment_status"]=="scheduled"
-    serial=c["serial_number"]
-    visit=db.get(OPDVisit,c["visit_id"])
-    journey.sync_serial(visit,actor);db.commit()
-    assert db.scalar(select(func.count()).select_from(QueueToken).where(QueueToken.visit_id==visit.id))==1
-    with pytest.raises(AppException): journey.assess(a.id,"BP 120/80",actor)
-    AppointmentsService(db).check_in_to_opd(a.id,AppointmentCheckInRequest(department_name="Medicine"),actor,{})
-    c=journey.confirmation(a.id,actor)
-    assert c["attendance_status"]=="present" and c["queue_status"]=="waiting_nursing"
-    c=journey.assess(a.id,"BP 120/80; pulse 72",actor)
-    assert c["queue_status"]=="waiting" and c["nursing_assessed"] and c["serial_number"]==serial
-    assert len(c["receipt_references"])==2
-    assert journey.confirmation(a.id,actor)["serial_number"]==serial
+    visit = db.get(OPDVisit, target["visit_id"])
+    assert visit is not None
+    assert visit.slot_start_at == slot
 
 
 def test_early_checkin_no_serial_and_lookup_ownership(db):

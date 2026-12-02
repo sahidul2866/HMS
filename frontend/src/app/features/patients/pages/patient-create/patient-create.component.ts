@@ -6,6 +6,7 @@ import { debounceTime, distinctUntilChanged } from 'rxjs';
 
 import { NotificationService } from '../../../../core/services/notification.service';
 import { FormValidationUi } from '../../../../shared/utils/form-validation';
+import { calculateAgeFromDob, normalizePatientAge, todayInDhaka } from '../../../../shared/utils/patient-age';
 import { CreatePatientPayload, PatientLookupResult, PatientMobileLookup } from '../../models/patient.models';
 import { PatientService } from '../../services/patient.service';
 
@@ -31,13 +32,15 @@ export class PatientCreateComponent {
   mobileLookup: PatientMobileLookup | null = null;
   mobileSearchResults: PatientLookupResult[] = [];
   mobileLookupMessage = '';
+  readonly today = todayInDhaka();
 
   readonly form = this.fb.group({
-    first_name: ['', [Validators.required, Validators.minLength(2)]],
-    last_name: ['', [Validators.required, Validators.minLength(2)]],
-    phone: ['', [Validators.required, Validators.minLength(6)]],
+    full_name: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(200)]],
+    phone: ['', [Validators.required, Validators.pattern(/^01[0-9]{9}$/)]],
     email: ['', Validators.email],
-    gender: [''],
+    gender: ['', Validators.required],
+    reported_age_value: this.fb.control<number | null>(null, [Validators.required, Validators.min(0)]),
+    reported_age_unit: ['years', Validators.required],
     date_of_birth: [''],
     address: [''],
     emergency_contact_name: [''],
@@ -48,11 +51,36 @@ export class PatientCreateComponent {
     this.form.controls.phone.valueChanges
       .pipe(debounceTime(350), distinctUntilChanged())
       .subscribe(() => this.searchMobile(false));
+    this.form.controls.date_of_birth.valueChanges.subscribe((dob) => {
+      if (!dob) {
+        return;
+      }
+      const age = calculateAgeFromDob(dob, this.today);
+      if (dob <= this.today) {
+        this.form.patchValue({ reported_age_value: age.value, reported_age_unit: age.unit }, { emitEvent: false });
+      }
+    });
+    this.form.controls.reported_age_value.valueChanges.subscribe((value) => {
+      if (value === null || value === undefined) {
+        return;
+      }
+      this.form.controls.date_of_birth.setValue('', { emitEvent: false });
+      const age = normalizePatientAge(value, this.form.controls.reported_age_unit.value as 'years' | 'months' | 'days');
+      if (age) {
+        this.form.patchValue({ reported_age_value: age.value, reported_age_unit: age.unit }, { emitEvent: false });
+      }
+    });
+    this.form.controls.reported_age_unit.valueChanges.subscribe((unit) => {
+      const age = normalizePatientAge(this.form.controls.reported_age_value.value, unit as 'years' | 'months' | 'days');
+      if (age) {
+        this.form.patchValue({ reported_age_value: age.value, reported_age_unit: age.unit }, { emitEvent: false });
+      }
+    });
   }
 
   searchMobile(openMatches = true): void {
     const mobile = (this.form.getRawValue().phone || '').trim();
-    if (mobile.length < 6) {
+    if (mobile.length < 11) {
       this.mobileLookup = null;
       this.mobileSearchResults = [];
       this.mobileLookupMessage = '';
@@ -65,7 +93,7 @@ export class PatientCreateComponent {
         this.mobileSearchResults = lookup.patients;
         this.mobileLookupMessage = lookup.patients.length
           ? `${lookup.current_patient_count} of ${lookup.max_patients_allowed} patient slots already used for this mobile.`
-          : `No patient found for this mobile yet. Limit is ${lookup.max_patients_allowed}.`;
+          : `No existing patient found for this mobile. It is ready for a new patient entry.`;
         this.lookupModalOpen = openMatches && lookup.patients.length > 0;
       },
       error: () => {
@@ -107,8 +135,30 @@ export class PatientCreateComponent {
     return !this.completed && !this.saving && this.form.dirty;
   }
 
+  private resetForNextPatient(): void {
+    this.form.reset({
+      full_name: '',
+      phone: '',
+      email: '',
+      gender: '',
+      reported_age_value: null,
+      reported_age_unit: 'years',
+      date_of_birth: '',
+      address: '',
+      emergency_contact_name: '',
+      emergency_contact_phone: '',
+    });
+    this.form.markAsPristine();
+    this.mobileLookup = null;
+    this.mobileSearchResults = [];
+    this.mobileLookupMessage = '';
+    this.lookupModalOpen = false;
+    this.submitted = false;
+    this.completed = false;
+  }
+
   get patientDisplayName(): string {
-    return `${this.form.getRawValue().first_name || ''} ${this.form.getRawValue().last_name || ''}`.trim() || 'New patient';
+    return this.form.getRawValue().full_name?.trim() || 'New patient';
   }
 
   get mobileUsageTone(): 'ok' | 'warn' | 'full' {
@@ -121,24 +171,49 @@ export class PatientCreateComponent {
     return this.mobileLookup.current_patient_count > 0 ? 'warn' : 'ok';
   }
 
+  private errorMessage(error: unknown): string {
+    const item = error as { error?: { message?: string; detail?: string }; message?: string } | null;
+    return item?.error?.message || item?.error?.detail || item?.message || 'Patient could not be created. Review the form and try again.';
+  }
+
   submit(): void {
     this.submitted = true;
     if (this.form.invalid || this.saving) {
       this.form.markAllAsTouched();
+      const missing = Object.entries(this.form.controls)
+        .filter(([, control]) => control.invalid)
+        .map(([name]) => ({full_name: 'Full name', phone: 'Mobile number', gender: 'Gender', reported_age_value: 'Age', reported_age_unit: 'Age unit', email: 'Email'} as Record<string, string>)[name] || name)
+        .filter((value, index, values) => values.indexOf(value) === index);
+      this.notificationService.error(`Complete the required fields: ${missing.join(', ')}.`);
       return;
     }
 
     this.saving = true;
+    const value = this.form.getRawValue();
+    const ageLimits = { years: 130, months: 1560, days: 47483 } as const;
+    if (value.date_of_birth && value.date_of_birth > this.today) {
+      this.saving = false;
+      this.notificationService.error('Date of birth cannot be in the future.');
+      return;
+    }
+    if (!value.date_of_birth && (value.reported_age_value === null || value.reported_age_value > ageLimits[value.reported_age_unit as keyof typeof ageLimits])) {
+      this.saving = false;
+      this.notificationService.error('Enter a valid age for the selected unit.');
+      return;
+    }
     const payload: CreatePatientPayload = {
-      first_name: this.form.getRawValue().first_name?.trim() || '',
-      last_name: this.form.getRawValue().last_name?.trim() || '',
-      phone: this.form.getRawValue().phone?.trim() || '',
-      email: this.form.getRawValue().email?.trim() || null,
-      gender: this.form.getRawValue().gender || null,
-      date_of_birth: this.form.getRawValue().date_of_birth || null,
-      address: this.form.getRawValue().address?.trim() || null,
-      emergency_contact_name: this.form.getRawValue().emergency_contact_name?.trim() || null,
-      emergency_contact_phone: this.form.getRawValue().emergency_contact_phone?.trim() || null,
+      first_name: '',
+      last_name: '',
+      full_name: value.full_name?.trim() || '',
+      phone: value.phone?.trim() || '',
+      email: value.email?.trim() || null,
+      gender: value.gender || null,
+      date_of_birth: value.date_of_birth || null,
+      reported_age_value: value.date_of_birth ? null : value.reported_age_value,
+      reported_age_unit: value.date_of_birth ? null : value.reported_age_unit,
+      address: value.address?.trim() || null,
+      emergency_contact_name: value.emergency_contact_name?.trim() || null,
+      emergency_contact_phone: value.emergency_contact_phone?.trim() || null,
     };
     this.patientService.create(payload).subscribe({
       next: (patient) => {
@@ -152,10 +227,11 @@ export class PatientCreateComponent {
           void this.router.navigateByUrl(`${returnTo}?patientId=${patient.id}`);
           return;
         }
-        void this.router.navigate(['/patients'], { queryParams: { createdPatientId: patient.id } });
+        this.resetForNextPatient();
       },
-      error: () => {
+      error: (error: unknown) => {
         this.saving = false;
+        this.notificationService.error(this.errorMessage(error));
       },
     });
   }

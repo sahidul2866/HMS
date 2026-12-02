@@ -1,15 +1,16 @@
+import { PatientIntakeComponent } from '../../../patients/components/patient-intake/patient-intake.component';
 import { CommonModule } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, ViewChild, inject, OnDestroy } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { debounceTime, distinctUntilChanged, finalize } from 'rxjs';
+import { debounceTime, distinctUntilChanged, finalize, Subscription } from 'rxjs';
 
 import { User } from '../../../../core/models/auth.models';
 import { DoctorDirectoryService } from '../../../../core/services/doctor-directory.service';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { PatientContextPanelComponent } from '../../../../shared/components/patient-context-panel/patient-context-panel.component';
 import { FormValidationUi } from '../../../../shared/utils/form-validation';
-import { CreatePatientPayload, Patient, PatientLookupResult } from '../../../patients/models/patient.models';
+import { Patient, PatientLookupResult } from '../../../patients/models/patient.models';
 import { PatientService } from '../../../patients/services/patient.service';
 import { DoctorSlotAvailability } from '../../../appointments/models/appointment.models';
 import { AppointmentsService } from '../../../appointments/services/appointments.service';
@@ -25,7 +26,8 @@ type PatientSearchContext = 'lookup' | 'phone' | 'email' | null;
   templateUrl: './opd-register.component.html',
   styleUrls: ['./opd-register.component.scss'],
 })
-export class OPDRegisterComponent {
+export class OPDRegisterComponent implements OnDestroy {
+  @ViewChild(PatientIntakeComponent) intake?: PatientIntakeComponent;
   private readonly fb = inject(FormBuilder);
   private readonly opdService = inject(OPDService);
   private readonly patientService = inject(PatientService);
@@ -49,13 +51,18 @@ export class OPDRegisterComponent {
   private completed = false;
   isFollowUpAllowed = false;
   loadingSlots = false;
+  slotError = '';
+  private slotRequest?: Subscription;
+  get today(): string { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()); }
+  get availableSlotCount(): number { return this.slots.filter(slot => slot.status === 'available').length; }
+  ngOnDestroy(): void { this.slotRequest?.unsubscribe(); }
   slots: DoctorSlotAvailability[] = [];
   selectedSlot: DoctorSlotAvailability | null = null;
 
   readonly form = this.fb.group({
     patient_id: [''],
     first_name: ['', Validators.required],
-    last_name: ['', Validators.required],
+    last_name: [''],
     phone: [''],
     email: ['', Validators.email],
     gender: [''],
@@ -63,8 +70,8 @@ export class OPDRegisterComponent {
     address: [''],
     emergency_contact_name: [''],
     emergency_contact_phone: [''],
-    visit_date: [new Date().toISOString().slice(0, 10), Validators.required],
-    slot_date: [new Date().toISOString().slice(0, 10), Validators.required],
+    visit_date: [this.today, Validators.required],
+    slot_date: [this.today, Validators.required],
     department_name: ['General OPD', Validators.required],
     doctor_user_id: [''],
     consulting_doctor_name: ['', Validators.required],
@@ -88,7 +95,13 @@ export class OPDRegisterComponent {
       }
     });
     this.form.controls.doctor_user_id.valueChanges.subscribe(() => this.loadSlots());
-    this.form.controls.slot_date.valueChanges.subscribe(() => this.loadSlots());
+    this.form.controls.slot_date.valueChanges.subscribe(value => {
+      this.form.controls.visit_date.setValue(value, { emitEvent: false });
+      this.loadSlots();
+    });
+    this.form.controls.visit_date.valueChanges.subscribe(value => {
+      if (value !== this.form.controls.slot_date.value) this.form.controls.slot_date.setValue(value);
+    });
   }
 
   loadFormData(): void {
@@ -108,6 +121,11 @@ export class OPDRegisterComponent {
       this.patientSearchResults = results;
       this.activePatientSearchContext = results.length ? context : null;
     });
+  }
+
+  intakeReady(patient: PatientLookupResult): void {
+    this.applyPatient(patient);
+    setTimeout(() => document.querySelector<HTMLInputElement>('[formControlName="visit_date"]')?.focus());
   }
 
   applyPatient(result: PatientLookupResult): void {
@@ -218,6 +236,9 @@ export class OPDRegisterComponent {
   }
 
   loadSlots(): void {
+    this.slotRequest?.unsubscribe();
+    this.loadingSlots = false;
+    this.slotError = '';
     const doctorId = this.form.controls.doctor_user_id.getRawValue();
     const slotDate = this.form.controls.slot_date.getRawValue();
     this.selectedSlot = null;
@@ -226,11 +247,12 @@ export class OPDRegisterComponent {
       return;
     }
     this.loadingSlots = true;
-    this.appointmentsService
+    this.slotRequest = this.appointmentsService
       .getDoctorSlots(doctorId, slotDate)
       .pipe(finalize(() => (this.loadingSlots = false)))
-      .subscribe((response) => {
-        this.slots = response.slots;
+      .subscribe({
+        next: response => { this.slots = response.slots; },
+        error: () => { this.slotError = 'Could not load doctor slots. Please retry.'; },
       });
   }
 
@@ -239,10 +261,24 @@ export class OPDRegisterComponent {
       return;
     }
     this.selectedSlot = slot;
+    this.form.patchValue({ visit_date: this.form.controls.slot_date.getRawValue() });
+  }
+
+  nextSlotDay(): void {
+    const current = this.form.controls.slot_date.value || this.today;
+    const date = new Date(`${current < this.today ? this.today : current}T12:00:00+06:00`);
+    date.setUTCDate(date.getUTCDate() + 1);
+    this.form.controls.slot_date.setValue(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka', year: 'numeric', month: '2-digit', day: '2-digit' }).format(date));
+  }
+
+  slotLabel(slot: DoctorSlotAvailability): string {
+    if (slot.status === 'available') return 'Available';
+    if (slot.status === 'booked') return 'Booked';
+    return new Date(slot.slot_start_at).getTime() <= Date.now() ? 'Past time' : 'Unavailable';
   }
 
   formatTime(value: string): string {
-    return new Date(value).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    return new Date(value).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Dhaka' });
   }
 
   get filteredDoctors(): User[] {
@@ -327,6 +363,8 @@ export class OPDRegisterComponent {
       this.form.patchValue({ visit_type: 'new' });
       this.notificationService.warning('Follow-up visit is not available. Please select "New Visit" instead.');
     }
+    const doctor = this.doctors.find(item => item.id === value.doctor_user_id);
+    if (doctor) this.form.patchValue({ consultation_fee: Number(this.form.controls.visit_type.value === 'follow_up' ? doctor.opd_follow_up_fee ?? 0 : doctor.opd_consultation_fee ?? 0) });
   }
 
   private checkFollowUpEligibility(doctor: User): void {
@@ -339,7 +377,7 @@ export class OPDRegisterComponent {
     // Check if there's a previous visit to this doctor within the follow-up period
     this.opdService.getPatientVisits(patientId).subscribe((visits) => {
       const doctorVisits = visits.filter(v => v.consulting_doctor_user_id === doctor.id && 
-                                               ['completed', 'waiting', 'in_consultation', 'billed', 'prescribed'].includes(v.status));
+                                               ['completed', 'prescribed'].includes(v.status) && v.visit_date <= (this.form.getRawValue().visit_date || ''));
       if (doctorVisits.length === 0) {
         this.isFollowUpAllowed = false;
         return;
@@ -352,21 +390,8 @@ export class OPDRegisterComponent {
         return;
       }
       const daysSinceLastVisit = Math.floor((new Date(currentVisitDate).getTime() - new Date(lastVisit.visit_date).getTime()) / (1000 * 60 * 60 * 24));
-<<<<<<< Updated upstream
-<<<<<<< Updated upstream
-<<<<<<< Updated upstream
-<<<<<<< Updated upstream
-      this.isFollowUpAllowed = daysSinceLastVisit <= (doctor.opd_follow_up_days ?? 30);
-=======
-=======
->>>>>>> Stashed changes
-=======
->>>>>>> Stashed changes
-=======
->>>>>>> Stashed changes
       this.isFollowUpAllowed = daysSinceLastVisit >= 0 && daysSinceLastVisit <= (doctor.opd_follow_up_days ?? 3);
       this.onVisitTypeChanged();
->>>>>>> Stashed changes
     });
   }
 
@@ -379,7 +404,7 @@ export class OPDRegisterComponent {
   }
 
   hasUnsavedChanges(): boolean {
-    return !this.completed && !this.saving && (this.form.dirty || this.patientLookupControl.dirty || !!this.selectedSlot);
+    return !this.completed && !this.saving && (!!this.intake?.form.dirty || this.form.dirty || this.patientLookupControl.dirty || !!this.selectedSlot);
   }
 
   resetPage(): void {
@@ -391,6 +416,8 @@ export class OPDRegisterComponent {
   }
 
   submit(): void {
+    if (!this.form.getRawValue().patient_id) { this.notificationService.warning('Select or register a patient first using Continue to visit.'); return; }
+
     this.submitted = true;
     if (this.form.invalid || this.saving) {
       this.form.markAllAsTouched();
@@ -412,7 +439,7 @@ export class OPDRegisterComponent {
     const createVisit = (patientId: string) => {
       const payload: CreateOPDVisitPayload = {
         patient_id: patientId,
-        visit_date: value.visit_date ?? new Date().toISOString().slice(0, 10),
+        visit_date: value.visit_date ?? this.today,
         slot_start_at: this.selectedSlot?.slot_start_at || null,
         department_name: value.department_name ?? 'General OPD',
         doctor_user_id: value.doctor_user_id || null,
@@ -440,35 +467,7 @@ export class OPDRegisterComponent {
       });
     };
 
-    if (value.patient_id) {
-      createVisit(value.patient_id);
-      return;
-    }
-
-    if (!value.phone?.trim() || value.phone.trim().replace(/\D/g, '').length < 6) {
-      this.saving = false;
-      this.notificationService.warning('A valid mobile number is required for a new patient.');
-      return;
-    }
-
-    const patientPayload: CreatePatientPayload = {
-      first_name: value.first_name ?? '',
-      last_name: value.last_name ?? '',
-      phone: value.phone.trim(),
-      email: value.email || null,
-      gender: value.gender || null,
-      date_of_birth: value.date_of_birth || null,
-      address: value.address || null,
-      emergency_contact_name: value.emergency_contact_name || null,
-      emergency_contact_phone: value.emergency_contact_phone || null,
-    };
-
-    this.patientService.create(patientPayload).subscribe({
-      next: (patient) => createVisit(patient.id),
-      error: () => {
-        this.saving = false;
-      },
-    });
+    createVisit(value.patient_id!);
   }
 
   get hasExistingPatientSelection(): boolean {
@@ -492,8 +491,8 @@ export class OPDRegisterComponent {
       address: '',
       emergency_contact_name: '',
       emergency_contact_phone: '',
-      visit_date: new Date().toISOString().slice(0, 10),
-      slot_date: new Date().toISOString().slice(0, 10),
+      visit_date: this.today,
+      slot_date: this.today,
       department_name: 'General OPD',
       doctor_user_id: '',
       consulting_doctor_name: '',

@@ -33,6 +33,7 @@ export interface OPDVisit {
   chief_complaint?: string | null;
   history_of_present_illness?: string | null;
   past_history?: string | null;
+  allergy?: string | null;
   vital_signs?: string | null;
   examination_note?: string | null;
   provisional_diagnosis?: string | null;
@@ -72,6 +73,7 @@ export interface UpdateOPDConsultationPayload {
   chief_complaint?: string | null;
   history_of_present_illness?: string | null;
   past_history?: string | null;
+  allergy?: string | null;
   vital_signs?: string | null;
   examination_note?: string | null;
   provisional_diagnosis?: string | null;

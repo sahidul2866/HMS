@@ -140,6 +140,18 @@ def update_opd_consultation(
     return OPDVisitRead.model_validate(visit, from_attributes=True)
 
 
+@router.post("/visits/{visit_id}/finalize", response_model=OPDVisitRead, dependencies=[Depends(require_permissions("opd.prescribe"))])
+def finalize_opd_prescription(
+    visit_id: UUID,
+    payload: OPDVisitConsultationUpdate,
+    context=Depends(get_request_context),
+    user=Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> OPDVisitRead:
+    visit = OPDService(db).finalize_prescription(visit_id, payload, user, context)
+    return OPDVisitRead.model_validate(visit, from_attributes=True)
+
+
 @router.post(
     "/visits/{visit_id}/convert-to-ipd",
     response_model=IPDAdmissionRead,

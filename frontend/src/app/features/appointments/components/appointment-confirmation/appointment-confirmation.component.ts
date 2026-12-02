@@ -5,7 +5,7 @@ import { Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { SessionService } from '../../../../core/services/session.service';
 import { barcodeSvg } from '../../../../shared/utils/barcode';
-import { AppointmentConfirmation, AppointmentJourneyService } from '../../services/appointment-journey.service';
+import { AppointmentConfirmation, AppointmentJourneyService, VitalReportPayload } from '../../services/appointment-journey.service';
 
 @Component({selector: 'app-appointment-confirmation', standalone: true,
   imports: [CommonModule, FormsModule], templateUrl: './appointment-confirmation.component.html',
@@ -24,7 +24,7 @@ export class AppointmentConfirmationComponent implements AfterViewInit, OnDestro
   data: AppointmentConfirmation | null = null;
   loading = true; busy = false; error = ''; help = '';
   clinicalFields = { current_problem: '', history: '', allergy: '' };
-  vitalFields = { temperature: '', pulse: '', respiratory_rate: '', systolic_bp: '', diastolic_bp: '', spo2: '', weight: '', height: '', pain_score: '' };
+  vitalFields = { bp: '', pulse: '', spo2: '', triage_level: null as VitalReportPayload['triage_level'], temperature: '', temperature_unit: 'C' as VitalReportPayload['temperature_unit'], respiratory_rate: '', weight: '', height: '', pain_score: '' };
   private request?: Subscription;
   private previousFocus = document.activeElement as HTMLElement | null;
 
@@ -78,11 +78,33 @@ export class AppointmentConfirmationComponent implements AfterViewInit, OnDestro
   }
   nursing(): void { this.close(); void this.router.navigate(['/opd/nursing']); }
   assess(): void {
-    const vitals = Object.entries(this.vitalFields).filter(([, value]) => value.trim()).map(([key, value]) => `${key}: ${value}`).join(' | ');
-    if (!this.canAssess || this.busy || vitals.length < 3) return;
+    if (!this.canAssess || this.busy) return;
+    this.error = '';
+    const bp = this.vitalFields.bp.trim() ? this.vitalFields.bp.trim().match(/^(\d{1,3})\s*\/\s*(\d{1,3})$/) : null;
+    const pulse = this.numberValue(this.vitalFields.pulse);
+    if (this.vitalFields.bp.trim() && (!bp || Number(bp[1]) < 30 || Number(bp[1]) > 300 || Number(bp[2]) < 20 || Number(bp[2]) > 200)) { this.error = 'Enter BP as systolic/diastolic between 30–300/20–200 mmHg. / BP 30–300/20–200 mmHg সীমার মধ্যে লিখুন।'; return; }
+    if (pulse !== null && (!Number.isInteger(pulse) || pulse < 20 || pulse > 250)) { this.error = 'Pulse must be between 20–250 bpm. / Pulse 20–250 bpm-এর মধ্যে দিন।'; return; }
+    if ([this.vitalFields.spo2, this.vitalFields.temperature, this.vitalFields.respiratory_rate, this.vitalFields.weight, this.vitalFields.height, this.vitalFields.pain_score].some(value => value.trim() && !Number.isFinite(Number(value)))) { this.error = 'Use numeric values for optional observations. / ঐচ্ছিক পর্যবেক্ষণে সংখ্যামান দিন।'; return; }
+    const optional = [
+      ['SpO₂', this.vitalFields.spo2, 50, 100, true], ['Respiratory rate', this.vitalFields.respiratory_rate, 5, 80, true],
+      ['Weight', this.vitalFields.weight, 0.01, 500, false], ['Height', this.vitalFields.height, 0.01, 250, false], ['Pain score', this.vitalFields.pain_score, 0, 10, true],
+    ] as const;
+    for (const [label, raw, min, max, integer] of optional) {
+      const value = this.numberValue(raw);
+      if (value !== null && (value < min || value > max || integer && !Number.isInteger(value))) { this.error = `${label} is outside the supported range. / ${label} নির্ধারিত সীমার বাইরে।`; return; }
+    }
+    const temperature = this.numberValue(this.vitalFields.temperature);
+    const temperatureRange = this.vitalFields.temperature_unit === 'C' ? [25, 45] : [77, 113];
+    if (temperature !== null && (temperature < temperatureRange[0] || temperature > temperatureRange[1])) { this.error = `Temperature must be ${temperatureRange[0]}–${temperatureRange[1]}°${this.vitalFields.temperature_unit}. / তাপমাত্রা নির্ধারিত সীমায় দিন।`; return; }
+    const report: VitalReportPayload = {
+      bp: bp ? `${Number(bp[1])}/${Number(bp[2])}` : null, pulse, spo2: this.numberValue(this.vitalFields.spo2), triage_level: this.vitalFields.triage_level,
+      temperature, temperature_unit: this.vitalFields.temperature_unit, respiratory_rate: this.numberValue(this.vitalFields.respiratory_rate),
+      weight: this.numberValue(this.vitalFields.weight), height: this.numberValue(this.vitalFields.height), pain_score: this.numberValue(this.vitalFields.pain_score),
+    };
     this.busy = true;
-    this.request = this.api.assess(this.appointmentId, vitals, this.clinicalFields.current_problem, this.clinicalFields.history, this.clinicalFields.allergy).subscribe({next: data => { this.data = data; this.busy = false; }, error: error => { this.busy = false; this.error = error.error?.error?.message || 'Assessment was not saved.'; }});
+    this.request = this.api.assess(this.appointmentId, report, this.clinicalFields.current_problem, this.clinicalFields.history, this.clinicalFields.allergy).subscribe({next: data => { this.data = data; this.busy = false; }, error: error => { this.busy = false; this.error = error.error?.error?.message || 'Assessment was not saved.'; }});
   }
+  private numberValue(value: string): number | null { const trimmed = value.trim(); if (!trimmed) return null; const parsed = Number(trimmed); return Number.isFinite(parsed) ? parsed : null; }
   private documentHtml(receipt = false): string {
     const d = this.data!;
     const escape = (text: unknown) => String(text ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]!));

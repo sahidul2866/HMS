@@ -1,22 +1,23 @@
 from datetime import date, datetime
 from uuid import UUID
+from typing import Literal
+from zoneinfo import ZoneInfo
 
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, model_validator
 
 
 class PatientCreate(BaseModel):
     branch_id: UUID | None = None
-    first_name: str = Field(min_length=2, max_length=100)
-    last_name: str = Field(min_length=2, max_length=100)
-    phone: str = Field(min_length=6, max_length=30)
+    first_name: str = Field(default="", max_length=200)
+    full_name: str | None = Field(default=None, max_length=200)
+    last_name: str = Field(default="", max_length=100)
+    phone: str = Field(pattern=r"^01[0-9]{9}$")
     email: EmailStr | None = None
     gender: str | None = None
     date_of_birth: date | None = None
     address: str | None = None
     emergency_contact_name: str | None = None
     emergency_contact_phone: str | None = None
-<<<<<<< Updated upstream
-=======
     reported_age_value: int | None = Field(default=None, ge=0, strict=True)
     reported_age_unit: Literal["years", "months", "days"] | None = None
     registration_request_id: UUID | None = None
@@ -53,7 +54,6 @@ class PatientCreate(BaseModel):
                 raise ValueError("Date of birth must be within the past 130 years")
         return self
 
->>>>>>> Stashed changes
 
 
 class PatientRead(BaseModel):
@@ -69,6 +69,10 @@ class PatientRead(BaseModel):
     address: str | None = None
     emergency_contact_name: str | None = None
     emergency_contact_phone: str | None = None
+    reported_age_value: int | None = None
+    reported_age_unit: str | None = None
+    age_reference_date: date | None = None
+
 
     model_config = {"from_attributes": True}
 
@@ -105,13 +109,29 @@ class PatientLookupResult(PatientRead):
     full_name: str
 
 
+class PatientMobileMatch(BaseModel):
+    id: UUID
+    patient_number: str
+    first_name: str
+    last_name: str
+    full_name: str
+    phone: str | None = None
+    email: str | None = None
+    gender: str | None = None
+    date_of_birth: date | None = None
+    address: str | None = None
+    reported_age_value: int | None = None
+    reported_age_unit: str | None = None
+    age_reference_date: date | None = None
+
+
 class PatientMobileLookupRead(BaseModel):
     mobile: str
     normalized_mobile: str
-    max_patients_allowed: int
+    max_patients_allowed: int | None = None
     current_patient_count: int
     can_add_more: bool
-    patients: list[PatientLookupResult]
+    patients: list[PatientMobileMatch]
 
 
 class PatientHistoryOrderRead(BaseModel):

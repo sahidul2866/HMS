@@ -3,10 +3,10 @@
     <div class="hero-main">
       <div>
         <div class="hero-kicker">Scheduling</div>
-        <h1 class="page-title">Create Appointment</h1>
+        <h1 class="page-title">Book Appointment</h1>
+        <div class="page-subtitle">Patient information first, then appointment type and available doctor roster.</div>
       </div>
       <div class="hero-actions">
-        <button class="secondary-btn" type="button" (click)="navigateToNewPatient()">Add New Patient</button>
         <button class="ghost-btn" type="button" (click)="openAppointmentDesk()">Open Appointment Desk</button>
       </div>
     </div>
@@ -16,7 +16,8 @@
     <section class="page-card entry-card">
       <div class="section-intro">
         <div>
-          <h2 class="section-title">Patient Lookup</h2>
+          <h2 class="section-title">Patient Information</h2>
+          <p class="section-copy">Search the mobile first. Shared family profiles will appear together.</p>
         </div>
         @if (selectedPatient) {
           <div class="selection-badge">
@@ -27,226 +28,159 @@
       </div>
 
       <form [formGroup]="form" (ngSubmit)="submit()">
-        <div class="lookup-banner">
-          <div class="lookup-copy">
-            <div class="lookup-title">Existing Patient Search</div>
-          </div>
-          <div class="lookup-row">
-            <input [formControl]="patientLookupControl" type="text" placeholder="Search by patient number, phone, email, or name" />
-            <button class="ghost-btn" type="button" [disabled]="!patientSearchResults.length" (click)="openPatientLookupModal()">View Matches</button>
-            @if (selectedPatient) {
-              <button class="danger-btn" type="button" (click)="clearPatientSelection()">Clear</button>
+        <div class="section-block">
+          <div class="lookup-banner appointment-patient-lookup">
+            <div class="lookup-copy">
+              <div class="lookup-title">Mobile Number</div>
+              <p>Existing patients and family members using this mobile will be listed for selection.</p>
+            </div>
+            <div class="lookup-row">
+              <input [formControl]="mobileLookupControl" type="tel" inputmode="numeric" placeholder="01XXXXXXXXX" autocomplete="tel" />
+              <button class="ghost-btn" type="button" (click)="lookupMobile()">Search</button>
+              @if (selectedPatient) {
+                <button class="danger-btn" type="button" (click)="clearPatientSelection()">Clear</button>
+              }
+            </div>
+            @if (mobileLookupMessage) {
+              <div class="lookup-feedback">{{ mobileLookupMessage }}</div>
+            }
+            @if (mobileLookupState === 'matches') {
+              <div class="mobile-results">
+                @for (patient of patientSearchResults; track patient.id) {
+                  <button class="result-card" type="button" (click)="applyPatient(patient)">
+                    <div class="result-main">
+                      <strong>{{ patient.full_name }}</strong>
+                      <span>{{ patient.patient_number }}</span>
+                    </div>
+                    <div class="result-meta">
+                      <span>{{ patient.phone || 'No mobile' }}</span>
+                      <span>{{ patient.gender || 'Gender not recorded' }}</span>
+                    </div>
+                  </button>
+                }
+              </div>
             }
           </div>
+
+          @if (selectedPatient) {
+            <app-patient-context-panel
+              [patient]="selectedPatient"
+              [patientId]="selectedPatient.id"
+              contextLabel="Selected Patient"
+              [compact]="true"
+            ></app-patient-context-panel>
+          }
+
+          @if (mobileLookupState === 'empty' || selectedPatient) {
+            <div class="section-block new-patient-details">
+              <div class="section-headline"><h3>{{ selectedPatient ? 'Selected Patient Details' : 'New Patient Details' }}</h3></div>
+              <div class="form-grid appointment-grid">
+                <label class="field field-wide">
+                  <div class="field-label-row"><span>Full Name</span><span class="field-label-meta"><span class="field-badge field-badge--required">Required</span></span></div>
+                  <input type="text" formControlName="full_name" placeholder="Patient's full name" autocomplete="name" [readonly]="!!selectedPatient" />
+                </label>
+                <label class="field">
+                  <div class="field-label-row"><span>Email</span><span class="field-label-meta"><span class="field-badge field-badge--optional">Optional</span></span></div>
+                  <input type="email" formControlName="email" placeholder="name@example.com" [readonly]="!!selectedPatient" />
+                </label>
+                <label class="field">
+                  <div class="field-label-row"><span>Gender</span><span class="field-label-meta"><span class="field-badge field-badge--required">Required</span></span></div>
+                  <select formControlName="gender" [disabled]="!!selectedPatient">
+                    <option value="">Select gender</option>
+                    <option value="male">Male</option>
+                    <option value="female">Female</option>
+                    <option value="other">Other</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <div class="field-label-row"><span>Age</span><span class="field-label-meta"><span class="field-badge field-badge--optional">Age or DOB</span></span></div>
+                  <div class="age"><input type="number" min="0" formControlName="reported_age_value" placeholder="Age" [readonly]="!!selectedPatient || !!form.controls.date_of_birth.value" /><select formControlName="reported_age_unit" aria-label="Age unit" [disabled]="!!selectedPatient"><option value="years">Years</option><option value="months">Months</option><option value="days">Days</option></select></div>
+                </label>
+                <div class="field age-or-divider" aria-hidden="true">or</div>
+                <label class="field">
+                  <div class="field-label-row"><span>Date of Birth</span><span class="field-label-meta"><span class="field-badge field-badge--optional">Age or DOB</span></span></div>
+                <input type="date" formControlName="date_of_birth" [max]="today" [readonly]="!!selectedPatient" />
+                </label>
+                <label class="field field-wide">
+                  <div class="field-label-row"><span>Address</span><span class="field-label-meta"><span class="field-badge field-badge--optional">Optional</span></span></div>
+                <textarea rows="2" formControlName="address" placeholder="Area, road, city" [readonly]="!!selectedPatient"></textarea>
+                </label>
+              </div>
+            </div>
+          }
         </div>
 
-        @if (selectedPatient) {
-          <app-patient-context-panel
-            [patient]="selectedPatient"
-            [patientId]="selectedPatient.id"
-            contextLabel="Appointment Patient"
-            [compact]="true"
-          ></app-patient-context-panel>
-        }
+        <div class="section-block">
+          <div class="section-headline"><h3>Appointment Type</h3></div>
+          <label class="field field-wide">
+            <div class="field-label-row"><span>Choose Appointment Type</span><span class="field-label-meta"><span class="field-badge field-badge--required">Required</span></span></div>
+            <select formControlName="visit_type">
+              <option value="new">New Patient Visit</option>
+              <option value="follow_up">Return Patient / Follow-up</option>
+              <option value="report_review">Report Review</option>
+            </select>
+          </label>
+        </div>
 
         <div class="section-block">
-          <div class="section-headline">
-            <h3>Booking Details</h3>
-          </div>
+          <div class="section-headline"><h3>Appointment Details</h3></div>
           <div class="form-grid appointment-grid">
             <label class="field">
-              <div class="field-label-row">
-                <span>Patient</span>
-                <span class="field-label-meta">
-                  <span class="field-badge field-badge--optional">Optional</span>
-                </span>
-              </div>
-              <select formControlName="patient_id">
-                <option value="">New patient (register now)</option>
-                @for (patient of patients; track patient.id) {
-                  <option [value]="patient.id">{{ formatPatient(patient) }}</option>
-                }
+              <div class="field-label-row"><span>Choose Department</span><span class="field-label-meta"><span class="field-badge field-badge--optional">Optional</span></span></div>
+              <select formControlName="department_name">
+                <option value="">All departments</option>
+                @for (department of departments; track department) { <option [value]="department">{{ department }}</option> }
               </select>
             </label>
             <label class="field" [class.field--invalid]="validation.isInvalid(form.controls.doctor_user_id, submitted)">
-              <div class="field-label-row">
-                <span>Doctor</span>
-                <span class="field-label-meta">
-                  <span class="field-badge" [class.field-badge--required]="validation.isRequired(form.controls.doctor_user_id)" [class.field-badge--optional]="!validation.isRequired(form.controls.doctor_user_id)">{{ validation.fieldStateLabel(form.controls.doctor_user_id) }}</span>
-                  <span class="field-tooltip" title="Only active referral-ready doctors appear here.">i</span>
-                </span>
-              </div>
-              <select formControlName="doctor_user_id" aria-label="Doctor">
+              <div class="field-label-row"><span>Choose Doctor</span><span class="field-label-meta"><span class="field-badge field-badge--required">Required</span></span></div>
+              <select formControlName="doctor_user_id">
                 <option value="">Select doctor</option>
-                @for (doctor of doctors; track doctor.id) {
-                  <option [value]="doctor.id">{{ doctor.full_name }}</option>
-                }
+                @for (doctor of doctorsForDepartment; track doctor.id) { <option [value]="doctor.id">{{ doctor.full_name }}</option> }
               </select>
-              @if (validation.isInvalid(form.controls.doctor_user_id, submitted)) {
-                <div class="field-error">{{ validation.errorMessage(form.controls.doctor_user_id, 'Doctor') }}</div>
-              }
+              @if (validation.isInvalid(form.controls.doctor_user_id, submitted)) { <div class="field-error">{{ validation.errorMessage(form.controls.doctor_user_id, 'Doctor') }}</div> }
             </label>
             <label class="field">
-              <div class="field-label-row"><span>Visit Type</span><span class="field-label-meta"><span class="field-badge field-badge--required">Required</span></span></div>
-              <select formControlName="visit_type"><option value="new">New consultation</option><option value="follow_up">Follow-up consultation</option></select>
-            </label>
-            <label class="field">
-              <div class="field-label-row">
-                <span>Slot Date</span>
-                <span class="field-label-meta">
-                  <span class="field-badge" [class.field-badge--required]="validation.isRequired(form.controls.slot_date)" [class.field-badge--optional]="!validation.isRequired(form.controls.slot_date)">{{ validation.fieldStateLabel(form.controls.slot_date) }}</span>
-                </span>
-              </div>
+              <div class="field-label-row"><span>Choose Available Date</span><span class="field-label-meta"><span class="field-badge field-badge--required">Required</span></span></div>
               <input type="date" formControlName="slot_date" />
-              @if (validation.isInvalid(form.controls.slot_date, submitted)) {
-                <div class="field-error">{{ validation.errorMessage(form.controls.slot_date, 'Slot date') }}</div>
-              }
-            </label>
-            <label class="field">
-              <div class="field-label-row">
-                <span>Reason</span>
-                <span class="field-label-meta">
-                  <span class="field-badge field-badge--optional">Optional</span>
-                </span>
-              </div>
-              <input type="text" formControlName="reason" placeholder="Reason for visit" />
             </label>
             <label class="field field-wide">
-              <div class="field-label-row">
-                <span>Note</span>
-                <span class="field-label-meta">
-                  <span class="field-badge field-badge--optional">Optional</span>
-                </span>
-              </div>
-              <textarea rows="3" formControlName="note" placeholder="Additional scheduling note"></textarea>
+              <div class="field-label-row"><span>Reason</span><span class="field-label-meta"><span class="field-badge field-badge--optional">Optional</span></span></div>
+              <input type="text" formControlName="reason" placeholder="Reason for visit or report review" />
+            </label>
+            <label class="field field-wide">
+              <div class="field-label-row"><span>Note</span><span class="field-label-meta"><span class="field-badge field-badge--optional">Optional</span></span></div>
+              <textarea rows="3" formControlName="note" placeholder="Additional booking note"></textarea>
             </label>
           </div>
-
-          @if (!selectedPatient) {
-            <div class="section-headline" style="margin-top: 1rem;">
-              <h3>New Patient Registration</h3>
-            </div>
-            <div class="form-grid appointment-grid">
-              <label class="field">
-                <div class="field-label-row"><span>First Name</span><span class="field-label-meta"><span class="field-badge field-badge--required">Required</span></span></div>
-                <input type="text" formControlName="first_name" placeholder="Given name" />
-              </label>
-              <label class="field">
-                <div class="field-label-row"><span>Last Name</span><span class="field-label-meta"><span class="field-badge field-badge--required">Required</span></span></div>
-                <input type="text" formControlName="last_name" placeholder="Family name" />
-              </label>
-              <label class="field">
-                <div class="field-label-row"><span>Mobile</span><span class="field-label-meta"><span class="field-badge field-badge--required">Required</span></span></div>
-                <input type="text" formControlName="phone" placeholder="Mobile number" />
-              </label>
-              <label class="field">
-                <div class="field-label-row"><span>Email</span><span class="field-label-meta"><span class="field-badge field-badge--optional">Optional</span></span></div>
-                <input type="email" formControlName="email" placeholder="name@example.com" />
-              </label>
-              <label class="field">
-                <div class="field-label-row"><span>Gender</span><span class="field-label-meta"><span class="field-badge field-badge--optional">Optional</span></span></div>
-                <select formControlName="gender">
-                  <option value="">Select gender</option>
-                  <option value="Male">Male</option>
-                  <option value="Female">Female</option>
-                  <option value="Other">Other</option>
-                </select>
-              </label>
-              <label class="field">
-                <div class="field-label-row"><span>Age</span><span class="field-label-meta"><span class="field-badge field-badge--optional">Optional</span></span></div>
-                <div class="age"><input type="number" min="0" formControlName="reported_age_value" placeholder="Age" [readonly]="!!form.controls.date_of_birth.value" /><select formControlName="reported_age_unit" aria-label="Age unit"><option value="years">Years</option><option value="months">Months</option><option value="days">Days</option></select></div>
-              </label>
-              <div class="field age-or-divider" aria-hidden="true">or</div>
-              <label class="field">
-                <div class="field-label-row"><span>Date of Birth</span><span class="field-label-meta"><span class="field-badge field-badge--optional">Optional</span></span></div>
-                <input type="date" formControlName="date_of_birth" />
-              </label>
-              <label class="field field-wide">
-                <div class="field-label-row"><span>Address</span><span class="field-label-meta"><span class="field-badge field-badge--optional">Optional</span></span></div>
-                <textarea rows="2" formControlName="address" placeholder="Area, road, city"></textarea>
-              </label>
-              <label class="field">
-                <div class="field-label-row"><span>Emergency Contact Name</span><span class="field-label-meta"><span class="field-badge field-badge--optional">Optional</span></span></div>
-                <input type="text" formControlName="emergency_contact_name" placeholder="Guardian or emergency contact" />
-              </label>
-              <label class="field">
-                <div class="field-label-row"><span>Emergency Contact Mobile</span><span class="field-label-meta"><span class="field-badge field-badge--optional">Optional</span></span></div>
-                <input type="text" formControlName="emergency_contact_phone" placeholder="Emergency mobile number" />
-              </label>
-            </div>
-          }
           <div class="slot-grid-wrap">
-            <div class="slot-grid-head">
-              <strong>Available Slots</strong>
-              @if (loadingSlots) {
-                <span>Loading...</span>
-              } @else {
-                <span>{{ slots.length }} slots</span>
-              }
-            </div>
+            <div class="slot-grid-head"><strong>Doctor Roster / Available Slots</strong><span>{{ loadingSlots ? 'Loading...' : slots.length + ' slots' }}</span></div>
             <div class="slot-grid">
               @for (slot of slots; track slot.slot_start_at) {
-                <button
-                  type="button"
-                  class="slot-chip"
-                  [class.slot-chip--selected]="selectedSlot?.slot_start_at === slot.slot_start_at"
-                  [class.slot-chip--booked]="slot.status !== 'available'"
-                  [disabled]="slot.status !== 'available'"
-                  (click)="selectSlot(slot)"
-                >
-                  {{ formatTime(slot.slot_start_at) }}
-                </button>
+                <button type="button" class="slot-chip" [class.slot-chip--selected]="selectedSlot?.slot_start_at === slot.slot_start_at" [class.slot-chip--booked]="slot.status !== 'available'" [disabled]="slot.status !== 'available'" (click)="selectSlot(slot)">{{ formatTime(slot.slot_start_at) }}</button>
               }
             </div>
           </div>
         </div>
 
         <div class="form-actions sticky-actions">
-          <span class="form-helper">{{ hasUnsavedChanges() ? 'Unsaved appointment draft' : 'Ready for new entry' }}</span>
+          <span class="form-helper">{{ hasUnsavedChanges() ? 'Unsaved booking draft' : 'Ready for booking' }}</span>
           <button class="ghost-btn" type="button" (click)="openAppointmentDesk()">Cancel</button>
-          <button class="primary-btn" type="submit">{{ saving ? 'Saving...' : 'Create Appointment' }}</button>
+          <button class="primary-btn" type="submit">{{ saving ? 'Booking...' : 'Confirm Booking' }}</button>
         </div>
       </form>
     </section>
 
     <aside class="side-stack">
       <section class="page-card summary-card">
-        <div class="section-eyebrow">Appointment Snapshot</div>
+        <div class="section-eyebrow">Booking Snapshot</div>
         <h3>{{ selectedPatient ? selectedPatient.first_name + ' ' + selectedPatient.last_name : 'Patient pending' }}</h3>
         <ul class="summary-list">
-          <li><span>Patient</span><strong>{{ selectedPatient?.patient_number || 'Pending' }}</strong></li>
+          <li><span>Appointment Type</span><strong>{{ form.getRawValue().visit_type === 'report_review' ? 'Report Review' : form.getRawValue().visit_type === 'follow_up' ? 'Return Patient / Follow-up' : 'New Patient Visit' }}</strong></li>
           <li><span>Doctor</span><strong>{{ selectedDoctorName }}</strong></li>
           <li><span>Schedule</span><strong>{{ selectedScheduleLabel }}</strong></li>
         </ul>
       </section>
     </aside>
   </div>
-
-  @if (patientLookupModalOpen) {
-    <div class="modal-backdrop" (click)="closePatientLookupModal()">
-      <section class="modal-card" (click)="$event.stopPropagation()">
-        <div class="modal-header">
-          <div>
-            <h3>Select Patient For Appointment</h3>
-          </div>
-          <button class="icon-btn" type="button" (click)="closePatientLookupModal()">×</button>
-        </div>
-
-        <div class="modal-results">
-          @for (patient of patientSearchResults; track patient.id) {
-            <button class="result-card" type="button" (click)="applyPatient(patient)">
-              <div class="result-main">
-                <strong>{{ patient.patient_number }} - {{ patient.full_name }}</strong>
-                <span>{{ patient.phone || 'No mobile' }}</span>
-              </div>
-              <div class="result-meta">
-                <span>{{ patient.email || 'No email' }}</span>
-                <span>{{ patient.gender || 'No gender' }}</span>
-              </div>
-            </button>
-          }
-        </div>
-      </section>
-    </div>
-  }
 </section>

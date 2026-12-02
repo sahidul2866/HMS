@@ -54,6 +54,7 @@ class UserRead(BaseModel):
     employee_id: UUID | None = None
     branch_id: UUID | None = None
     department_id: UUID | None = None
+    department_name: str | None = None
     patient_id: UUID | None = None
     is_active: bool
     opd_consultation_fee: Decimal = 0

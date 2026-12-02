@@ -182,7 +182,7 @@ class IPDService:
             discharge_planned=sum(1 for admission in admissions if admission.discharge_status in {"requested", "planned", "summary_drafted", "ready"}),
         )
 
-    def create_admission(self, payload: IPDAdmissionCreate, actor: User, context: dict[str, str | None]) -> IPDAdmission:
+    def create_admission(self, payload: IPDAdmissionCreate, actor: User, context: dict[str, str | None], *, commit: bool = True) -> IPDAdmission:
         settings = self._settings(actor)
         self._validate_required_fields(payload.model_dump(), settings.required_admission_fields, "admission")
         patient = self.patients.get_patient(payload.patient_id)
@@ -253,8 +253,9 @@ class IPDService:
             detail={"admission_number": admission.admission_number, "patient_id": str(admission.patient_id)},
             context=context,
         )
-        self.db.commit()
-        self.db.refresh(admission)
+        if commit:
+            self.db.commit()
+            self.db.refresh(admission)
         return self.repository.get_admission(admission.id) or admission
 
     def transfer(self, admission_id, payload: IPDTransfer, actor: User, context: dict[str, str | None]) -> IPDAdmission:

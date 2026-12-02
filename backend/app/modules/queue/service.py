@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import UTC, date, datetime
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from sqlalchemy import func, or_, select, text
 from sqlalchemy.exc import IntegrityError
@@ -23,12 +23,15 @@ from app.schemas.queue import QueueCounterCreate, QueueSettingRead, QueueSetting
 
 PRIORITY_RANK = {
     "emergency": 0,
+    "high": 1,
     "urgent": 1,
+    "medium": 5,
     "pregnant": 2,
     "disabled": 2,
     "elderly": 3,
     "vip": 4,
     "follow_up": 5,
+    "general": 8,
     "normal": 9,
 }
 
@@ -121,6 +124,8 @@ class QueueService:
         search: str | None = None,
         limit: int = 80,
     ) -> list[QueueTokenRead]:
+        if queue_scope == "opd" and doctor_user_id is None and any(role.is_doctor_role for role in actor.roles):
+            doctor_user_id = actor.id
         clauses = [QueueToken.is_active.is_(True)]
         if actor.branch_id:
             clauses.append(or_(QueueToken.branch_id == actor.branch_id, QueueToken.branch_id.is_(None)))
@@ -161,25 +166,20 @@ class QueueService:
         existing = self.db.scalar(select(QueueToken).where(QueueToken.queue_scope == payload.queue_scope, QueueToken.source_type == payload.source_type, QueueToken.source_id == payload.source_id))
         if existing:
             return existing
-<<<<<<< Updated upstream
-        today = date.today()
-        sequence = self._next_sequence(actor.branch_id, payload.queue_scope, today, payload.doctor_user_id)
-        token_number = self._format_token(payload.queue_scope, payload.department_name, payload.service_area, sequence, payload.doctor_user_id, actor.branch_id)
-=======
         branch_id = actor.branch_id
         source_visit = self.db.get(OPDVisit, payload.visit_id) if payload.visit_id else None
         source_patient = self.db.get(Patient, payload.patient_id) if payload.patient_id else None
         branch_id = (source_visit.branch_id if source_visit else None) or (source_patient.branch_id if source_patient else None) or branch_id
         if actor.branch_id and branch_id != actor.branch_id:
             raise AppException(403, "forbidden", "The queue patient belongs to another branch")
-        gated = bool(payload.queue_scope == "opd" and source_visit)
+        gated = bool(payload.queue_scope == "opd" and source_visit and source_visit.billing_serial_required)
         if gated and source_visit.consultation_payment_status != "paid":
             raise AppException(409, "consultation_billing_pending", "Complete consultation payment before assigning a serial")
         today = source_visit.visit_date if gated else date.today()
         initial_status = ("awaiting_arrival" if source_visit.attendance_status != "present" else "waiting_nursing" if not source_visit.nursing_assessed_at else "waiting") if gated else "waiting"
         sequence = self._next_sequence(branch_id, payload.queue_scope, today, payload.doctor_user_id)
         token_number = self._format_token(payload.queue_scope, payload.department_name, payload.service_area, sequence, payload.doctor_user_id, branch_id)
->>>>>>> Stashed changes
+        token_number = self._unique_token_number(token_number, branch_id, payload.queue_scope, today, payload.doctor_user_id)
         token_data = payload.model_dump()
         meta = dict(token_data.get("meta") or {})
         if payload.queue_scope == "opd" and payload.due_at:
@@ -213,6 +213,10 @@ class QueueService:
         self._assert_scope(actor, queue_scope)
         counter = self._get_counter(counter_id, actor) if counter_id else None
         doctor_user_id = doctor_user_id or (counter.doctor_user_id if counter else None)
+        if counter and counter.doctor_user_id and doctor_user_id and counter.doctor_user_id != doctor_user_id:
+            raise AppException(409, "queue_counter_mismatch", "This counter is assigned to this queue doctor")
+        if queue_scope == "opd" and doctor_user_id and any(role.is_doctor_role for role in actor.roles) and actor.id != doctor_user_id:
+            raise AppException(403, "forbidden", "A doctor may only call their own doctor queue")
         if queue_scope == "opd" and not doctor_user_id:
             raise AppException(422, "opd_queue_doctor_required", "Select a doctor or doctor counter before calling the next OPD patient")
         item = self._call_next_entity(actor, queue_scope=queue_scope, counter=counter, doctor_user_id=doctor_user_id)
@@ -222,14 +226,16 @@ class QueueService:
         self.db.refresh(item)
         return self._read(item)
 
-    def _call_next_entity(self, actor: User, *, queue_scope: str, counter: QueueCounter | None, doctor_user_id: UUID | None) -> QueueToken | None:
+    def _call_next_entity(self, actor: User, *, queue_scope: str, counter: QueueCounter | None, doctor_user_id: UUID | None, token_date: date | None = None) -> QueueToken | None:
         self._expire_stale_called(actor, queue_scope=queue_scope, doctor_user_id=doctor_user_id)
+        token_date = token_date or date.today()
+        self._lock_queue(None, queue_scope, token_date, doctor_user_id)
         if counter and counter.status != "active":
             raise AppException(409, "queue_counter_paused", f"{counter.name} is {counter.status}")
         active_stmt = select(QueueToken.id).where(
             QueueToken.queue_scope == queue_scope,
             QueueToken.status.in_(["called", "in_progress"]),
-            QueueToken.token_date == date.today(),
+            QueueToken.token_date == token_date,
             QueueToken.is_active.is_(True),
             *([QueueToken.doctor_user_id == doctor_user_id] if doctor_user_id else []),
             *([or_(QueueToken.branch_id == actor.branch_id, QueueToken.branch_id.is_(None))] if actor.branch_id else []),
@@ -239,7 +245,7 @@ class QueueService:
         stmt = select(QueueToken).where(
             QueueToken.queue_scope == queue_scope,
             QueueToken.status.in_(["registered", "waiting", "recalled", "requested", "sample_pending", "crossmatch_pending", "ready_to_issue"]),
-            QueueToken.token_date == date.today(),
+            QueueToken.token_date == token_date,
             QueueToken.is_active.is_(True),
             *([or_(QueueToken.branch_id == actor.branch_id, QueueToken.branch_id.is_(None))] if actor.branch_id else []),
             *([QueueToken.doctor_user_id == doctor_user_id] if doctor_user_id else []),
@@ -261,10 +267,11 @@ class QueueService:
         self._audit(actor, "token.called", token=item, counter=counter, detail={"counter": counter.code if counter else None})
         return item
 
-    def update_status(self, token_id: UUID, status: str, actor: User, *, counter_id: UUID | None = None, notes: str | None = None) -> QueueTokenRead:
+    def update_status(self, token_id: UUID, status: str, actor: User, *, counter_id: UUID | None = None, notes: str | None = None, commit: bool = True, internal: bool = False) -> QueueTokenRead:
         item = self._get_token(token_id, actor)
-        self._assert_scope(actor, item.queue_scope)
-        if status != item.status and status not in TOKEN_TRANSITIONS.get(item.status, set()):
+        if not internal:
+            self._assert_scope(actor, item.queue_scope)
+        if not internal and status != item.status and status not in TOKEN_TRANSITIONS.get(item.status, set()):
             raise AppException(409, "queue_invalid_transition", f"Cannot change queue token from {item.status.replace('_', ' ')} to {status.replace('_', ' ')}")
         if status in {"called", "in_progress"}:
             active = self.db.scalar(
@@ -310,17 +317,60 @@ class QueueService:
             counter.updated_by = actor.id
         if status == "completed" and item.queue_scope == "opd" and (not counter or counter.status == "active") and self._setting_value(actor.branch_id, "opd", "auto_call_next", True):
             self.db.flush()
-            self._call_next_entity(actor, queue_scope="opd", counter=counter, doctor_user_id=item.doctor_user_id)
-        self.db.commit()
-        self.db.refresh(item)
+            self._call_next_entity(actor, queue_scope="opd", counter=counter, doctor_user_id=item.doctor_user_id, token_date=item.token_date)
+        if commit:
+            self.db.commit()
+            self.db.refresh(item)
         return self._read(item)
 
-    def transfer(self, token_id: UUID, payload, actor: User) -> QueueTokenRead:
+    def transfer(self, token_id: UUID, payload, actor: User, *, commit: bool = True, internal: bool = False) -> QueueTokenRead:
         item = self._get_token(token_id, actor)
         self._assert_scope(actor, item.queue_scope)
         self._assert_scope(actor, payload.queue_scope)
         previous_doctor_id = item.doctor_user_id
         previous_token_number = item.token_number
+        if payload.queue_scope != item.queue_scope:
+            target_sequence = self._next_sequence(item.branch_id, payload.queue_scope, item.token_date, payload.doctor_user_id)
+            target_number = self._format_token(payload.queue_scope, payload.department_name or item.department_name, payload.service_area, target_sequence, payload.doctor_user_id, item.branch_id)
+            target_number = self._unique_token_number(target_number, item.branch_id, payload.queue_scope, item.token_date, payload.doctor_user_id)
+            destination = QueueToken(
+                branch_id=item.branch_id,
+                token_number=target_number,
+                token_sequence=target_sequence,
+                token_date=item.token_date,
+                queue_scope=payload.queue_scope,
+                module=payload.module,
+                service_area=payload.service_area,
+                department_name=payload.department_name or item.department_name,
+                doctor_user_id=payload.doctor_user_id,
+                counter_id=payload.counter_id,
+                patient_id=item.patient_id,
+                patient_label=item.patient_label,
+                priority=payload.priority or item.priority,
+                status="waiting",
+                source_type=f"queue_transfer:{item.queue_scope}",
+                source_id=uuid4(),
+                visit_id=item.visit_id,
+                appointment_id=item.appointment_id,
+                order_id=item.order_id,
+                invoice_id=item.invoice_id,
+                blood_request_id=item.blood_request_id,
+                due_at=item.due_at,
+                notes=payload.notes or item.notes,
+                meta={**(item.meta or {}), "transferred_from_token": previous_token_number, "transferred_at": datetime.now(UTC).isoformat()},
+                created_by=actor.id,
+                updated_by=actor.id,
+            )
+            item.status = f"sent_to_{payload.queue_scope}" if payload.queue_scope in {"billing", "lab", "laboratory", "radiology", "pharmacy"} else "referred"
+            item.updated_by = actor.id
+            self._sync_source_queue_fields(item, actor)
+            self.db.add(destination)
+            self._audit(actor, "token.transferred", token=item, detail={"to_scope": payload.queue_scope, "destination_token": target_number, "notes": payload.notes})
+            self.db.flush()
+            if commit:
+                self.db.commit()
+                self.db.refresh(destination)
+            return self._read(destination)
         item.queue_scope = payload.queue_scope
         item.module = payload.module
         item.service_area = payload.service_area
@@ -330,15 +380,19 @@ class QueueService:
         item.priority = payload.priority or item.priority
         item.status = "waiting"
         if payload.queue_scope == "opd" and payload.doctor_user_id and payload.doctor_user_id != previous_doctor_id:
-            item.token_sequence = self._next_sequence(actor.branch_id, "opd", date.today(), payload.doctor_user_id)
+            item.token_sequence = self._next_sequence(actor.branch_id, "opd", item.token_date, payload.doctor_user_id)
             item.token_number = self._format_token("opd", item.department_name, item.service_area, item.token_sequence, payload.doctor_user_id, actor.branch_id)
+            item.token_number = self._unique_token_number(item.token_number, actor.branch_id, "opd", item.token_date, payload.doctor_user_id, exclude_id=item.id)
+            if item.token_number == previous_token_number:
+                item.token_number = f"{item.token_number}-{str(payload.doctor_user_id).replace('-', '')[:4].upper()}"
             item.meta = {**(item.meta or {}), "transferred_from_token": previous_token_number, "transferred_at": datetime.now(UTC).isoformat()}
         item.notes = payload.notes or item.notes
         item.updated_by = actor.id
         self._sync_source_queue_fields(item, actor)
         self._audit(actor, "token.transferred", token=item, detail={"to_scope": payload.queue_scope, "notes": payload.notes})
-        self.db.commit()
-        self.db.refresh(item)
+        if commit:
+            self.db.commit()
+            self.db.refresh(item)
         return self._read(item)
 
     def update_priority(self, token_id: UUID, priority: str, reason: str, actor: User) -> QueueTokenRead:
@@ -424,14 +478,31 @@ class QueueService:
         self.scopes.assert_in_scope(actor, module="queue", scope_type="queue_scope", scope_value=scope)
 
     def _next_sequence(self, branch_id: UUID | None, scope: str, token_date: date, doctor_user_id: UUID | None = None) -> int:
-        lock_key = f"queue:{branch_id}:{scope}:{token_date}:{doctor_user_id}"
-        self.db.execute(select(func.pg_advisory_xact_lock(func.hashtext(lock_key))))
+        self._lock_queue(branch_id, scope, token_date, doctor_user_id)
         stmt = select(func.coalesce(func.max(QueueToken.token_sequence), 0)).where(QueueToken.queue_scope == scope, QueueToken.token_date == token_date)
         if branch_id:
             stmt = stmt.where(QueueToken.branch_id == branch_id)
         if scope == "opd" and doctor_user_id:
             stmt = stmt.where(QueueToken.doctor_user_id == doctor_user_id)
         return int(self.db.scalar(stmt) or 0) + 1
+
+    def _lock_queue(self, branch_id: UUID | None, scope: str, token_date: date, doctor_user_id: UUID | None = None) -> None:
+        lock_key = f"queue:{branch_id}:{scope}:{token_date}:{doctor_user_id}"
+        self.db.execute(select(func.pg_advisory_xact_lock(func.hashtext(lock_key))))
+
+    def _unique_token_number(self, token_number: str, branch_id: UUID | None, scope: str, token_date: date, doctor_user_id: UUID | None, *, exclude_id: UUID | None = None) -> str:
+        stmt = select(QueueToken.id).where(
+            QueueToken.branch_id == branch_id,
+            QueueToken.queue_scope == scope,
+            QueueToken.token_date == token_date,
+            QueueToken.token_number == token_number,
+        )
+        if exclude_id:
+            stmt = stmt.where(QueueToken.id != exclude_id)
+        if not self.db.scalar(stmt):
+            return token_number
+        suffix = str(doctor_user_id).replace("-", "")[:4].upper() if doctor_user_id else "Q"
+        return f"{token_number}-{suffix}"
 
     def _format_token(self, scope: str, department: str | None, service_area: str | None, sequence: int, doctor_user_id: UUID | None = None, branch_id: UUID | None = None) -> str:
         prefix = {
@@ -530,7 +601,7 @@ class QueueService:
         return stmt.where(or_(*clauses))
 
     def _sync_source_queue_fields(self, item: QueueToken, actor: User) -> None:
-        if item.visit_id:
+        if item.visit_id and item.queue_scope == "opd":
             visit = self.db.get(OPDVisit, item.visit_id)
             if visit:
                 visit.queue_number = item.token_number
@@ -538,7 +609,7 @@ class QueueService:
                 visit.queue_called_at = item.called_at
                 if item.status == "in_progress" and visit.status in {"waiting", "checked_in"}:
                     visit.status = "in_consultation"
-                elif item.status == "completed" and visit.status not in {"billed", "cancelled"}:
+                elif item.status == "completed" and visit.status in {"waiting", "checked_in", "in_consultation"}:
                     visit.status = "completed"
                 visit.updated_by = actor.id
         if item.blood_request_id:

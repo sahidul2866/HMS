@@ -1,7 +1,11 @@
 export interface Patient {
+  reported_age_value?: number | null;
+  reported_age_unit?: string | null;
+  age_reference_date?: string | null;
   id: string;
   patient_number: string;
   created_at?: string | null;
+  full_name?: string | null;
   first_name: string;
   last_name: string;
   phone?: string | null;
@@ -59,7 +63,7 @@ export interface PartnerProgram {
 export interface PatientMobileLookup {
   mobile: string;
   normalized_mobile: string;
-  max_patients_allowed: number;
+  max_patients_allowed: number | null;
   current_patient_count: number;
   can_add_more: boolean;
   patients: PatientLookupResult[];
@@ -164,6 +168,10 @@ export interface PatientClinicalHistory {
 }
 
 export interface CreatePatientPayload {
+  full_name?: string;
+  reported_age_value?: number | null;
+  reported_age_unit?: string | null;
+  registration_request_id?: string;
   branch_id?: string | null;
   first_name: string;
   last_name: string;

@@ -75,6 +75,8 @@ from app.models.branch import Branch
 from app.models.configuration import ConfigurationProfile
 from app.models.partner_program import PatientPartnerEnrollment, PartnerProgram
 from app.models.department import Department
+from app.models.doctor_category import DoctorCategory
+from app.models.doctor_room import DoctorRoom
 from app.models.encounter import (
     ERVisit,
     ERAmbulanceRecord,
@@ -169,6 +171,8 @@ from app.models.scanner import ScanCode, ScanEvent, ScanSetting
 from app.models.scope import RoleScope, UserScope
 from app.models.user import User, role_permissions, user_permissions, user_roles
 from app.models.staff_bot import StaffBotAuditLog, StaffBotConversation, StaffBotMessage, StaffBotSetting
+from app.models.module_registry import ModuleRegistryEntry
+from app.models.operational_posting import OperationalPosting, HRSalaryRevision, HRPayrollAdjustment
 from app.models.transport import (
     TransportDriver,
     TransportFuelLog,
@@ -214,6 +218,8 @@ __all__ = [
     "AuditLog",
     "PartnerProgram",
     "PatientPartnerEnrollment",
+    "DoctorCategory",
+    "DoctorRoom",
     "BillingInvoice",
     "BillingInvoiceItem",
     "BillingPayment",
@@ -365,6 +371,9 @@ __all__ = [
     "StaffBotConversation",
     "StaffBotMessage",
     "StaffBotSetting",
+    "OperationalPosting",
+    "HRSalaryRevision",
+    "HRPayrollAdjustment",
     "TransportDriver",
     "TransportFuelLog",
     "TransportMaintenance",

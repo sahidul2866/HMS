@@ -2,6 +2,7 @@ export interface MenuItem {
   label: string;
   icon: string;
   permissions: string[];
+  permissionMode?: 'any';
   route?: string;
   children?: MenuItem[];
 }
@@ -38,28 +39,13 @@ export const menuSections: MenuSection[] = [
         permissions: ['opd.view'],
         children: [
           { label: 'Overview', icon: 'dashboard', route: '/opd', permissions: ['opd.view'] },
-<<<<<<< Updated upstream
-<<<<<<< Updated upstream
-<<<<<<< Updated upstream
-<<<<<<< Updated upstream
-          { label: 'Visits', icon: 'list', route: '/opd/visits', permissions: ['opd.view'] },
-          { label: 'OPD Queue', icon: 'list', route: '/opd/queue', permissions: ['opd.queue.view'] },
-          { label: 'New Visit', icon: 'plus-user', route: '/opd/register', permissions: ['opd.visit.create'] },
-          { label: 'Appointments', icon: 'calendar', route: '/appointments', permissions: ['appointment.view'] },
-=======
->>>>>>> Stashed changes
-=======
->>>>>>> Stashed changes
-=======
->>>>>>> Stashed changes
-=======
->>>>>>> Stashed changes
           { label: 'New Appointment', icon: 'plus-user', route: '/appointments/create', permissions: ['appointment.book'] },
           { label: 'Appointment List', icon: 'calendar', route: '/appointments', permissions: ['appointment.view'] },
           { label: 'Register OPD Visit', icon: 'plus-user', route: '/opd/register', permissions: ['opd.visit.create'] },
-          { label: 'Nurse Assessment', icon: 'list', route: '/opd/nursing', permissions: ['opd.nursing.assess'] },
+          { label: 'Vitals & Triage', icon: 'list', route: '/opd/nursing', permissions: ['opd.nursing.assess'] },
+          { label: 'OPD Queue and Prescription', icon: 'list', route: '/opd/visits', permissions: ['opd.view'] },
           { label: 'OPD Queue Management', icon: 'list', route: '/opd/queue', permissions: ['opd.queue.view'] },
-          { label: 'Visits', icon: 'list', route: '/opd/visits', permissions: ['opd.view'] },
+          { label: 'Doctor Settings', icon: 'settings', route: '/opd/settings', permissions: ['opd.settings.manage'] },
           { label: 'OPD Configuration', icon: 'settings', route: '/opd/configuration', permissions: ['opd.settings.manage'] },
         ],
       },
@@ -226,6 +212,7 @@ export const menuSections: MenuSection[] = [
       { label: 'Purchases', icon: 'receipt', route: '/pharmacy/purchases', permissions: ['pharmacy.purchase.manage'] },
       { label: 'Returns', icon: 'list', route: '/pharmacy/returns', permissions: ['pharmacy.return'] },
       { label: 'Dispense', icon: 'pharmacy', route: '/pharmacy/dispense', permissions: ['pharmacy.dispense'] },
+      { label: 'Stock Review', icon: 'list', permissionMode: 'any', route: '/pharmacy/stock-review', permissions: ['pharmacy.stock.adjust','pharmacy.stock.approve'] },
       { label: 'Settings', icon: 'settings', route: '/pharmacy/settings', permissions: ['pharmacy.settings.manage'] },
     ],
   },
@@ -312,6 +299,9 @@ export const menuSections: MenuSection[] = [
       { label: 'Barcode & QR', icon: 'settings', route: '/scanner/settings', permissions: ['scanner.settings.manage'] },
       { label: 'User Manual', icon: 'settings', route: '/manual', permissions: ['dashboard.view'] },
       { label: 'Users', icon: 'users', route: '/admin/users', permissions: ['settings.user.manage'] },
+      { label: 'Room Number Settings', icon: 'settings', route: '/admin/doctor-rooms', permissions: ['settings.department.manage'] },
+      { label: 'Doctor Category Settings', icon: 'settings', route: '/admin/doctor-categories', permissions: ['settings.department.manage'] },
+      { label: 'Department Settings', icon: 'settings', route: '/admin/departments', permissions: ['settings.department.manage'] },
       { label: 'Roles', icon: 'shield', route: '/admin/roles', permissions: ['settings.role.manage'] },
     ],
   },

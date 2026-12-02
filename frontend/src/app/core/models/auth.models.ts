@@ -25,6 +25,7 @@ export interface User {
   employee_id?: string | null;
   branch_id?: string | null;
   department_id?: string | null;
+  department_name?: string | null;
   patient_id?: string | null;
   opd_consultation_fee?: string | number | null;
   opd_follow_up_fee?: string | number | null;

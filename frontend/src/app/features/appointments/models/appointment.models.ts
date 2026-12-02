@@ -8,7 +8,7 @@ export interface Appointment {
   appointment_at: string;
   slot_start_at?: string | null;
   status: string;
-  visit_type: 'new' | 'follow_up' | string;
+  visit_type: 'new' | 'follow_up' | 'report_review' | string;
   reason?: string | null;
   note?: string | null;
 }
@@ -29,7 +29,7 @@ export interface AppointmentCreatePayload {
   doctor_user_id: string;
   appointment_at?: string | null;
   slot_start_at?: string | null;
-  visit_type?: 'new' | 'follow_up';
+  visit_type?: 'new' | 'follow_up' | 'report_review';
   reason?: string | null;
   note?: string | null;
 }
@@ -37,7 +37,7 @@ export interface AppointmentCreatePayload {
 export interface AppointmentUpdatePayload {
   doctor_user_id: string;
   slot_start_at: string;
-  visit_type: 'new' | 'follow_up';
+  visit_type: 'new' | 'follow_up' | 'report_review';
   reason?: string | null;
   note?: string | null;
 }
