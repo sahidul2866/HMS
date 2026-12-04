@@ -10,7 +10,10 @@ import {
   CreateOPDVisitOrderPayload,
   CreateOPDVisitPayload,
   OPDSummary,
+  OPDPrescriptionHistory,
   OPDVisit,
+  OPDVisitPage,
+  OPDVisitPageQuery,
   UpdateOPDConsultationPayload,
   UpdateOPDPaymentPayload,
   UpdateOPDVisitPayload,
@@ -22,9 +25,32 @@ export class OPDService extends ApiBaseService {
   private readonly cache = inject(ApiCacheService);
   private readonly dataSync = inject(DataSyncService);
 
-  listVisits(doctorUserId?: string | null): Observable<OPDVisit[]> {
-    const params = doctorUserId ? `?doctor_user_id=${encodeURIComponent(doctorUserId)}` : '';
+  /** Pass a date range: without one the backend returns every visit ever recorded (tens of MB on a busy hospital). */
+  listVisits(doctorUserId?: string | null, range?: { from?: string; to?: string }): Observable<OPDVisit[]> {
+    const query = new URLSearchParams();
+    if (doctorUserId) query.set('doctor_user_id', doctorUserId);
+    if (range?.from) query.set('visit_date_from', range.from);
+    if (range?.to) query.set('visit_date_to', range.to);
+    const params = query.toString() ? `?${query}` : '';
     return this.cache.get(`opd:visits:${params}`, () => this.http.get<OPDVisit[]>(this.url(`/opd/visits${params}`)));
+  }
+
+  /** Server-side page of visits (filter + sort + slice in SQL). page_size 0 = every matching visit. Not cached: lists must stay live. */
+  pageVisits(query: OPDVisitPageQuery): Observable<OPDVisitPage> {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(query)) {
+      if (value !== null && value !== undefined && value !== '') params.set(key, String(value));
+    }
+    return this.http.get<OPDVisitPage>(this.url(`/opd/visits/page?${params}`));
+  }
+
+  /** Re-open a finalized prescription (reason required); finalize again to sign the next version. */
+  amendPrescription(visitId: string, reason: string): Observable<OPDVisit> {
+    return this.http.post<OPDVisit>(this.url(`/opd/visits/${visitId}/amend`), { reason }).pipe(tap((visit) => this.publishVisitEvent('data.updated', visit, 'Prescription amendment started.')));
+  }
+
+  getPrescriptionHistory(visitId: string): Observable<OPDPrescriptionHistory> {
+    return this.http.get<OPDPrescriptionHistory>(this.url(`/opd/visits/${visitId}/prescription-history`));
   }
 
   getVisit(visitId: string): Observable<OPDVisit> {

@@ -131,3 +131,40 @@ export interface ConvertOPDToIPDPayload {
   advance_amount: number;
   expected_discharge_date?: string | null;
 }
+
+export interface OPDVisitPageQuery {
+  doctor_user_id?: string | null;
+  search?: string;
+  status?: string;
+  payment_status?: string;
+  visit_date?: string;
+  sort?: 'visit_number' | 'patient' | 'department' | 'doctor' | 'fee' | 'payment' | 'status';
+  direction?: 'asc' | 'desc';
+  page?: number;
+  /** 0 returns every matching visit */
+  page_size?: number;
+}
+
+export interface OPDVisitPage {
+  items: OPDVisit[];
+  total: number;
+  page: number;
+  page_size: number;
+}
+
+export interface OPDPrescriptionRevision {
+  version: number;
+  status: 'finalized' | 'amended' | string;
+  reason?: string | null;
+  doctor_name?: string | null;
+  signed_at?: string | null;
+}
+
+export interface OPDPrescriptionHistory {
+  finalized: boolean;
+  amendment_open: boolean;
+  amendment_reason?: string | null;
+  can_amend: boolean;
+  current_version: number;
+  revisions: OPDPrescriptionRevision[];
+}

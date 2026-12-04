@@ -2,7 +2,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, Numeric, String, Text, UniqueConstraint
+from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, Integer, Numeric, String, Text, UniqueConstraint
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -499,3 +499,29 @@ class IPDBedStay(Base, BaseModelMixin):
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True),nullable=False)
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     estimated: Mapped[bool] = mapped_column(Boolean,nullable=False,default=False)
+
+
+class PrescriptionRevision(Base, BaseModelMixin):
+    """Append-only signed snapshot of an OPD prescription; a DB trigger rejects UPDATE/DELETE."""
+
+    __tablename__ = "prescription_revisions"
+    __table_args__ = (UniqueConstraint("visit_id", "version", name="uq_prescription_visit_version"),)
+
+    visit_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), ForeignKey("opd_visits.id"), nullable=False, index=True)
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False)
+    doctor_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True), ForeignKey("users.id"))
+    reason: Mapped[str | None] = mapped_column(Text)
+    snapshot: Mapped[dict] = mapped_column(JSON, nullable=False)
+    signed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class PrescriptionEvent(Base, BaseModelMixin):
+    """Append-only prescription lifecycle log (finalized, amendment_started, amended)."""
+
+    __tablename__ = "prescription_events"
+
+    visit_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), ForeignKey("opd_visits.id"), nullable=False, index=True)
+    actor_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), ForeignKey("users.id"), nullable=False)
+    kind: Mapped[str] = mapped_column(String(40), nullable=False)
+    detail: Mapped[dict] = mapped_column(JSON, nullable=False)

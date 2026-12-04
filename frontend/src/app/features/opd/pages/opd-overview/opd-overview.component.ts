@@ -51,7 +51,10 @@ export class OPDOverviewComponent {
 
   loadDashboard(): void {
     this.opdService.getSummary(null).subscribe((summary) => (this.summary = summary));
-    this.opdService.listVisits(null).subscribe((visits) => (this.visits = visits));
+    // Dashboard = today's activity, matching the summary counts; loading all history made this page download ~70 MB.
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    this.opdService.listVisits(null, { from: today, to: today }).subscribe((visits) => (this.visits = visits));
   }
 
   navigateToNewPatient(): void {

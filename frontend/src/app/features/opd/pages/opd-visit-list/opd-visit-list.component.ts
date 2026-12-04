@@ -12,7 +12,7 @@ import { ConfigurationProfile, ConfigurationService } from '../../../configurati
 import { PharmacyInvestigationSetting, PharmacyMedicine } from '../../../pharmacy/models/pharmacy.models';
 import { PharmacyService } from '../../../pharmacy/services/pharmacy.service';
 import { printOPDPrescription } from '../../../../shared/utils/opd-prescription-printer';
-import { OPDVisit, OPDVisitOrder } from '../../models/opd.models';
+import { OPDPrescriptionHistory, OPDVisit, OPDVisitOrder } from '../../models/opd.models';
 import { OPDService } from '../../services/opd.service';
 
 type PrescriptionPlacement = 'full' | 'left' | 'right';
@@ -123,7 +123,13 @@ export class OPDVisitListComponent implements OnDestroy {
   medicineDraft: MedicineDraft = this.emptyMedicineDraft();
   investigationDraft: InvestigationDraft = this.emptyInvestigationDraft();
   page = 1;
-  pageSize = 12;
+  pageSize = 20;
+  readonly pageSizeOptions = [20, 50, 100];
+  totalVisits = 0;
+  visitsLoading = false;
+  private lastPageSize = 20;
+  private filterTimer: ReturnType<typeof setTimeout> | null = null;
+  private visitsRequest = 0;
   sortField: 'visit_number' | 'patient' | 'department' | 'doctor' | 'fee' | 'payment' | 'status' = 'visit_number';
   sortDirection: 'asc' | 'desc' = 'desc';
 
@@ -144,7 +150,21 @@ export class OPDVisitListComponent implements OnDestroy {
   loadVisits(): void {
     this.accessNotice="";
     const doctorUserId = this.selectedDoctorUserId || null;
-    this.opdService.listVisits(doctorUserId).subscribe({next:visits=>this.visits=visits,error:error=>{this.visits=[];this.accessNotice=error.status===403 ? "Doctor access has not been assigned to your account. Ask administration to grant access to the doctors you support; registration and appointment check-in remain available." : "Visits could not be loaded. Check your connection and refresh.";}});
+    const request = ++this.visitsRequest; // ignore responses that arrive after a newer request
+    this.visitsLoading = true;
+    this.opdService
+      .pageVisits({
+        doctor_user_id: doctorUserId,
+        search: this.searchText.trim(),
+        status: this.selectedStatus,
+        payment_status: this.selectedPayment,
+        visit_date: this.selectedDate,
+        sort: this.sortField,
+        direction: this.sortDirection,
+        page: this.page,
+        page_size: this.pageSize,
+      })
+      .subscribe({next:result=>{if(request!==this.visitsRequest)return;this.visitsLoading=false;this.visits=result.items;this.totalVisits=result.total;},error:error=>{if(request!==this.visitsRequest)return;this.visitsLoading=false;this.visits=[];this.totalVisits=0;this.accessNotice=error.status===403 ? "Doctor access has not been assigned to your account. Ask administration to grant access to the doctors you support; registration and appointment check-in remain available." : "Visits could not be loaded. Check your connection and refresh.";}});
   }
 
   openVisit(visitId: string): void {
@@ -153,6 +173,63 @@ export class OPDVisitListComponent implements OnDestroy {
       this.setSelectedVisit(visit);
       this.applyVisitToPrescriptionDraft(visit);
       this.loadPreviousVisits(visit);
+      this.loadPrescriptionHistory(visit.id);
+    });
+  }
+
+  // --- finalized prescription: lock + amend -------------------------------------------------
+  prescriptionHistory: OPDPrescriptionHistory | null = null;
+  amendFormOpen = false;
+  amendReason = '';
+  amending = false;
+
+  /** Finalized and not re-opened: the editor is read-only until someone with access amends it. */
+  get prescriptionLocked(): boolean {
+    if (!this.selectedVisit) return false;
+    if (this.prescriptionHistory) return this.prescriptionHistory.finalized && !this.prescriptionHistory.amendment_open;
+    return ['prescribed', 'completed'].includes(this.selectedVisit.status);
+  }
+
+  get amendmentOpen(): boolean {
+    return !!this.prescriptionHistory?.amendment_open;
+  }
+
+  get canFinalize(): boolean {
+    return !!this.selectedVisit && (this.selectedVisit.status === 'in_consultation' || this.amendmentOpen);
+  }
+
+  loadPrescriptionHistory(visitId: string): void {
+    this.prescriptionHistory = null;
+    this.amendFormOpen = false;
+    this.amendReason = '';
+    this.opdService.getPrescriptionHistory(visitId).subscribe({
+      next: (history) => {
+        if (this.selectedVisit?.id === visitId) this.prescriptionHistory = history;
+      },
+      error: () => (this.prescriptionHistory = null),
+    });
+  }
+
+  startAmendment(): void {
+    const reason = this.amendReason.trim();
+    if (!this.selectedVisit || this.amending) return;
+    if (reason.length < 5) {
+      this.notificationService.warning('Write why the prescription is being changed (at least 5 characters).');
+      return;
+    }
+    this.amending = true;
+    this.opdService.amendPrescription(this.selectedVisit.id, reason).subscribe({
+      next: (visit) => {
+        this.amending = false;
+        this.setSelectedVisit(visit);
+        this.applyVisitToPrescriptionDraft(visit);
+        this.loadPrescriptionHistory(visit.id);
+        this.notificationService.success('Prescription unlocked for amendment. Make the changes, then Finalize Amendment to sign the new version.');
+      },
+      error: (error) => {
+        this.amending = false;
+        this.notificationService.error(error?.message || 'Could not start the amendment.');
+      },
     });
   }
 
@@ -173,6 +250,7 @@ export class OPDVisitListComponent implements OnDestroy {
   ngOnDestroy(): void {
     if (this.medicineSearchTimer) clearTimeout(this.medicineSearchTimer);
     if (this.investigationSearchTimer) clearTimeout(this.investigationSearchTimer);
+    if (this.filterTimer) clearTimeout(this.filterTimer);
   }
 
   navigateToQueue(): void {
@@ -245,77 +323,49 @@ export class OPDVisitListComponent implements OnDestroy {
     return `BDT ${Number(value || 0).toFixed(2)}`;
   }
 
-  get filteredVisits(): OPDVisit[] {
-    const search = this.searchText.trim().toLowerCase();
-    return this.visits.filter((visit) => {
-      const statusMatch = !this.selectedStatus || visit.status === this.selectedStatus;
-      const paymentStatus = (visit.consultation_payment_status || 'unpaid').toLowerCase();
-      const paymentMatch = !this.selectedPayment || paymentStatus === this.selectedPayment;
-      const dateMatch = !this.selectedDate || visit.visit_date === this.selectedDate;
-      const searchMatch =
-        !search ||
-        visit.visit_number.toLowerCase().includes(search) ||
-        `${visit.patient.first_name} ${visit.patient.last_name}`.toLowerCase().includes(search) ||
-        visit.patient.patient_number.toLowerCase().includes(search) ||
-        (visit.consulting_doctor_name || '').toLowerCase().includes(search) ||
-        (visit.department_name || '').toLowerCase().includes(search);
-      return statusMatch && paymentMatch && dateMatch && searchMatch;
-    });
-  }
-
-  get sortedVisits(): OPDVisit[] {
-    const dir = this.sortDirection === 'asc' ? 1 : -1;
-    return [...this.filteredVisits].sort((a, b) => {
-      switch (this.sortField) {
-        case 'patient':
-          return dir * `${a.patient.first_name} ${a.patient.last_name}`.localeCompare(`${b.patient.first_name} ${b.patient.last_name}`);
-        case 'department':
-          return dir * (a.department_name || '').localeCompare(b.department_name || '');
-        case 'doctor':
-          return dir * (a.consulting_doctor_name || '').localeCompare(b.consulting_doctor_name || '');
-        case 'fee':
-          return dir * (Number(a.consultation_fee || 0) - Number(b.consultation_fee || 0));
-        case 'payment':
-          return dir * (Number(a.consultation_total || a.consultation_fee || 0) - Number(b.consultation_total || b.consultation_fee || 0));
-        case 'status':
-          return dir * (a.status || '').localeCompare(b.status || '');
-        case 'visit_number':
-        default:
-          return dir * (a.visit_number || '').localeCompare(b.visit_number || '');
-      }
-    });
-  }
-
+  /** Paging, filtering and sorting run on the server; `visits` holds only the current page. */
   get displayedVisits(): OPDVisit[] {
-    const start = (this.page - 1) * this.pageSize;
-    return this.sortedVisits.slice(start, start + this.pageSize);
+    return this.visits;
   }
 
   get totalPages(): number {
-    return Math.max(Math.ceil(this.filteredVisits.length / this.pageSize), 1);
+    return this.pageSize > 0 ? Math.max(Math.ceil(this.totalVisits / this.pageSize), 1) : 1;
   }
 
   get rangeStart(): number {
-    return this.filteredVisits.length ? (this.page - 1) * this.pageSize + 1 : 0;
+    return this.totalVisits ? (this.page - 1) * (this.pageSize || this.totalVisits) + 1 : 0;
   }
 
   get rangeEnd(): number {
-    return Math.min(this.page * this.pageSize, this.filteredVisits.length);
+    return Math.min(this.rangeStart + this.visits.length - 1, this.totalVisits);
   }
 
   onFiltersChanged(): void {
     this.page = 1;
+    // typing in the search box fires on every key; wait for a pause before asking the server
+    if (this.filterTimer) clearTimeout(this.filterTimer);
+    this.filterTimer = setTimeout(() => this.loadVisits(), 300);
+  }
+
+  onPageSizeChanged(): void {
+    if (this.pageSize === 0 && this.totalVisits > 2000 && !window.confirm(`Load all ${this.totalVisits} visits at once? This can take a while.`)) {
+      this.pageSize = this.lastPageSize;
+      return;
+    }
+    if (this.pageSize > 0) this.lastPageSize = this.pageSize;
+    this.page = 1;
+    this.loadVisits();
   }
 
   toggleSort(field: OPDVisitListComponent['sortField']): void {
     if (this.sortField === field) {
       this.sortDirection = this.sortDirection === 'asc' ? 'desc' : 'asc';
-      this.page = 1;
-      return;
+    } else {
+      this.sortField = field;
+      this.sortDirection = field === 'visit_number' ? 'desc' : 'asc';
     }
-    this.sortField = field;
-    this.sortDirection = field === 'visit_number' ? 'desc' : 'asc';
     this.page = 1;
+    this.loadVisits();
   }
 
   sortClass(field: OPDVisitListComponent['sortField']): string {
@@ -323,11 +373,15 @@ export class OPDVisitListComponent implements OnDestroy {
   }
 
   previousPage(): void {
-    this.page = Math.max(this.page - 1, 1);
+    if (this.page <= 1) return;
+    this.page -= 1;
+    this.loadVisits();
   }
 
   nextPage(): void {
-    this.page = Math.min(this.page + 1, this.totalPages);
+    if (this.page >= this.totalPages) return;
+    this.page += 1;
+    this.loadVisits();
   }
 
   get canFilterByDoctor(): boolean {
@@ -576,18 +630,28 @@ export class OPDVisitListComponent implements OnDestroy {
 
   finalizePrescription(): void {
     if (!this.selectedVisit || this.savingConsultation || this.savingOrder) return;
-    if (this.selectedVisit.status !== 'in_consultation') {
+    if (!this.canFinalize) {
       this.notificationService.warning('Start this consultation before finalizing its prescription.');
       return;
     }
-    if (!window.confirm('Finalize this prescription and release the doctor’s current serial?')) return;
+    const amendment = this.amendmentOpen;
+    const nextVersion = (this.prescriptionHistory?.current_version || 1) + 1;
+    const question = amendment
+      ? `Sign the amended prescription as version ${nextVersion}? The earlier version stays in the history.`
+      : 'Finalize this prescription and release the doctor’s current serial?';
+    if (!window.confirm(question)) return;
     this.savingConsultation = true;
     this.opdService.finalizePrescription(this.selectedVisit.id, this.consultationPayload()).subscribe({
       next: visit => {
         this.savingConsultation = false;
         this.setSelectedVisit(visit);
         this.applyVisitToPrescriptionDraft(visit);
-        this.notificationService.success('Prescription finalized.', 'Print the prescription, review billing, or send the patient to IPD if needed.');
+        this.loadPrescriptionHistory(visit.id);
+        if (amendment) {
+          this.notificationService.success(`Amended prescription signed as version ${nextVersion}.`, 'Print it again for the patient.');
+        } else {
+          this.notificationService.success('Prescription finalized.', 'Print the prescription, review billing, or send the patient to IPD if needed.');
+        }
       },
       error: error => {
         this.savingConsultation = false;

@@ -84,7 +84,8 @@ class IPDService:
         self.auth = AuthService(db)
 
     def list_admissions(self, actor: User) -> list[IPDAdmission]:
-        return [admission for admission in self.repository.list_admissions(actor.branch_id) if self._admission_in_scope(actor, admission)]
+        in_scope = self._scope_filter(actor)
+        return [admission for admission in self.repository.list_admissions(actor.branch_id) if in_scope(admission)]
 
     def list_beds(self, actor: User) -> list[IPDBed]:
         beds = self.repository.list_beds(actor.branch_id)
@@ -105,7 +106,8 @@ class IPDService:
         department_name: str | None = None,
         status: str | None = None,
     ) -> list[IPDBedBoardRow]:
-        admissions = [item for item in self.repository.list_admissions(actor.branch_id) if item.status != "discharged" and self._admission_in_scope(actor, item)]
+        in_scope = self._scope_filter(actor)
+        admissions = [item for item in self.repository.list_admissions(actor.branch_id, active_only=True) if in_scope(item)]
         admission_by_bed = {item.bed_id: item for item in admissions if item.bed_id}
         rows: list[IPDBedBoardRow] = []
         now = datetime.now(UTC)
@@ -177,7 +179,9 @@ class IPDService:
         return admission
 
     def get_summary(self, actor: User) -> IPDSummary:
-        admissions = self.list_admissions(actor)
+        if self._scope_filter(actor) is self._ALL_IN_SCOPE:
+            return self._summary_by_sql(actor.branch_id)
+        admissions = self.list_admissions(actor)  # ward/doctor-scoped users: few admissions, per-row check
         return IPDSummary(
             total_admissions=len(admissions),
             active_admissions=sum(1 for admission in admissions if admission.status == "admitted"),
@@ -962,26 +966,41 @@ class IPDService:
         )
 
     def report_summary(self, actor: User) -> IPDReportSummary:
-        admissions = self.repository.list_admissions(actor.branch_id)
-        beds = self.repository.list_beds(actor.branch_id)
-        active = [item for item in admissions if item.status != "discharged"]
-        discharged = [item for item in admissions if item.status == "discharged" and item.discharged_at]
-        ward_counts: dict[str, int] = {}
-        discharge_counts: dict[str, int] = {}
-        department_flow: dict[str, dict[str, int]] = {}
-        for admission in admissions:
-            ward_counts[admission.ward_name] = ward_counts.get(admission.ward_name, 0) + (0 if admission.status == "discharged" else 1)
-            discharge_counts[admission.discharge_status] = discharge_counts.get(admission.discharge_status, 0) + 1
-            department = admission.department_name or "Unassigned"
-            department_flow.setdefault(department, {"department": department, "admissions": 0, "discharges": 0})
-            department_flow[department]["admissions"] += 1
-            if admission.status == "discharged":
-                department_flow[department]["discharges"] += 1
-        los_days = Decimal("0")
-        if discharged:
-            total_days = sum((item.discharged_at - item.admitted_at).total_seconds() / 86400 for item in discharged)
-            los_days = Decimal(str(round(total_days / len(discharged), 2)))
-        transfers = [movement for admission in admissions for movement in admission.movements if movement.movement_type == "transfer"]
+        # Aggregates run in SQL; only active admissions (a bed's worth) are loaded as objects.
+        branch_id = actor.branch_id
+        scoped = (lambda stmt: stmt.where(IPDAdmission.branch_id == branch_id)) if branch_id else (lambda stmt: stmt)
+        active = self.repository.list_admissions(branch_id, active_only=True)
+        beds = self.repository.list_beds(branch_id)
+        ward_counts: dict[str, int] = {
+            ward: count
+            for ward, count in self.db.execute(scoped(select(IPDAdmission.ward_name, func.count()).where(IPDAdmission.status != "discharged").group_by(IPDAdmission.ward_name)))
+        }
+        for ward, in self.db.execute(scoped(select(IPDAdmission.ward_name).distinct())):
+            ward_counts.setdefault(ward, 0)  # wards with only discharged patients still appear with 0, as before
+        discharge_counts = {status: count for status, count in self.db.execute(scoped(select(IPDAdmission.discharge_status, func.count()).group_by(IPDAdmission.discharge_status)))}
+        department = func.coalesce(func.nullif(IPDAdmission.department_name, ""), "Unassigned")
+        department_flow = [
+            {"department": name, "admissions": admissions, "discharges": discharges}
+            for name, admissions, discharges in self.db.execute(
+                scoped(select(department, func.count(), func.count().filter(IPDAdmission.status == "discharged")).group_by(department).order_by(func.max(IPDAdmission.admitted_at).desc()))
+            )
+        ]
+        avg_days = self.db.scalar(
+            scoped(
+                select(func.avg(func.extract("epoch", IPDAdmission.discharged_at - IPDAdmission.admitted_at) / 86400)).where(
+                    IPDAdmission.status == "discharged", IPDAdmission.discharged_at.is_not(None)
+                )
+            )
+        )
+        los_days = Decimal(str(round(float(avg_days), 2))) if avg_days is not None else Decimal("0")
+        transfer_stmt = (
+            select(IPDAdmissionMovement)
+            .join(IPDAdmission, IPDAdmission.id == IPDAdmissionMovement.admission_id)
+            .where(IPDAdmissionMovement.movement_type == "transfer")
+            .order_by(IPDAdmissionMovement.moved_at.desc())
+            .limit(100)
+        )
+        transfers = list(self.db.scalars(scoped(transfer_stmt)))
         return IPDReportSummary(
             bed_occupancy={"total_beds": len(beds), "occupied": len(active), "available": len([bed for bed in beds if bed.status == "available"]), "occupancy_percent": round((len(active) / len(beds)) * 100, 2) if beds else 0},
             ward_census=[{"ward": ward, "active": count} for ward, count in sorted(ward_counts.items())],
@@ -989,7 +1008,7 @@ class IPDService:
             average_length_of_stay_days=los_days,
             discharge_status=discharge_counts,
             pending_discharge=[IPDAdmissionRead.model_validate(self._admission_payload(item)) for item in active if item.discharge_status in {"requested", "planned", "summary_drafted", "ready"}],
-            department_flow=list(department_flow.values()),
+            department_flow=department_flow,
         )
 
     def create_bed(self, payload: IPDBedCreate, actor: User, context: dict[str, str | None]) -> IPDBed:
@@ -1441,16 +1460,60 @@ class IPDService:
         if missing:
             raise AppException(422, f"ipd_{label.replace(' ', '_')}_required_fields", f"Missing required {label} fields: {', '.join(missing)}")
 
-    def _admission_in_scope(self, actor: User, admission: IPDAdmission) -> bool:
+    @staticmethod
+    def _ALL_IN_SCOPE(admission: IPDAdmission) -> bool:
+        return True
+
+    def _scope_filter(self, actor: User):
+        """Resolve the actor's IPD scope once and return a per-admission predicate.
+
+        Calling _admission_in_scope per row re-queried the actor's scope assignments for every admission.
+        """
         if self.scopes.has_unrestricted_access(actor, module="ipd", scope_type="ward"):
-            return True
-        has_scopes = self.scopes.has_scope_assignments(actor, "ward", "doctor_profile", "nurse_station", "shift", module="ipd")
-        if not has_scopes:
-            return True
-        wards = self.scopes.scope_values(actor, "ward", module="ipd")
-        doctor_refs = self.scopes.scope_refs(actor, "doctor_profile", module="ipd")
-        nurse_refs = self.scopes.scope_refs(actor, "nurse_station", module="ipd")
-        shifts = self.scopes.scope_values(actor, "shift", module="ipd")
+            return self._ALL_IN_SCOPE
+        if not self.scopes.has_scope_assignments(actor, "ward", "doctor_profile", "nurse_station", "shift", module="ipd"):
+            return self._ALL_IN_SCOPE
+        scope = (
+            self.scopes.scope_values(actor, "ward", module="ipd"),
+            self.scopes.scope_refs(actor, "doctor_profile", module="ipd"),
+            self.scopes.scope_refs(actor, "nurse_station", module="ipd"),
+            self.scopes.scope_values(actor, "shift", module="ipd"),
+        )
+        return lambda admission: self._admission_matches_scope(actor, admission, *scope)
+
+    def _summary_by_sql(self, branch_id) -> IPDSummary:
+        def count(stmt):
+            return self.db.scalar(stmt.where(IPDAdmission.branch_id == branch_id) if branch_id else stmt) or 0
+
+        admission_counts = select(
+            func.count(),
+            func.count().filter(IPDAdmission.status == "admitted"),
+            func.count().filter(IPDAdmission.status == "discharged"),
+            func.count().filter(IPDAdmission.discharge_status.in_(["requested", "planned", "summary_drafted", "ready"])),
+        ).select_from(IPDAdmission)
+        if branch_id:
+            admission_counts = admission_counts.where(IPDAdmission.branch_id == branch_id)
+        total, active, discharged, discharge_planned = self.db.execute(admission_counts).one()
+        pending_orders = count(
+            select(func.count(IPDOrder.id)).join(IPDAdmission, IPDAdmission.id == IPDOrder.admission_id).where(IPDOrder.status.not_in(["completed", "verified", "cancelled"]))
+        )
+        pending_handovers = count(
+            select(func.count(IPDHandover.id)).join(IPDAdmission, IPDAdmission.id == IPDHandover.admission_id).where(IPDHandover.status == "pending_ack")
+        )
+        return IPDSummary(
+            total_admissions=total,
+            active_admissions=active,
+            discharged_admissions=discharged,
+            occupied_beds=active,
+            pending_orders=pending_orders,
+            pending_handovers=pending_handovers,
+            discharge_planned=discharge_planned,
+        )
+
+    def _admission_in_scope(self, actor: User, admission: IPDAdmission) -> bool:
+        return self._scope_filter(actor)(admission)
+
+    def _admission_matches_scope(self, actor: User, admission: IPDAdmission, wards, doctor_refs, nurse_refs, shifts) -> bool:
         if admission.ward_name and admission.ward_name.lower() in wards:
             return True
         if admission.attending_doctor_user_id and admission.attending_doctor_user_id in doctor_refs:

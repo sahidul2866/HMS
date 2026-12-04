@@ -1,6 +1,9 @@
+from datetime import date
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from typing import Literal
+
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -10,12 +13,15 @@ from app.modules.opd.service import OPDService
 from app.schemas.encounter import (
     IPDAdmissionRead,
     OPDConvertToIPD,
+    OPDPrescriptionAmendRequest,
+    OPDPrescriptionHistory,
     OPDSummary,
     OPDVisitConsultationUpdate,
     OPDVisitCreate,
     OPDVisitPaymentUpdate,
     OPDVisitOrderCreate,
     OPDVisitOrderUpdate,
+    OPDVisitPage,
     OPDVisitRead,
     OPDVisitStatusUpdate,
     OPDVisitUpdate,
@@ -25,8 +31,36 @@ router = APIRouter(prefix="/opd", tags=["OPD"])
 
 
 @router.get("/visits", response_model=list[OPDVisitRead], dependencies=[Depends(require_permissions("opd.view"))])
-def list_opd_visits(doctor_user_id: UUID | None = None, user=Depends(get_current_user), db: Session = Depends(get_db)) -> list[OPDVisitRead]:
-    return [OPDVisitRead.model_validate(item, from_attributes=True) for item in OPDService(db).list_visits(user, doctor_user_id)]
+def list_opd_visits(
+    doctor_user_id: UUID | None = None,
+    visit_date_from: date | None = None,
+    visit_date_to: date | None = None,
+    user=Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> list[OPDVisitRead]:
+    visits = OPDService(db).list_visits(user, doctor_user_id, visit_date_from=visit_date_from, visit_date_to=visit_date_to)
+    return [OPDVisitRead.model_validate(item, from_attributes=True) for item in visits]
+
+
+@router.get("/visits/page", response_model=OPDVisitPage, dependencies=[Depends(require_permissions("opd.view"))])
+def page_opd_visits(
+    doctor_user_id: UUID | None = None,
+    search: str | None = Query(default=None, max_length=100),
+    status: str | None = None,
+    payment_status: str | None = None,
+    visit_date: date | None = None,
+    sort: Literal["visit_number", "patient", "department", "doctor", "fee", "payment", "status"] = "visit_number",
+    direction: Literal["asc", "desc"] = "desc",
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=0, le=100000, description="0 returns every matching visit"),
+    user=Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> OPDVisitPage:
+    items, total = OPDService(db).page_visits(
+        user, doctor_user_id, search=search, status=status, payment_status=payment_status, visit_date=visit_date,
+        sort=sort, direction=direction, page=page, page_size=page_size,
+    )
+    return OPDVisitPage(items=[OPDVisitRead.model_validate(item, from_attributes=True) for item in items], total=total, page=page, page_size=page_size)
 
 
 @router.get("/visits/{visit_id}", response_model=OPDVisitRead, dependencies=[Depends(require_permissions("opd.view"))])
@@ -150,6 +184,24 @@ def finalize_opd_prescription(
 ) -> OPDVisitRead:
     visit = OPDService(db).finalize_prescription(visit_id, payload, user, context)
     return OPDVisitRead.model_validate(visit, from_attributes=True)
+
+
+@router.post("/visits/{visit_id}/amend", response_model=OPDVisitRead, dependencies=[Depends(require_permissions("opd.prescribe"))])
+def amend_opd_prescription(
+    visit_id: UUID,
+    payload: OPDPrescriptionAmendRequest,
+    context=Depends(get_request_context),
+    user=Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> OPDVisitRead:
+    """Re-open a finalized prescription; finalize again to sign the amended version."""
+    visit = OPDService(db).start_amendment(visit_id, payload.reason, user, context)
+    return OPDVisitRead.model_validate(visit, from_attributes=True)
+
+
+@router.get("/visits/{visit_id}/prescription-history", response_model=OPDPrescriptionHistory, dependencies=[Depends(require_permissions("opd.view"))])
+def opd_prescription_history(visit_id: UUID, user=Depends(get_current_user), db: Session = Depends(get_db)) -> OPDPrescriptionHistory:
+    return OPDPrescriptionHistory(**OPDService(db).prescription_history(visit_id, user))
 
 
 @router.post(

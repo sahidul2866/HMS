@@ -19,7 +19,7 @@
       <div>
         <h2 class="section-title">Visit Queue</h2>
       </div>
-      <span class="table-meta"><strong>{{ filteredVisits.length }}</strong> records · {{ rangeStart }}-{{ rangeEnd }}</span>
+      <span class="table-meta"><strong>{{ totalVisits }}</strong> records · {{ rangeStart }}-{{ rangeEnd }}@if (visitsLoading) { · Loading…}</span>
     </div>
 
     <div class="table-toolbar opd-filter-toolbar">
@@ -57,7 +57,7 @@
           @if (canFilterByDoctor) {
             <label class="field">
               <span>Doctor</span>
-              <select [(ngModel)]="selectedDoctorUserId" (change)="onFiltersChanged(); loadVisits()">
+              <select [(ngModel)]="selectedDoctorUserId" (change)="onFiltersChanged()">
                 <option value="">All doctors</option>
                 @for (doctor of doctors; track doctor.id) {
                   <option [value]="doctor.id">{{ doctor.full_name }}</option>
@@ -118,6 +118,15 @@
       <button class="secondary-btn" type="button" [disabled]="page <= 1" (click)="previousPage()">Previous</button>
       <span>Page {{ page }} of {{ totalPages }}</span>
       <button class="secondary-btn" type="button" [disabled]="page >= totalPages" (click)="nextPage()">Next</button>
+      <label class="pager-size">
+        <span>Show</span>
+        <select [(ngModel)]="pageSize" (ngModelChange)="onPageSizeChanged()" aria-label="Rows per page">
+          @for (size of pageSizeOptions; track size) {
+            <option [ngValue]="size">{{ size }}</option>
+          }
+          <option [ngValue]="0">All</option>
+        </select>
+      </label>
     </div>
     } @else {
       <div class="table-empty">No OPD visits match the selected filters.<span class="app-state-guidance">Check the spelling, try a shorter name or reference number, or broaden your filters and search again.</span></div>
@@ -162,10 +171,62 @@
               </div>
             </div>
             <div class="toolbar-row">
-              <button class="secondary-btn" type="button" (click)="saveConsultation()" [disabled]="savingConsultation">Save Draft</button>
-              <button class="primary-btn" type="button" (click)="finalizePrescription()" [disabled]="savingConsultation || savingOrder || selectedVisit.status !== 'in_consultation'">Finalize Prescription</button>
+              @if (prescriptionLocked) {
+                @if (prescriptionHistory?.can_amend && !amendFormOpen) {
+                  <button class="primary-btn" type="button" (click)="amendFormOpen = true">Amend Prescription</button>
+                }
+              } @else {
+                <button class="secondary-btn" type="button" (click)="saveConsultation()" [disabled]="savingConsultation">Save Draft</button>
+                <button class="primary-btn" type="button" (click)="finalizePrescription()" [disabled]="savingConsultation || savingOrder || !canFinalize">
+                  {{ amendmentOpen ? 'Finalize Amendment' : 'Finalize Prescription' }}
+                </button>
+              }
             </div>
           </div>
+
+          @if (prescriptionLocked) {
+            <div class="rx-state rx-state--locked" role="status">
+              <div>
+                <strong>Finalized{{ prescriptionHistory?.current_version ? ' · version ' + prescriptionHistory?.current_version : '' }}</strong>
+                <span>This prescription is signed and read-only.
+                  @if (prescriptionHistory && !prescriptionHistory.can_amend) { Only the consulting doctor or an administrator can amend it. }
+                </span>
+              </div>
+            </div>
+            @if (amendFormOpen) {
+              <div class="rx-amend-form">
+                <label>
+                  <span>Reason for amendment</span>
+                  <input type="text" [(ngModel)]="amendReason" maxlength="500" placeholder="e.g. Wrong dose entered for Sergel; patient allergic to Napa" (keydown.enter)="startAmendment()" />
+                </label>
+                <button class="primary-btn" type="button" (click)="startAmendment()" [disabled]="amending || amendReason.trim().length < 5">{{ amending ? 'Unlocking…' : 'Unlock for editing' }}</button>
+                <button class="secondary-btn" type="button" (click)="amendFormOpen = false; amendReason = ''">Cancel</button>
+              </div>
+            }
+          } @else if (amendmentOpen) {
+            <div class="rx-state rx-state--amending" role="status">
+              <div>
+                <strong>Amending version {{ prescriptionHistory?.current_version }}</strong>
+                <span>Reason: {{ prescriptionHistory?.amendment_reason }} · Make the changes, then Finalize Amendment to sign version {{ (prescriptionHistory?.current_version || 1) + 1 }}. Dispensed medicines cannot be changed.</span>
+              </div>
+            </div>
+          }
+          @if (prescriptionHistory?.revisions?.length) {
+            <details class="rx-history">
+              <summary>Prescription history ({{ prescriptionHistory?.revisions?.length }})</summary>
+              <ol>
+                @for (rev of prescriptionHistory?.revisions || []; track rev.version) {
+                  <li>
+                    <strong>v{{ rev.version }} · {{ rev.status === 'amended' ? 'Amended' : 'Finalized' }}</strong>
+                    <span>{{ rev.signed_at | date: 'd MMM y, h:mm a' }}{{ rev.doctor_name ? ' · ' + rev.doctor_name : '' }}</span>
+                    @if (rev.reason) { <em>{{ rev.reason }}</em> }
+                  </li>
+                }
+              </ol>
+            </details>
+          }
+
+          <fieldset class="rx-lock" [disabled]="prescriptionLocked">
 
           <div class="quick-action-strip">
             <div class="quick-action-group">
@@ -420,6 +481,7 @@
             </aside>
           </div>
           </div>
+          </fieldset>
         </section>
       </section>
     </div>

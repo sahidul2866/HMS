@@ -1,5 +1,18 @@
 <div class="assistant-fab">
-  <button type="button" class="assistant-button" (click)="toggle()" [attr.aria-expanded]="open" aria-label="Hospital assistant">
+  <button
+    type="button"
+    class="assistant-button"
+    [class.is-dragging]="drag?.moved"
+    title="Click to open · drag to move · double-click to reset position"
+    (pointerdown)="onLauncherPointerDown($event)"
+    (pointermove)="onLauncherPointerMove($event)"
+    (pointerup)="onLauncherPointerUp()"
+    (pointercancel)="onLauncherPointerUp()"
+    (click)="onLauncherClick()"
+    (dblclick)="resetPosition()"
+    [attr.aria-expanded]="open"
+    aria-label="Hospital assistant"
+  >
     <span class="assistant-dot" *ngIf="!open"></span>
     <span class="assistant-icon">AI</span>
     <span class="assistant-label" *ngIf="!open">Assistant</span>

@@ -840,3 +840,33 @@ class IPDClearanceUpdate(BaseModel):
 class IPDBedStatusUpdate(BaseModel):
     status: str = Field(pattern='^(available|cleaning|maintenance|blocked)$')
     reason: str = Field(min_length=3, max_length=500)
+
+
+class OPDVisitPage(BaseModel):
+    """One server-side page of OPD visits; page_size 0 means every matching row."""
+
+    items: list[OPDVisitRead]
+    total: int
+    page: int
+    page_size: int
+
+
+class OPDPrescriptionAmendRequest(BaseModel):
+    reason: str = Field(min_length=5, max_length=500, description="Why the finalized prescription is being changed")
+
+
+class OPDPrescriptionRevisionRead(BaseModel):
+    version: int
+    status: str
+    reason: str | None = None
+    doctor_name: str | None = None
+    signed_at: datetime | None = None
+
+
+class OPDPrescriptionHistory(BaseModel):
+    finalized: bool
+    amendment_open: bool
+    amendment_reason: str | None = None
+    can_amend: bool
+    current_version: int
+    revisions: list[OPDPrescriptionRevisionRead]

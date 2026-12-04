@@ -1,6 +1,6 @@
 import { AppointmentConfirmationComponent } from '../../../features/appointments/components/appointment-confirmation/appointment-confirmation.component';
 import { CommonModule } from '@angular/common';
-import { Component, HostListener, Input, inject } from '@angular/core';
+import { Component, ElementRef, HostBinding, HostListener, Input, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NavigationEnd, Router } from '@angular/router';
 import { filter } from 'rxjs';
@@ -18,6 +18,10 @@ import { PatientService } from '../../../features/patients/services/patient.serv
 type AssistantSender = 'bot' | 'user';
 type AssistantMode = 'chat' | 'booking' | 'patients' | 'doctors' | 'operations';
 
+const POSITION_KEY = 'hms.floatingAssistant.position';
+const EDGE_GAP = 8;
+const DRAG_THRESHOLD_PX = 5;
+
 @Component({
   selector: 'app-floating-assistant',
   standalone: true,
@@ -27,6 +31,21 @@ type AssistantMode = 'chat' | 'booking' | 'patients' | 'doctors' | 'operations';
 })
 export class FloatingAssistantComponent {
   journeyAppointmentId = "";
+  private readonly hostRef = inject<ElementRef<HTMLElement>>(ElementRef);
+  /** Offsets from the viewport's right/bottom edges; the launcher can be dragged anywhere and the spot is remembered. */
+  posRight = 18;
+  posBottom = 18;
+  protected drag: { x: number; y: number; right: number; bottom: number; moved: boolean } | null = null;
+  private suppressNextClick = false;
+
+  @HostBinding('style.right.px') get hostRight(): number {
+    return this.posRight;
+  }
+
+  @HostBinding('style.bottom.px') get hostBottom(): number {
+    return this.posBottom;
+  }
+
   private readonly botService = inject(StaffBotService);
   private readonly appointmentService = inject(AppointmentsService);
   private readonly doctorDirectoryService = inject(DoctorDirectoryService);
@@ -73,6 +92,7 @@ export class FloatingAssistantComponent {
   recentAppointment: Appointment | null = null;
 
   constructor() {
+    this.restorePosition();
     this.router.events.pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd)).subscribe((event) => {
       this.currentPath = event.urlAfterRedirects.split('?')[0].split('#')[0] || '/dashboard';
       if (this.open && this.messages.length) {
@@ -88,8 +108,84 @@ export class FloatingAssistantComponent {
     });
   }
 
+  onLauncherPointerDown(event: PointerEvent): void {
+    if (event.button !== 0) {
+      return;
+    }
+    this.drag = { x: event.clientX, y: event.clientY, right: this.posRight, bottom: this.posBottom, moved: false };
+    (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
+  }
+
+  onLauncherPointerMove(event: PointerEvent): void {
+    const drag = this.drag;
+    if (!drag) {
+      return;
+    }
+    const dx = event.clientX - drag.x;
+    const dy = event.clientY - drag.y;
+    if (!drag.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) {
+      return;
+    }
+    drag.moved = true;
+    this.posRight = drag.right - dx;
+    this.posBottom = drag.bottom - dy;
+    this.clampPosition();
+  }
+
+  onLauncherPointerUp(): void {
+    if (this.drag?.moved) {
+      this.suppressNextClick = true; // the click that ends a drag must not open/close the panel
+      this.savePosition();
+    }
+    this.drag = null;
+  }
+
+  onLauncherClick(): void {
+    if (this.suppressNextClick) {
+      this.suppressNextClick = false;
+      return;
+    }
+    this.toggle();
+  }
+
+  /** Double-click puts the launcher back in its default corner. */
+  resetPosition(): void {
+    this.posRight = 18;
+    this.posBottom = 18;
+    localStorage.removeItem(POSITION_KEY);
+  }
+
+  @HostListener('window:resize')
+  clampPosition(): void {
+    const host = this.hostRef.nativeElement;
+    const maxRight = Math.max(EDGE_GAP, window.innerWidth - host.offsetWidth - EDGE_GAP);
+    const maxBottom = Math.max(EDGE_GAP, window.innerHeight - host.offsetHeight - EDGE_GAP);
+    this.posRight = Math.min(Math.max(EDGE_GAP, this.posRight), maxRight);
+    this.posBottom = Math.min(Math.max(EDGE_GAP, this.posBottom), maxBottom);
+  }
+
+  private restorePosition(): void {
+    try {
+      const saved = JSON.parse(localStorage.getItem(POSITION_KEY) || 'null');
+      if (saved && Number.isFinite(saved.right) && Number.isFinite(saved.bottom)) {
+        this.posRight = saved.right;
+        this.posBottom = saved.bottom;
+        setTimeout(() => this.clampPosition()); // the viewport may be smaller than when it was saved
+      }
+    } catch {
+      localStorage.removeItem(POSITION_KEY);
+    }
+  }
+
+  private savePosition(): void {
+    localStorage.setItem(POSITION_KEY, JSON.stringify({ right: this.posRight, bottom: this.posBottom }));
+  }
+
   toggle(): void {
     this.open = !this.open;
+    if (this.open) {
+      setTimeout(() => this.clampPosition()); // keep the opened panel on screen
+    }
     if (this.open && !this.messages.length) {
       this.bootstrap();
     }

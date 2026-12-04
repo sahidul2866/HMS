@@ -23,6 +23,17 @@
   cursor: pointer;
 }
 
+.assistant-button {
+  cursor: grab;
+  touch-action: none; /* let pointer events drive dragging on touch screens */
+  user-select: none;
+}
+
+.assistant-button.is-dragging {
+  cursor: grabbing;
+  opacity: 0.85;
+}
+
 .assistant-button:hover {
   background: rgba(15, 23, 42, 0.98);
 }

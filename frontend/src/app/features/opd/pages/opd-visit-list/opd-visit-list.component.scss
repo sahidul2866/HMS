@@ -327,3 +327,97 @@
 }
 
 .opd-visits-table {min-width:790px;}.opd-visits-table td:first-child{max-width:220px;}.opd-visits-table td:nth-child(2){min-width:150px;max-width:240px;}.opd-visits-table td:nth-child(4){white-space:nowrap;font-variant-numeric:tabular-nums;}.record-reference{display:block;max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}.opd-visits-table small{display:block;margin-top:.25rem;color:var(--text-muted);}.opd-visits-table td{overflow-wrap:normal;}
+
+.pager-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-left: 0.5rem;
+
+  select {
+    min-width: 4.5rem;
+    padding: 0.3rem 0.5rem;
+  }
+}
+
+/* finalized prescription: lock + amend */
+.rx-lock {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+
+  &:disabled {
+    opacity: 0.78;
+  }
+}
+
+.rx-state {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  margin: 0.25rem 0 0.75rem;
+  padding: 0.65rem 0.9rem;
+  border-radius: 10px;
+  border: 1px solid;
+  font-size: 0.9rem;
+
+  div {
+    display: grid;
+    gap: 0.15rem;
+  }
+
+  &--locked {
+    background: #ecfdf5;
+    border-color: #a7f3d0;
+    color: #065f46;
+  }
+
+  &--amending {
+    background: #fffbeb;
+    border-color: #fcd34d;
+    color: #92400e;
+  }
+}
+
+.rx-amend-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: flex-end;
+  margin-bottom: 0.75rem;
+
+  label {
+    display: grid;
+    gap: 0.25rem;
+    flex: 1 1 320px;
+    font-size: 0.85rem;
+    font-weight: 600;
+  }
+}
+
+.rx-history {
+  margin-bottom: 0.75rem;
+  font-size: 0.86rem;
+
+  summary {
+    cursor: pointer;
+    font-weight: 600;
+  }
+
+  ol {
+    margin: 0.5rem 0 0;
+    padding-left: 1.2rem;
+    display: grid;
+    gap: 0.35rem;
+  }
+
+  li {
+    display: grid;
+    gap: 0.1rem;
+  }
+
+  em {
+    color: var(--text-muted);
+  }
+}

@@ -70,6 +70,8 @@ from app.models.encounter import (
     IPDTimelineEvent,
     OPDVisit,
     OPDVisitOrder,
+    PrescriptionEvent,
+    PrescriptionRevision,
 )
 from app.models.hr import (
     HRAttendance,
@@ -247,6 +249,8 @@ __all__ = [
     "IPDTimelineEvent",
     "OPDVisit",
     "OPDVisitOrder",
+    "PrescriptionEvent",
+    "PrescriptionRevision",
     "HRAttendance",
     "HRAuditLog",
     "HRCandidate",

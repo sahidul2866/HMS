@@ -29,6 +29,7 @@
     "@angular/cli": "^19.2.0",
     "@angular/compiler-cli": "^19.2.0",
     "@types/jasmine": "^5.1.8",
+    "@types/jsbarcode": "^3.11.4",
     "@types/node": "^22.13.10",
     "@zxing/library": "^0.23.0",
     "gh-pages": "^6.3.0",
