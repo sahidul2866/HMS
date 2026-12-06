@@ -442,6 +442,10 @@ export class PatientPortalComponent {
   }
 
   downloadDocument(document: PortalDocument): void {
+    if (document.type.includes('Report') && document.status === 'payment_due') {
+      this.portalMessage = 'Payment Due: complete Billing payment before viewing or downloading this report.';
+      return;
+    }
     const content = `${document.title}\n${document.type}\n${document.date}\n${document.status}\n\n${document.description}`;
     const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -707,9 +711,9 @@ export class PatientPortalComponent {
       type: item.service_area === 'radiology' ? 'Radiology Report' : 'Lab Report',
       title: item.item_name,
       date: item.completed_at || item.visit_date,
-      status: item.status,
+      status: item.report_release_allowed === false ? 'payment_due' : item.status,
       owner: item.doctor_name,
-      description: item.result_text || 'Finalized report available from hospital record.',
+      description: item.report_release_allowed === false ? 'Payment Due: report is locked until the invoice is fully paid.' : (item.result_text || 'Finalized report available from hospital record.'),
     }));
     const invoices = (this.history?.billing_invoices ?? []).map((invoice) => ({
       id: `invoice-${invoice.id}`,

@@ -79,6 +79,7 @@ export interface PatientHistoryOrder {
   instructions?: string | null;
   result_text?: string | null;
   completed_at?: string | null;
+  report_release_allowed?: boolean;
 }
 
 export interface PatientHistoryOPDVisit {

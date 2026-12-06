@@ -22,6 +22,8 @@ export interface InvestigationWorkItem {
   verified_at?: string | null;
   has_pacs_link?: boolean;
   pacs_study_uid?: string | null;
+  report_release_allowed?: boolean;
+  report_release_status?: string;
 }
 
 export interface RadiologyViewerPayload {

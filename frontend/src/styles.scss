@@ -1452,6 +1452,90 @@ tbody tr:focus-visible,
   font-weight: 650;
 }
 
+/* Shared KPI/card language used across every module dashboard. Module-specific
+   colors may still override --card-accent without changing the layout. */
+:where(.metric-card, .kpi-card, .dashboard-kpi, .billing-kpi, .hero-stat, .role-stat, .user-stat, .score-card, .summary-card) {
+  --card-accent: var(--primary);
+  position: relative;
+  overflow: hidden;
+  border-top: 3px solid var(--card-accent);
+  border-bottom: 3px solid color-mix(in srgb, var(--card-accent) 88%, var(--ink-deep) 12%);
+  isolation: isolate;
+  transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
+}
+
+:where(.metric-card, .kpi-card, .dashboard-kpi, .billing-kpi, .hero-stat, .role-stat, .user-stat, .score-card, .summary-card)::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: var(--card-accent);
+  opacity: 0.9;
+  pointer-events: none;
+}
+
+:where(.metric-card, .kpi-card, .dashboard-kpi, .billing-kpi, .hero-stat, .role-stat, .user-stat, .score-card, .summary-card).clickable,
+:where(.metric-card, .kpi-card, .dashboard-kpi, .billing-kpi, .hero-stat, .role-stat, .user-stat, .score-card, .summary-card)[role='button'],
+:where(.metric-card, .kpi-card, .dashboard-kpi, .billing-kpi, .hero-stat, .role-stat, .user-stat, .score-card, .summary-card):has(button, a) {
+  cursor: pointer;
+}
+
+:where(.metric-card, .kpi-card, .dashboard-kpi, .billing-kpi, .hero-stat, .role-stat, .user-stat, .score-card, .summary-card).clickable:hover,
+:where(.metric-card, .kpi-card, .dashboard-kpi, .billing-kpi, .hero-stat, .role-stat, .user-stat, .score-card, .summary-card)[role='button']:hover,
+:where(.metric-card, .kpi-card, .dashboard-kpi, .billing-kpi, .hero-stat, .role-stat, .user-stat, .score-card, .summary-card):has(button, a):hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 26px color-mix(in srgb, var(--card-accent) 18%, transparent 82%);
+}
+
+:where(.metric-card, .kpi-card, .dashboard-kpi, .billing-kpi, .hero-stat, .role-stat, .user-stat, .score-card, .summary-card).clickable:focus-visible,
+:where(.metric-card, .kpi-card, .dashboard-kpi, .billing-kpi, .hero-stat, .role-stat, .user-stat, .score-card, .summary-card)[role='button']:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--card-accent) 42%, transparent 58%);
+  outline-offset: 2px;
+}
+
+:where(.metric-card, .kpi-card, .dashboard-kpi, .billing-kpi, .hero-stat, .role-stat, .user-stat, .score-card, .summary-card).tone-blue { --card-accent: #2f66d0; }
+:where(.metric-card, .kpi-card, .dashboard-kpi, .billing-kpi, .hero-stat, .role-stat, .user-stat, .score-card, .summary-card).tone-green { --card-accent: #169b57; }
+:where(.metric-card, .kpi-card, .dashboard-kpi, .billing-kpi, .hero-stat, .role-stat, .user-stat, .score-card, .summary-card).tone-orange { --card-accent: #f39a20; }
+:where(.metric-card, .kpi-card, .dashboard-kpi, .billing-kpi, .hero-stat, .role-stat, .user-stat, .score-card, .summary-card).tone-red { --card-accent: #d83a47; }
+:where(.metric-card, .kpi-card, .dashboard-kpi, .billing-kpi, .hero-stat, .role-stat, .user-stat, .score-card, .summary-card).tone-teal { --card-accent: #137b78; }
+
+/* Legacy module KPI names are included so older dashboards converge on the
+   same visual language without forcing a risky markup rewrite. */
+:where(.metric, .stat, .kpi-grid > *, .stat-grid > *) {
+  --card-accent: var(--primary);
+  position: relative;
+  overflow: hidden;
+  border-top: 3px solid var(--card-accent);
+  border-bottom: 3px solid color-mix(in srgb, var(--card-accent) 88%, var(--ink-deep) 12%);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-soft);
+  transition: transform 160ms ease, box-shadow 160ms ease;
+}
+
+:where(.metric, .stat, .kpi-grid > *, .stat-grid > *)::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: var(--card-accent);
+  pointer-events: none;
+}
+
+:where(.metric, .stat, .kpi-grid > *, .stat-grid > *):is(.clickable, [role='button']):hover,
+:where(.metric, .stat, .kpi-grid > *, .stat-grid > *):has(button, a):hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 26px color-mix(in srgb, var(--card-accent) 18%, transparent 82%);
+}
+
+button.hero-stat,
+button.metric-card,
+button.metric {
+  width: 100%;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
 .mini-bar-list,
 .task-list,
 .alert-list,

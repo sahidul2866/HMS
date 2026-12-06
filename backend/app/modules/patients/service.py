@@ -95,6 +95,7 @@ class PatientsService:
         ipd_admissions = self.repository.list_ipd_admissions(patient.id)
         billing_invoices = self.repository.list_billing_invoices(patient.id)
         pharmacy_dispenses = self.repository.list_pharmacy_dispenses(patient.id)
+        reports_release_allowed = not any(invoice.due_amount > 0 for invoice in billing_invoices if invoice.status != "void")
         return PatientClinicalHistoryRead(
             patient=PatientRead.model_validate(patient, from_attributes=True),
             opd_visits=[
@@ -126,6 +127,7 @@ class PatientsService:
                             instructions=order.instructions,
                             result_text=order.result_text,
                             completed_at=order.completed_at,
+                            report_release_allowed=reports_release_allowed if order.service_area in {"laboratory", "radiology"} else False,
                         )
                         for order in visit.orders
                     ],

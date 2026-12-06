@@ -138,6 +138,10 @@ export class OPDVisitListComponent implements OnDestroy {
     this.loadVisits();
     this.route.queryParamMap.subscribe((params) => {
       const openVisit = params.get('openVisit');
+      this.selectedStatus = params.get('status') || this.selectedStatus;
+      this.selectedPayment = params.get('payment_status') || this.selectedPayment;
+      this.selectedDate = params.get('visit_date') || this.selectedDate;
+      this.loadVisits();
       if (openVisit) {
         this.openVisit(openVisit);
       }

@@ -68,14 +68,6 @@ const telemedicineRoutes: Routes = [
   { path: 'telemedicine/settings', loadComponent: () => import('./features/telemedicine/pages/telemedicine-workspace/telemedicine-workspace.component').then(module => module.TelemedicineWorkspaceComponent), canActivate: [permissionGuard], data: { permissions: ['telemedicine.settings.manage'], tabLabel: 'Telemedicine Settings', telemedicineTab: 'settings' } },
 ];
 
-const outpatientCompatibilityRoutes: Routes = [
-  { path: 'outpatient', redirectTo: 'opd', pathMatch: 'full' },
-  { path: 'outpatient/dashboard', redirectTo: 'opd', pathMatch: 'full' },
-  { path: 'outpatient/queue', redirectTo: 'opd/queue', pathMatch: 'full' },
-  { path: 'outpatient/consultation', redirectTo: 'opd/visits', pathMatch: 'full' },
-  { path: 'outpatient/reports', redirectTo: 'opd', pathMatch: 'full' },
-];
-
 export const appRoutes: Routes = [
   {
     path: 'auth',
@@ -188,7 +180,6 @@ export const appRoutes: Routes = [
       ...cateringRoutes,
       ...transportRoutes,
       ...telemedicineRoutes,
-      ...outpatientCompatibilityRoutes,
       {
         path: 'scanner/settings',
         loadComponent: () => import('./features/scanner/pages/scanner-settings/scanner-settings.component').then(module => module.ScannerSettingsComponent),
@@ -200,11 +191,6 @@ export const appRoutes: Routes = [
         loadComponent: () => import('./features/ai/pages/ai-settings/ai-settings.component').then(module => module.AiSettingsComponent),
         canActivate: [permissionGuard],
         data: { permissions: ['ai.assistant.configure'], tabLabel: 'AI Assistant Settings' },
-      },
-      {
-        path: 'configuration/partners',
-        loadComponent: () => import('./features/configuration/pages/partner-programs/partner-programs.component').then(module => module.PartnerProgramsComponent),
-        canActivate: [permissionGuard], data: { permissions: ['settings.configuration.manage'], tabLabel: 'Discount Management' },
       },
       {
         path: 'notifications',
@@ -241,7 +227,7 @@ export const appRoutes: Routes = [
         path: 'opd/nursing',
         loadComponent: () => import('./features/appointments/pages/nursing-queue.component').then(module => module.NursingQueueComponent),
         canActivate: [permissionGuard],
-        data: { permissions: ['opd.nursing.assess'], tabLabel: 'Vitals & Triage' },
+        data: { permissions: ['opd.nursing.assess'], tabLabel: 'Nursing Assessment' },
       },
       {
         path: 'opd/queue',
@@ -271,7 +257,7 @@ export const appRoutes: Routes = [
       },
       {
         path: 'opd/configuration',
-        loadComponent: () => import('./features/opd/pages/opd-configuration/opd-configuration.component').then(module => module.OPDConfigurationComponent),
+        loadComponent: () => import('./features/configuration/pages/configuration-workspace/configuration-workspace.component').then(module => module.ConfigurationWorkspaceComponent),
         canActivate: [permissionGuard],
         data: { permissions: ['opd.settings.manage'], tabLabel: 'OPD Configuration', configurationContext: 'opd' },
       },
@@ -349,6 +335,24 @@ export const appRoutes: Routes = [
         canActivate: [permissionGuard],
         data: { permissions: [permission], tabLabel, otTab },
       })),
+      {
+        path: 'information-desk',
+        loadComponent: () => import('./features/information-desk/pages/information-desk.component').then(module => module.InformationDeskComponent),
+        canActivate: [permissionGuard],
+        data: { permissions: ['information.view'], tabLabel: 'Information Desk' },
+      },
+      {
+        path: 'sample-collection',
+        loadComponent: () => import('./features/diagnostic-workflow/pages/diagnostic-workflow.component').then(module => module.DiagnosticWorkflowComponent),
+        canActivate: [permissionGuard],
+        data: { permissions: ['laboratory.view'], tabLabel: 'Sample Collection', workflowTab: 'samples' },
+      },
+      {
+        path: 'report-delivery',
+        loadComponent: () => import('./features/diagnostic-workflow/pages/diagnostic-workflow.component').then(module => module.DiagnosticWorkflowComponent),
+        canActivate: [permissionGuard],
+        data: { permissions: ['report_delivery.lookup', 'billing.view'], permissionMode: 'any', tabLabel: 'Report Delivery', workflowTab: 'delivery' },
+      },
       {
         path: 'laboratory',
         loadComponent: () => import('./features/laboratory/pages/laboratory-overview/laboratory-overview.component').then(module => module.LaboratoryOverviewComponent),
@@ -684,24 +688,6 @@ export const appRoutes: Routes = [
         loadComponent: () => import('./features/admin/pages/user-management/user-management.component').then(module => module.UserManagementComponent),
         canActivate: [permissionGuard],
         data: { permissions: ['settings.user.manage'], tabLabel: 'Users' },
-      },
-      {
-        path: 'admin/departments',
-        loadComponent: () => import('./features/admin/pages/department-settings/department-settings.component').then(module => module.DepartmentSettingsComponent),
-        canActivate: [permissionGuard],
-        data: { permissions: ['settings.department.manage'], tabLabel: 'Department Settings' },
-      },
-      {
-        path: 'admin/doctor-categories',
-        loadComponent: () => import('./features/admin/pages/doctor-category-settings/doctor-category-settings.component').then(module => module.DoctorCategorySettingsComponent),
-        canActivate: [permissionGuard],
-        data: { permissions: ['settings.department.manage'], tabLabel: 'Doctor Category Settings' },
-      },
-      {
-        path: 'admin/doctor-rooms',
-        loadComponent: () => import('./features/admin/pages/doctor-room-settings/doctor-room-settings.component').then(module => module.DoctorRoomSettingsComponent),
-        canActivate: [permissionGuard],
-        data: { permissions: ['settings.department.manage'], tabLabel: 'Room Number Settings' },
       },
       {
         path: 'admin/roles',

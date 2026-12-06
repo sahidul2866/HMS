@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.dependencies.auth import get_current_user, get_request_context
-from app.dependencies.permissions import require_permissions
+from app.dependencies.permissions import require_any_permissions, require_permissions
 from app.modules.billing.service import BillingServiceManager
 from app.modules.appointments.journey import AppointmentJourney
 from app.models.encounter import OPDVisit
@@ -53,7 +53,7 @@ def update_billing_settings(
     return BillingServiceManager(db).update_settings(payload, user, context)
 
 
-@router.get("/services", response_model=list[BillingServiceRead], dependencies=[Depends(require_permissions("billing.view"))])
+@router.get("/services", response_model=list[BillingServiceRead], dependencies=[Depends(require_any_permissions("billing.view", "information.view"))])
 def list_billing_services(user=Depends(get_current_user), db: Session = Depends(get_db)) -> list[BillingServiceRead]:
     return [BillingServiceRead.model_validate(item) for item in BillingServiceManager(db).list_services(user)]
 

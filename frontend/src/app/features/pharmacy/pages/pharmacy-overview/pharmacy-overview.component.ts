@@ -47,13 +47,13 @@ export class PharmacyOverviewComponent {
     void this.router.navigate([path], { queryParams });
   }
 
-  get pharmacyKpis(): Array<{ label: string; value: string | number; detail: string }> {
+  get pharmacyKpis(): Array<{ label: string; value: string | number; detail: string; route: string }> {
     if (!this.summary) return [];
     return [
-      { label: 'Sales', value: this.summary.total_sales, detail: `${this.recentSales.length} recent transactions` },
-      { label: 'Low Stock', value: this.summary.low_stock_medicines, detail: 'Items below reorder level' },
-      { label: 'Pending Rx', value: this.pendingPrescriptions.length, detail: 'Ready for dispense review' },
-      { label: 'Catalog', value: this.summary.total_medicines, detail: `${this.summary.total_customers} customers recorded` },
+      { label: 'Sales', value: this.summary.total_sales, detail: `${this.recentSales.length} recent transactions`, route: '/pharmacy/sales/list' },
+      { label: 'Low Stock', value: this.summary.low_stock_medicines, detail: 'Items below reorder level', route: '/pharmacy/medicines' },
+      { label: 'Pending Rx', value: this.pendingPrescriptions.length, detail: 'Ready for dispense review', route: '/pharmacy/dispense' },
+      { label: 'Catalog', value: this.summary.total_medicines, detail: `${this.summary.total_customers} customers recorded`, route: '/pharmacy/medicines' },
     ];
   }
 

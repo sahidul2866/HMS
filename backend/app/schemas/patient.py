@@ -144,6 +144,7 @@ class PatientHistoryOrderRead(BaseModel):
     instructions: str | None = None
     result_text: str | None = None
     completed_at: datetime | None = None
+    report_release_allowed: bool = False
 
 
 class PatientHistoryOPDVisitRead(BaseModel):

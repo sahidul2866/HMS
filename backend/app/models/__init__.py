@@ -71,6 +71,7 @@ from app.models.blood_bank import (
     BloodUnit,
 )
 from app.models.laboratory import LabAttachment, LabOrder, LabOrderItem, LabResult, LabResultItem
+from app.models.diagnostic_workflow import DiagnosticSample, ReportDelivery
 from app.models.branch import Branch
 from app.models.configuration import ConfigurationProfile
 from app.models.partner_program import PatientPartnerEnrollment, PartnerProgram
@@ -271,6 +272,8 @@ __all__ = [
     "LabOrderItem",
     "LabResult",
     "LabResultItem",
+    "DiagnosticSample",
+    "ReportDelivery",
     "PACSLink",
     "RadiologyAttachment",
     "RadiologyOrder",

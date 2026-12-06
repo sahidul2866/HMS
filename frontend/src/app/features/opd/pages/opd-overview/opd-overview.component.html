@@ -35,10 +35,12 @@
 
       <div class="kpi-grid">
         @for (kpi of dashboardKpis; track kpi.label) {
-          <article class="kpi-card" [attr.data-tone]="kpi.tone">
+          <article class="kpi-card kpi-card--clickable" [attr.data-tone]="kpi.tone" role="button" tabindex="0" (click)="openKpi(kpi)" (keydown.enter)="openKpi(kpi)">
+            <div class="kpi-card__head"><span class="kpi-card__tag">OPD</span><span class="kpi-card__badge">LIVE</span></div>
             <span class="kpi-label">{{ kpi.label }}</span>
             <strong class="kpi-value">{{ kpi.value }}</strong>
             <span class="kpi-detail">{{ kpi.detail }}</span>
+            <i></i>
           </article>
         }
       </div>

@@ -66,6 +66,26 @@ export class OPDOverviewComponent {
     void this.router.navigate(['/opd/visits']);
   }
 
+  openKpi(kpi: DashboardKPI): void {
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    if (kpi.label === 'In Queue') {
+      void this.router.navigate(['/opd/queue'], { queryParams: { view: 'today' } });
+      return;
+    }
+    if (kpi.label === 'Collected') {
+      void this.router.navigate(['/billing/list'], { queryParams: { source: 'opd', payment_status: 'paid', visit_date: today } });
+      return;
+    }
+    if (kpi.label === 'Outstanding') {
+      void this.router.navigate(['/billing/list'], { queryParams: { source: 'opd', payment_status: 'unpaid', visit_date: today } });
+      return;
+    }
+    const queryParams: Record<string, string> = { visit_date: today };
+    if (kpi.label === 'Completed') queryParams['status'] = 'completed';
+    void this.router.navigate(['/opd/visits'], { queryParams });
+  }
+
   get dashboardKpis(): DashboardKPI[] {
     const totalVisits = this.summary?.total_visits ?? this.visits.length;
     const waitingVisits = this.summary?.waiting_visits ?? this.getVisitCountByStatus('waiting');

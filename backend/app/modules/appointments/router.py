@@ -38,7 +38,7 @@ def create_appointment(
     return AppointmentsService(db).create_appointment(payload, user)
 
 
-@router.get("/doctor-schedules", response_model=list[DoctorOPDScheduleRead], dependencies=[Depends(require_permissions("opd.view"))])
+@router.get("/doctor-schedules", response_model=list[DoctorOPDScheduleRead], dependencies=[Depends(require_any_permissions("opd.view", "information.view"))])
 def list_doctor_schedules(
     doctor_user_id: UUID | None = None,
     user=Depends(get_current_user),
@@ -59,7 +59,7 @@ def upsert_doctor_schedule(
 @router.get(
     "/doctor-slots",
     response_model=DoctorSlotsResponse,
-    dependencies=[Depends(require_any_permissions("opd.view", "appointment.book", "telemedicine.view", "telemedicine.appointment.create"))],
+    dependencies=[Depends(require_any_permissions("opd.view", "information.view", "appointment.book", "telemedicine.view", "telemedicine.appointment.create"))],
 )
 def get_doctor_slots(
     doctor_user_id: UUID,

@@ -12,6 +12,9 @@
         }
         <button class="secondary-btn" type="button" (click)="openQueue()">Back To Queue</button>
       </div>
+      @if (selectedItem && selectedItem.report_release_status === 'payment_due') {
+        <p class="section-copy">Payment Due: report view and print are locked until Billing records full payment.</p>
+      }
     </div>
   </section>
 

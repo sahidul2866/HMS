@@ -610,6 +610,9 @@ class IPDOrderRead(IPDOrderCreate):
     billing_status: str
     lab_order_id: UUID | None = None
     radiology_order_id: UUID | None = None
+    report_release_allowed: bool = False
+    report_release_status: str = "payment_due"
+    tentative_report_at: datetime | None = None
     discontinued_at: datetime | None = None
     cancelled_at: datetime | None = None
     ordered_by_user_id: UUID
@@ -809,6 +812,10 @@ class ClinicalInvestigationWorkItemRead(BaseModel):
     pacs_study_uid: str | None = None
     lab_order_id: UUID | None = None
     radiology_order_id: UUID | None = None
+    invoice_id: UUID | None = None
+    invoice_number: str | None = None
+    report_number: str | None = None
+    report_type: str | None = None
 
 
 class ClinicalInvestigationResultUpdate(BaseModel):
