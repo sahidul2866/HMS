@@ -68,13 +68,6 @@ const telemedicineRoutes: Routes = [
   { path: 'telemedicine/settings', loadComponent: () => import('./features/telemedicine/pages/telemedicine-workspace/telemedicine-workspace.component').then(module => module.TelemedicineWorkspaceComponent), canActivate: [permissionGuard], data: { permissions: ['telemedicine.settings.manage'], tabLabel: 'Telemedicine Settings', telemedicineTab: 'settings' } },
 ];
 
-const outpatientRoutes: Routes = [
-  { path: 'outpatient', redirectTo: 'outpatient/dashboard', pathMatch: 'full' },
-  { path: 'outpatient/dashboard', loadComponent: () => import('./features/outpatient/pages/outpatient-workspace/outpatient-workspace.component').then(module => module.OutpatientWorkspaceComponent), canActivate: [permissionGuard], data: { permissions: ['outpatient.report.view'], tabLabel: 'Outpatient Dashboard', outpatientTab: 'dashboard' } },
-  { path: 'outpatient/queue', loadComponent: () => import('./features/outpatient/pages/outpatient-workspace/outpatient-workspace.component').then(module => module.OutpatientWorkspaceComponent), canActivate: [permissionGuard], data: { permissions: ['opd.queue.manage'], tabLabel: 'Unified Outpatient Queue', outpatientTab: 'queue' } },
-  { path: 'outpatient/consultation', loadComponent: () => import('./features/outpatient/pages/outpatient-workspace/outpatient-workspace.component').then(module => module.OutpatientWorkspaceComponent), canActivate: [permissionGuard], data: { permissions: ['opd.consultation.start'], tabLabel: 'Outpatient Consultation', outpatientTab: 'consultation' } },
-  { path: 'outpatient/reports', loadComponent: () => import('./features/outpatient/pages/outpatient-workspace/outpatient-workspace.component').then(module => module.OutpatientWorkspaceComponent), canActivate: [permissionGuard], data: { permissions: ['outpatient.report.view'], tabLabel: 'Outpatient Reports', outpatientTab: 'reports' } },
-];
 
 export const appRoutes: Routes = [
   {

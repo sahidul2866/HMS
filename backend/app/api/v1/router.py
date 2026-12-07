@@ -20,7 +20,6 @@ from app.modules.lis.router import router as lis_router
 from app.modules.opd.router import router as opd_router
 from app.modules.notifications.router import router as notifications_router
 from app.modules.ot.router import router as ot_router
-from app.modules.outpatient.router import router as outpatient_router
 from app.modules.er.router import router as er_router
 from app.modules.patients.router import router as patients_router
 from app.modules.permissions.router import router as permissions_router
@@ -62,7 +61,6 @@ api_router.include_router(catering_router)
 api_router.include_router(configuration_router)
 api_router.include_router(opd_router)
 api_router.include_router(ot_router)
-api_router.include_router(outpatient_router)
 api_router.include_router(er_router)
 api_router.include_router(hr_router)
 api_router.include_router(ipd_router)

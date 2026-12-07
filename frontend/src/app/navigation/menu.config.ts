@@ -50,17 +50,6 @@ export const menuSections: MenuSection[] = [
         ],
       },
       {
-        label: 'Outpatient',
-        icon: 'doctor',
-        permissions: ['outpatient.report.view'],
-        children: [
-          { label: 'Dashboard', icon: 'dashboard', route: '/outpatient/dashboard', permissions: ['outpatient.report.view'] },
-          { label: 'Unified Queue', icon: 'list', route: '/outpatient/queue', permissions: ['opd.queue.manage'] },
-          { label: 'Consultation', icon: 'doctor', route: '/outpatient/consultation', permissions: ['opd.consultation.start'] },
-          { label: 'Reports', icon: 'reporting', route: '/outpatient/reports', permissions: ['outpatient.report.view'] },
-        ],
-      },
-      {
         label: 'Information Desk',
         icon: 'service',
         permissions: ['information.view'],
