@@ -17,6 +17,43 @@
     </nav>
   </section>
 
+  <section class="soft-panel rx-scan-panel" aria-label="Bill from prescription">
+    <div class="rx-scan-head">
+      <div>
+        <strong>Bill from prescription</strong>
+        <span>Scan the prescription barcode, or type the Prescription ID or Patient ID (MRN).</span>
+      </div>
+      <div class="rx-scan-input">
+        <input type="text" autocomplete="off" placeholder="Scan or type ID, then press Enter" aria-label="Prescription or patient ID"
+          [value]="rxCode" (input)="rxCode = $any($event.target).value" (keydown.enter)="$event.preventDefault(); lookupPrescription()" />
+        <button class="primary-btn compact-btn" type="button" (click)="lookupPrescription()" [disabled]="rxLoading || rxCode.trim().length < 3">{{ rxLoading ? 'Finding…' : 'Find' }}</button>
+      </div>
+    </div>
+    @if (rxError) {<p class="rx-scan-error" role="alert">{{ rxError }}</p>}
+    @if (rxDraft) {
+      <div class="rx-scan-result">
+        <div class="rx-scan-patient">
+          <strong>{{ rxDraft.patient_name }}</strong>
+          <span>Prescription {{ rxDraft.source_reference }} · {{ rxDraft.doctor_name || 'Doctor' }} · {{ rxDraft.visit_date | date:'d MMM y' }}</span>
+        </div>
+        <div class="rx-scan-lists">
+          <div><h4>Tests ({{ rxItems('tests').length }})</h4>
+            <ul>@for (item of rxItems('tests'); track $index) {<li>{{ item.billing_service_name || item.source_label }} @if (item.warning) {<em>needs service</em>}</li>} @empty {<li class="muted">No unbilled tests</li>}</ul></div>
+          <div><h4>Medicines ({{ rxItems('medicines').length }})</h4>
+            <ul>@for (item of rxItems('medicines'); track $index) {<li>{{ item.billing_service_name || item.source_label }} × {{ item.quantity }} @if (item.warning) {<em>not in pharmacy</em>}</li>} @empty {<li class="muted">No unbilled medicines</li>}</ul></div>
+        </div>
+        @if (rxItems('consultation').length) {<p class="rx-scan-note">Consultation fee is not billed yet, so it is added to every option.</p>}
+        <div class="rx-scan-actions">
+          <span>Bill:</span>
+          <button class="secondary-btn" type="button" [disabled]="!rxItems('tests').length" (click)="applyPrescription('tests')">Only Tests</button>
+          <button class="secondary-btn" type="button" [disabled]="!rxItems('medicines').length" (click)="applyPrescription('medicines')">Only Medicines</button>
+          <button class="primary-btn" type="button" (click)="applyPrescription('both')">Tests + Medicines</button>
+          <button class="ghost-btn" type="button" (click)="clearPrescriptionLookup()">Cancel</button>
+        </div>
+      </div>
+    }
+  </section>
+
   <form [attr.data-navigation-only]="billingStep!=='payment'?'':null" class="billing-layout" [formGroup]="form" (ngSubmit)="onBillingSubmit()">
     @if (selectedPatient) {
       <section class="top-patient-bar">

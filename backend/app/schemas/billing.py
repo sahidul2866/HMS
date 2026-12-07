@@ -399,6 +399,9 @@ class BillingDraftRead(BaseModel):
     prior_billed_amount: Decimal = Decimal("0")
     prior_paid_amount: Decimal = Decimal("0")
     prior_due_amount: Decimal = Decimal("0")
+    source_reference: str | None = None
+    doctor_name: str | None = None
+    visit_date: date | None = None
     items: list[BillingDraftItemRead]
 
 

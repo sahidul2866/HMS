@@ -4,7 +4,7 @@ from uuid import UUID, NAMESPACE_DNS, uuid4, uuid5
 
 import re
 
-from sqlalchemy import or_, select, text, func
+from sqlalchemy import func, literal, or_, select, text
 from sqlalchemy.orm import Session
 
 from app.utils.bdt import MOBILE_BANKING_PROVIDERS
@@ -425,8 +425,45 @@ class BillingServiceManager:
             internal_referral_user_id=visit.consulting_doctor_user_id,
             note=self._build_opd_note(visit),
             message=message,
+            source_reference=visit.visit_number,
+            doctor_name=visit.consulting_doctor_name,
+            visit_date=visit.visit_date,
             items=items,
         )
+
+    PRESCRIBED_VISIT_STATUSES = ("prescribed", "completed")
+
+    def build_opd_prescription_draft(self, code: str, actor: User) -> BillingDraftRead:
+        """Resolve a scanned/typed prescription ID, patient MRN or visit UUID to the unbilled prescription draft."""
+        code = (code or "").strip()
+        if len(code) < 3:
+            raise AppException(422, "prescription_code_required", "Scan the prescription barcode or enter the prescription ID / patient ID")
+        branch_filter = [OPDVisit.branch_id == actor.branch_id] if actor.branch_id else []
+        visit = None
+        try:
+            visit = self.db.get(OPDVisit, UUID(code))
+        except ValueError:
+            visit = self.db.scalar(select(OPDVisit).where(func.upper(OPDVisit.visit_number) == code.upper(), *branch_filter))
+        if visit:
+            if visit.status not in self.PRESCRIBED_VISIT_STATUSES:
+                raise AppException(409, "prescription_not_finalized", f"Prescription {visit.visit_number} is not finalized by the doctor yet")
+            return self.build_opd_visit_draft(visit.id, actor)
+        patient = self.db.scalar(select(Patient).where(func.upper(Patient.patient_number) == code.upper()))
+        if not patient:
+            raise AppException(404, "prescription_not_found", f"No prescription or patient found for {code}")
+        recent = self.db.scalars(
+            select(OPDVisit)
+            .where(OPDVisit.patient_id == patient.id, OPDVisit.status.in_(self.PRESCRIBED_VISIT_STATUSES), OPDVisit.is_active.is_(True), *branch_filter)
+            .order_by(OPDVisit.visit_date.desc(), OPDVisit.created_at.desc())
+            .limit(10)
+        ).all()
+        for candidate in recent:  # newest prescription that still has something to bill
+            try:
+                return self.build_opd_visit_draft(candidate.id, actor)
+            except AppException as exc:
+                if exc.code != "billing_draft_empty":
+                    raise
+        raise AppException(404, "prescription_nothing_to_bill", f"{patient.patient_number} has no finalized prescription with unbilled tests or medicines")
 
     def build_ipd_admission_draft(self, admission_id: UUID, actor: User, *, stage: str) -> BillingDraftRead:
         self.list_services(actor)
@@ -1321,7 +1358,18 @@ class BillingServiceManager:
         if actor.branch_id:
             stmt = stmt.where(PharmacyMedicine.branch_id == actor.branch_id)
         exact_stmt = stmt.where(PharmacyMedicine.name.ilike(normalized))
-        return self.db.scalar(exact_stmt) or self.db.scalar(stmt)
+        found = self.db.scalar(exact_stmt) or self.db.scalar(stmt)
+        if found:
+            return found
+        # Prescriptions record "name strength" (e.g. "Cortan 5 mg"); the catalog keeps them in separate columns.
+        base = select(PharmacyMedicine).where(PharmacyMedicine.is_active.is_(True))
+        if actor.branch_id:
+            base = base.where(PharmacyMedicine.branch_id == actor.branch_id)
+        full_name = func.lower(func.concat_ws(" ", PharmacyMedicine.name, PharmacyMedicine.strength))
+        return self.db.scalar(base.where(full_name == normalized)) or self.db.scalar(
+            base.where(literal(normalized).like(func.concat(func.lower(PharmacyMedicine.name), " %")))
+            .order_by(func.length(PharmacyMedicine.name).desc())
+        )
 
     def _calculate_ipd_billable_days(self, admission: IPDAdmission, *, final: bool) -> int:
         from app.modules.ipd.bed_charges import daily_charges

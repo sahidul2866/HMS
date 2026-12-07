@@ -350,5 +350,8 @@ export interface BillingDraft {
   prior_billed_amount: string;
   prior_paid_amount: string;
   prior_due_amount: string;
+  source_reference?: string | null;
+  doctor_name?: string | null;
+  visit_date?: string | null;
   items: BillingDraftItem[];
 }

@@ -25,6 +25,7 @@ import { PharmacyInvestigationSetting, PharmacyMedicine } from '../../../pharmac
 import { PharmacyService } from '../../../pharmacy/services/pharmacy.service';
 import {
   BillingDraft,
+  BillingDraftItem,
   BillingInvoice,
   BillingInvoiceItemPayload,
   BillingInvoicePreview,
@@ -102,6 +103,10 @@ export class BillingCreateComponent {
   billingSettings: BillingSettings | null = null;
   preview: BillingInvoicePreview | null = null;
   draft: BillingDraft | null = null;
+  rxCode = '';
+  rxLoading = false;
+  rxError = '';
+  rxDraft: BillingDraft | null = null;
   previewMessage = '';
   prefillMessage = '';
   selectedPatient: Patient | null = null;
@@ -1317,6 +1322,61 @@ export class BillingCreateComponent {
     });
   }
 
+  /** Scanner types the barcode and presses Enter; manual entry works the same way. */
+  lookupPrescription(): void {
+    const code = this.rxCode.trim();
+    if (code.length < 3 || this.rxLoading) return;
+    this.rxLoading = true;
+    this.rxError = '';
+    this.rxDraft = null;
+    this.billingService.getPrescriptionDraft(code).subscribe({
+      next: draft => { this.rxLoading = false; this.rxDraft = draft; },
+      error: error => {
+        this.rxLoading = false;
+        this.rxError = error?.error?.error?.message || error?.message || 'Could not load this prescription. Check the ID and try again.';
+      },
+    });
+  }
+
+  rxItems(kind: 'tests' | 'medicines' | 'consultation'): BillingDraftItem[] {
+    return (this.rxDraft?.items || []).filter(item => this.rxKind(item) === kind);
+  }
+
+  applyPrescription(kind: 'tests' | 'medicines' | 'both'): void {
+    const draft = this.rxDraft;
+    if (!draft) return;
+    const chosen = draft.items.filter(item => {
+      const itemKind = this.rxKind(item);
+      return itemKind === 'consultation' || kind === 'both' || itemKind === kind;
+    });
+    if (!chosen.some(item => this.rxKind(item) !== 'consultation')) {
+      this.notificationService.warning(kind === 'tests' ? 'This prescription has no unbilled tests.' : 'This prescription has no unbilled medicines.');
+      return;
+    }
+    this.sourceVisit = null;
+    this.sourceAdmission = null;
+    this.loadFinancialDraft({ ...draft, items: chosen }, () => {
+      this.billingStep = 'items';
+      const label = kind === 'both' ? 'tests and medicines' : kind;
+      this.prefillMessage = `Loaded ${label} from prescription ${draft.source_reference || ''}. Review and take payment.`;
+      this.notificationService.success(`Prescription ${draft.source_reference || ''} loaded.`, 'Review the items, then continue to payment.');
+      this.rxDraft = null;
+      this.rxCode = '';
+    });
+  }
+
+  clearPrescriptionLookup(): void {
+    this.rxDraft = null;
+    this.rxError = '';
+    this.rxCode = '';
+  }
+
+  private rxKind(item: BillingDraftItem): 'tests' | 'medicines' | 'consultation' {
+    if (item.source_module === 'opd_visit') return 'consultation';
+    if (item.source_item_type === 'medicine' || item.source_module === 'pharmacy') return 'medicines';
+    return 'tests';
+  }
+
   private loadAdmissionPrefill(admissionId: string, stage: 'interim' | 'final'): void {
     this.sourceVisit = null;
     this.sourceAdmission = null;
@@ -1326,11 +1386,14 @@ export class BillingCreateComponent {
     });
   }
 
-  private loadFinancialDraft(draft: BillingDraft): void {
-    this.patientService.list().subscribe(patients => {
-      const patient = patients.find(item => item.id === draft.patient_id);
-      if (patient) this.patchPatientDetails(patient);
-      this.applyDraft(draft);
+  private loadFinancialDraft(draft: BillingDraft, done?: () => void): void {
+    this.patientService.get(draft.patient_id).subscribe({
+      next: patient => {
+        this.patchPatientDetails(patient);
+        this.applyDraft(draft);
+        done?.();
+      },
+      error: () => this.notificationService.error('Could not load the patient for this bill. Refresh and retry.'),
     });
   }
 

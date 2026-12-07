@@ -199,6 +199,12 @@ def preview_billing_invoice(
     return BillingServiceManager(db).preview_invoice(payload, user)
 
 
+@router.get("/drafts/opd-prescription", response_model=BillingDraftRead, dependencies=[Depends(require_permissions("billing.view"))])
+def get_opd_prescription_billing_draft(code: str = Query(min_length=3, max_length=80), user=Depends(get_current_user), db: Session = Depends(get_db)) -> BillingDraftRead:
+    """Scan a prescription barcode (prescription ID) or patient MRN to bill its tests and medicines."""
+    return BillingServiceManager(db).build_opd_prescription_draft(code, user)
+
+
 @router.get("/drafts/opd-visit/{visit_id}", response_model=BillingDraftRead, dependencies=[Depends(require_permissions("billing.view"))])
 def get_opd_billing_draft(visit_id: UUID, user=Depends(get_current_user), db: Session = Depends(get_db)) -> BillingDraftRead:
     return BillingServiceManager(db).build_opd_visit_draft(visit_id, user)

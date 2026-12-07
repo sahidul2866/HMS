@@ -706,3 +706,22 @@
 
 /* Keep suggestions in the row flow so the bottom Add Item action stays reachable. */
 .catalog-dropdown {position:relative;top:auto;left:auto;margin-top:.4rem;}
+
+.rx-scan-panel{display:grid;gap:12px;padding:16px 18px;margin-bottom:16px;border-left:4px solid #147d80}
+.rx-scan-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+.rx-scan-head>div:first-child{display:grid;gap:2px}
+.rx-scan-head span{color:#5b6b75;font-size:.9rem}
+.rx-scan-input{display:flex;gap:8px;flex:1 1 360px;max-width:520px}
+.rx-scan-input input{flex:1;min-width:0;padding:10px 12px;border:1px solid #b8ccd3;border-radius:10px;font-size:1rem}
+.rx-scan-error{margin:0;color:#b42318;font-weight:600}
+.rx-scan-result{display:grid;gap:12px;padding:12px;border:1px solid #d5e4e8;border-radius:12px;background:#f6fbfb}
+.rx-scan-patient{display:grid;gap:2px}
+.rx-scan-patient span{color:#5b6b75;font-size:.9rem}
+.rx-scan-lists{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.rx-scan-lists h4{margin:0 0 6px}
+.rx-scan-lists ul{margin:0;padding-left:18px;display:grid;gap:3px}
+.rx-scan-lists em{color:#b54708;font-size:.8rem;margin-left:4px}
+.rx-scan-lists .muted{color:#7a8a93;list-style:none;margin-left:-18px}
+.rx-scan-note{margin:0;color:#b54708;font-size:.9rem}
+.rx-scan-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.rx-scan-actions span{font-weight:600}

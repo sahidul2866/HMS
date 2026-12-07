@@ -536,33 +536,38 @@ class AccountingService:
             lock_branch(self.db,actor)
         if entry.total_debit != entry.total_credit or entry.total_debit <= 0:
             raise AppException(status.HTTP_422_UNPROCESSABLE_ENTITY, "unbalanced_voucher", "Debit and credit totals must balance before posting.")
-        for line in entry.lines:
-            account = self._find_account(actor.branch_id, line.account_id, line.account_code)
-            if not account:
-                account = Account(
-                    branch_id=actor.branch_id,
-                    account_code=line.account_code,
-                    name=line.account_name,
-                    category="assets" if line.debit_amount >= line.credit_amount else "liabilities",
-                    normal_balance="debit" if line.debit_amount >= line.credit_amount else "credit",
-                    current_balance=0,
-                    opening_balance=0,
-                    is_active=True,
-                    created_by=actor.id,
-                    updated_by=actor.id,
-                )
-                self.db.add(account)
-                self.db.flush()
-            line.account_id = account.id
-            line.account_code = account.account_code
-            line.account_name = account.name
-            debit = Decimal(line.debit_amount or 0)
-            credit = Decimal(line.credit_amount or 0)
-            if account.normal_balance == "credit":
-                account.current_balance = Decimal(account.current_balance or 0) + credit - debit
-            else:
-                account.current_balance = Decimal(account.current_balance or 0) + debit - credit
-            account.updated_by = actor.id
+        # Resolve every line's account before anything is flushed: a new auto entry carries posting_applied_at,
+        # and the DB rejects any UPDATE of a posted journal line (accounting_line_lock trigger).
+        created: dict[str, Account] = {}
+        with self.db.no_autoflush:
+            for line in entry.lines:
+                account = created.get(line.account_code) or self._find_account(actor.branch_id, line.account_id, line.account_code)
+                if not account:
+                    account = Account(
+                        id=uuid4(),
+                        branch_id=actor.branch_id,
+                        account_code=line.account_code,
+                        name=line.account_name,
+                        category="assets" if line.debit_amount >= line.credit_amount else "liabilities",
+                        normal_balance="debit" if line.debit_amount >= line.credit_amount else "credit",
+                        current_balance=0,
+                        opening_balance=0,
+                        is_active=True,
+                        created_by=actor.id,
+                        updated_by=actor.id,
+                    )
+                    self.db.add(account)
+                    created[line.account_code] = account
+                line.account_id = account.id
+                line.account_code = account.account_code
+                line.account_name = account.name
+                debit = Decimal(line.debit_amount or 0)
+                credit = Decimal(line.credit_amount or 0)
+                if account.normal_balance == "credit":
+                    account.current_balance = Decimal(account.current_balance or 0) + credit - debit
+                else:
+                    account.current_balance = Decimal(account.current_balance or 0) + debit - credit
+                account.updated_by = actor.id
 
     def _create_auto_entry(self, actor: User, source_module: str, source_reference: str, journal_date: date, narration: str, lines: list[tuple[str, str, Decimal, Decimal]]) -> JournalEntry:
         total_debit = sum(Decimal(debit or 0) for _, _, debit, _ in lines)
@@ -596,8 +601,9 @@ class AccountingService:
                     updated_by=actor.id,
                 )
             )
-        self.db.add(entry)
+        # Apply first, add after: the entry is born posted, so it must reach the DB complete (no later UPDATE).
         self._apply_posting(entry, actor)
+        self.db.add(entry)
         return entry
 
     def _sum(self, column, *conditions) -> Decimal:
