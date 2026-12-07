@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.core.exceptions import AppException
 from app.models.patient import Patient
+from app.models.partner_program import PatientPartnerEnrollment, PartnerProgram
 from app.models.scanner import ScanCode, ScanSetting
 from app.models.user import User
 from app.modules.audit.service import AuditService
@@ -72,7 +73,7 @@ class PatientsService:
             can_add_more=True,
             patients=[
                 PatientMobileMatch(
-                    **PatientRead.model_validate(item, from_attributes=True).model_dump(include={"id", "patient_number", "first_name", "last_name", "gender", "date_of_birth", "reported_age_value", "reported_age_unit", "age_reference_date"}),
+                    **PatientRead.model_validate(item, from_attributes=True).model_dump(include={"id", "patient_number", "first_name", "last_name", "phone", "email", "gender", "date_of_birth", "address", "reported_age_value", "reported_age_unit", "age_reference_date"}),
                     full_name=f"{item.first_name} {item.last_name}".strip(),
                 )
                 for item in patients
@@ -94,6 +95,7 @@ class PatientsService:
         ipd_admissions = self.repository.list_ipd_admissions(patient.id)
         billing_invoices = self.repository.list_billing_invoices(patient.id)
         pharmacy_dispenses = self.repository.list_pharmacy_dispenses(patient.id)
+        reports_release_allowed = not any(invoice.due_amount > 0 for invoice in billing_invoices if invoice.status != "void")
         return PatientClinicalHistoryRead(
             patient=PatientRead.model_validate(patient, from_attributes=True),
             opd_visits=[
@@ -125,6 +127,7 @@ class PatientsService:
                             instructions=order.instructions,
                             result_text=order.result_text,
                             completed_at=order.completed_at,
+                            report_release_allowed=reports_release_allowed if order.service_area in {"laboratory", "radiology"} else False,
                         )
                         for order in visit.orders
                     ],
@@ -225,7 +228,8 @@ class PatientsService:
         branch_scope = payload.branch_id or actor.branch_id
         if actor.branch_id and branch_scope != actor.branch_id:
             raise AppException(403, "forbidden", "Patient belongs to a different branch")
-        values = payload.model_dump(exclude={"phone", "branch_id", "full_name"})
+        partner_values = payload.model_dump(include={"partner_program_id", "partner_member_identifier", "partner_relationship_type", "partner_evidence_type", "partner_evidence_reference", "partner_issuer_or_committee"})
+        values = payload.model_dump(exclude={"phone", "branch_id", "full_name", *partner_values.keys()})
         if payload.registration_request_id:
             # Serialize retries across workers without locking unrelated family members.
             lock = payload.registration_request_id.int % (2**63 - 1)
@@ -247,6 +251,22 @@ class PatientsService:
             updated_by=actor.id,
         )
         self.repository.create_patient(patient)
+        if partner_values["partner_program_id"]:
+            program = self.db.scalar(select(PartnerProgram).where(PartnerProgram.id == partner_values["partner_program_id"], PartnerProgram.is_active.is_(True)))
+            if not program or (program.branch_id and program.branch_id != branch_scope):
+                raise AppException(422, "partner_program_invalid", "Selected corporate or community program is not available")
+            self.db.add(PatientPartnerEnrollment(
+                branch_id=branch_scope,
+                patient_id=patient.id,
+                partner_program_id=program.id,
+                member_identifier=partner_values["partner_member_identifier"],
+                relationship_type=partner_values["partner_relationship_type"],
+                evidence_type=partner_values["partner_evidence_type"],
+                evidence_reference=partner_values["partner_evidence_reference"],
+                issuer_or_committee=partner_values["partner_issuer_or_committee"],
+                status="pending" if program.approval_required else "verified",
+                verified_by=actor.id if not program.approval_required else None,
+            ))
         self._ensure_patient_id_card_code(patient, actor)
         AuditService(self.db).log(
             user_id=actor.id,

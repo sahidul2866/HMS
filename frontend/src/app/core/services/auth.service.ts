@@ -106,6 +106,8 @@ export class AuthService {
     phone?: string | null;
     gender?: string | null;
     date_of_birth?: string | null;
+    reported_age_value?: number | null;
+    reported_age_unit?: 'years' | 'months' | 'days' | null;
     address?: string | null;
     emergency_contact_name?: string | null;
     emergency_contact_phone?: string | null;

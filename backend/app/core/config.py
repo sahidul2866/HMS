@@ -12,6 +12,16 @@ DEFAULT_FRONTEND_ORIGINS = [
     "https://sahidul2866.github.io",
 ]
 DEFAULT_FRONTEND_ORIGIN_REGEX = r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$"
+# The Windows dev server can be opened through the host's LAN address (for
+# example, 172.17.224.1) instead of localhost. Keep this restricted to private
+# network ranges; production still relies on the explicit origin allowlist.
+DEFAULT_DEVELOPMENT_FRONTEND_ORIGIN_REGEX = (
+    r"^https?://(?:localhost|127\.0\.0\.1|\[::1\]|"
+    r"10(?:\.\d{1,3}){3}|"
+    r"192\.168(?:\.\d{1,3}){2}|"
+    r"172\.(?:1[6-9]|2\d|3[0-1])(?:\.\d{1,3}){2})"
+    r"(?::\d+)?$"
+)
 
 
 class Settings(BaseSettings):
@@ -26,7 +36,7 @@ class Settings(BaseSettings):
     refresh_token_expire_days: int = Field(default=7, alias="REFRESH_TOKEN_EXPIRE_DAYS")
     database_url: str = Field(alias="DATABASE_URL")
     frontend_origins: str | list[str] = Field(default_factory=lambda: DEFAULT_FRONTEND_ORIGINS.copy(), alias="FRONTEND_ORIGINS")
-    frontend_origin_regex: str = Field(default=DEFAULT_FRONTEND_ORIGIN_REGEX, alias="FRONTEND_ORIGIN_REGEX")
+    frontend_origin_regex: str = Field(default=DEFAULT_DEVELOPMENT_FRONTEND_ORIGIN_REGEX, alias="FRONTEND_ORIGIN_REGEX")
     log_level: str = Field(default="INFO", alias="LOG_LEVEL")
     auto_db_bootstrap: bool | str = Field(default=True, alias="AUTO_DB_BOOTSTRAP")
     auto_seed_sample_data: bool | str = Field(default=False, alias="AUTO_SEED_SAMPLE_DATA")
@@ -43,6 +53,8 @@ class Settings(BaseSettings):
     dicom_viewer_base_url: str = Field(default="http://localhost:8080", alias="DICOM_VIEWER_BASE_URL")
     dicom_viewer_url_template: str | None = Field(default=None, alias="DICOM_VIEWER_URL_TEMPLATE")
     machine_integration_key: str = Field(default="hms-machine-key", alias="MACHINE_INTEGRATION_KEY")
+    telemedicine_video_provider: str = Field(default="jitsi", alias="TELEMEDICINE_VIDEO_PROVIDER")
+    telemedicine_video_base_url: str = Field(default="https://meet.jit.si", alias="TELEMEDICINE_VIDEO_BASE_URL")
 
     def model_post_init(self, __context: object) -> None:
         self.debug = self._normalize_bool(self.debug, default=False)
@@ -62,6 +74,8 @@ class Settings(BaseSettings):
         if self.dicom_viewer_url_template:
             self.dicom_viewer_url_template = self.dicom_viewer_url_template.strip().strip("\"'")
         self.machine_integration_key = self.machine_integration_key.strip().strip("\"'")
+        self.telemedicine_video_provider = self.telemedicine_video_provider.strip().strip("\"'").lower()
+        self.telemedicine_video_base_url = self.telemedicine_video_base_url.strip().strip("\"'").rstrip("/")
         if isinstance(self.frontend_origins, str):
             normalized = self.frontend_origins.strip().strip("\"'")
             self.frontend_origins = [item.strip().strip("\"'") for item in normalized.split(",") if item.strip()]

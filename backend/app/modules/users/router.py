@@ -24,7 +24,7 @@ def create_user(payload: UserCreate, context=Depends(get_request_context), user=
 @router.get(
     "/doctors",
     response_model=list[UserRead],
-    dependencies=[Depends(require_any_permissions("billing.view", "opd.view", "ipd.view", "settings.user.manage"))],
+    dependencies=[Depends(require_any_permissions("billing.view", "opd.view", "ipd.view", "information.view", "settings.user.manage"))],
 )
 def list_doctors(referral_only: bool = False, db: Session = Depends(get_db)) -> list[UserRead]:
     users = UsersService(db).list_doctors(referral_only=referral_only)

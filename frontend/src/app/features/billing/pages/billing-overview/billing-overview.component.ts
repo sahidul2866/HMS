@@ -134,18 +134,22 @@ export class BillingOverviewComponent implements OnDestroy {
     void this.router.navigate(['/billing/create']);
   }
 
+  openRevenueCard(card: { route: string; queryParams?: Record<string, string> }): void {
+    void this.router.navigate([card.route], { queryParams: card.queryParams || {} });
+  }
+
   openInvoice(invoiceId: string): void {
     this.closeReferralDialog();
     void this.router.navigate(['/billing/list'], { queryParams: { invoiceId } });
   }
 
-  get revenueCards(): Array<{ label: string; value: string; detail: string }> {
+  get revenueCards(): Array<{ label: string; value: string; detail: string; route: string; queryParams?: Record<string, string> }> {
     if (!this.summary) return [];
     return [
-      { label: 'Net Collection', value: this.formatCurrency(this.summary.net_amount), detail: `${this.summary.posted_invoice_count} posted invoices` },
-      { label: 'Outstanding Due', value: this.formatCurrency(this.dueQueueTotal), detail: `${this.dueInvoices.length} invoices need follow-up` },
-      { label: 'Discounts', value: this.formatCurrency(this.summary.discount_amount), detail: `${this.discountRate}% of gross` },
-      { label: 'Referral Exposure', value: this.formatCurrency(this.summary.referred_doctor_amount), detail: 'Doctor payout review' },
+      { label: 'Net Collection', value: this.formatCurrency(this.summary.net_amount), detail: `${this.summary.posted_invoice_count} posted invoices`, route: '/billing/list' },
+      { label: 'Outstanding Due', value: this.formatCurrency(this.dueQueueTotal), detail: `${this.dueInvoices.length} invoices need follow-up`, route: '/billing/due-payments', queryParams: { view: 'all-pending' } },
+      { label: 'Discounts', value: this.formatCurrency(this.summary.discount_amount), detail: `${this.discountRate}% of gross`, route: '/billing/list', queryParams: { view: 'discounts' } },
+      { label: 'Referral Exposure', value: this.formatCurrency(this.summary.referred_doctor_amount), detail: 'Doctor payout review', route: '/billing/list', queryParams: { view: 'referrals' } },
     ];
   }
 

@@ -9,6 +9,7 @@ import { SessionService } from '../../../../core/services/session.service';
 import { PatientContextPanelComponent } from '../../../../shared/components/patient-context-panel/patient-context-panel.component';
 import { printInvestigationStickers } from '../../../../shared/utils/investigation-sticker-printer';
 import { printRadiologyReport } from '../../../../shared/utils/radiology-report-printer';
+import { printRadiologyEnvelopeLabel } from '../../../../shared/utils/radiology-envelope-printer';
 import { InvestigationWorkItem, RadiologySimulatorMachine, RadiologySummary } from '../../models/radiology.models';
 import { RadiologyServiceApi } from '../../services/radiology.service';
 
@@ -355,11 +356,22 @@ export class RadiologyOverviewComponent {
     }
   }
 
+  printEnvelopeLabel(): void {
+    if (!this.selectedItem) return;
+    printRadiologyEnvelopeLabel({
+      patientNumber: this.selectedItem.patient_number,
+      patientName: this.selectedItem.patient_name,
+      visitNumber: this.selectedItem.visit_number,
+      studyName: this.selectedItem.item_name,
+      reportNumber: `RAD-${this.selectedItem.order_id.slice(0, 8).toUpperCase()}`,
+    });
+  }
+
   get canPrintReport(): boolean {
     if (!this.selectedItem) {
       return false;
     }
-    return ['report_completed', 'verified', 'completed'].includes(this.selectedItem.status) && Boolean((this.reportFindings || this.selectedItem.result_text || '').trim());
+    return this.selectedItem.report_release_allowed === true && ['report_completed', 'verified', 'completed'].includes(this.selectedItem.status) && Boolean((this.reportFindings || this.selectedItem.result_text || '').trim());
   }
 
   get summaryCards(): { label: string; value: number }[] {

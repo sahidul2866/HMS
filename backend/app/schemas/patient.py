@@ -21,6 +21,12 @@ class PatientCreate(BaseModel):
     reported_age_value: int | None = Field(default=None, ge=0, strict=True)
     reported_age_unit: Literal["years", "months", "days"] | None = None
     registration_request_id: UUID | None = None
+    partner_program_id: UUID | None = None
+    partner_member_identifier: str | None = Field(default=None, max_length=80)
+    partner_relationship_type: str | None = Field(default=None, max_length=40)
+    partner_evidence_type: str | None = Field(default=None, max_length=40)
+    partner_evidence_reference: str | None = Field(default=None, max_length=120)
+    partner_issuer_or_committee: str | None = Field(default=None, max_length=180)
 
     @model_validator(mode="after")
     def validate_registration(self):
@@ -40,14 +46,12 @@ class PatientCreate(BaseModel):
             if self.reported_age_value > {"years": 130, "months": 1560, "days": 47483}[self.reported_age_unit]:
                 raise ValueError("Age must not exceed 130 years")
         if self.date_of_birth:
+            if self.reported_age_value is not None:
+                raise ValueError("Provide either date of birth or reported age, not both")
             born = self.date_of_birth
             years = today.year - born.year - ((today.month, today.day) < (born.month, born.day))
             if born > today or years > 130:
                 raise ValueError("Date of birth must be within the past 130 years")
-            if self.reported_age_value is not None:
-                actual = {"years": years, "months": (today.year-born.year)*12+today.month-born.month-(today.day<born.day), "days": (today-born).days}[self.reported_age_unit]
-                if actual != self.reported_age_value:
-                    raise ValueError("Age conflicts with date of birth; correct one before continuing")
         return self
 
 
@@ -111,8 +115,11 @@ class PatientMobileMatch(BaseModel):
     first_name: str
     last_name: str
     full_name: str
+    phone: str | None = None
+    email: str | None = None
     gender: str | None = None
     date_of_birth: date | None = None
+    address: str | None = None
     reported_age_value: int | None = None
     reported_age_unit: str | None = None
     age_reference_date: date | None = None
@@ -137,6 +144,7 @@ class PatientHistoryOrderRead(BaseModel):
     instructions: str | None = None
     result_text: str | None = None
     completed_at: datetime | None = None
+    report_release_allowed: bool = False
 
 
 class PatientHistoryOPDVisitRead(BaseModel):

@@ -42,6 +42,7 @@
     <label>Status
       <select [(ngModel)]="selectedStatus" (ngModelChange)="loadTokens()">
         <option value="">All active</option>
+        <option value="waiting_nursing">Vitals pending</option>
         <option value="waiting">Waiting</option>
         <option value="called">Called</option>
         <option value="in_progress">In progress</option>
@@ -86,9 +87,11 @@
         <h3>{{ token.patient_label || 'Patient' }}</h3>
         <p>{{ token.queue_scope.replaceAll('_', ' ') }} · {{ token.department_name || token.service_area || 'General' }}</p>
         <p *ngIf="token.queue_scope === 'opd'">{{ doctorName(token.doctor_user_id) }}</p>
+        <small *ngIf="token.status === 'waiting_nursing'">Vitals report due before doctor consultation</small>
         <small>Waiting {{ token.waiting_minutes }}m · Priority {{ token.priority.replaceAll('_', ' ') }}</small>
       </div>
       <div class="token-actions" [attr.aria-busy]="actionBusy">
+        <button type="button" *ngIf="token.status === 'waiting_nursing' && token.appointment_id && session.hasPermission('opd.nursing.assess')" (click)="openVitals(token)">Open Vitals</button>
         <button type="button" *ngIf="token.status === 'called' || token.status === 'recalled'" [disabled]="actionBusy" (click)="update(token, 'called')" >Announce Again</button>
         <button type="button" *ngIf="token.visit_id" (click)="openConsultation(token)">Open Consultation</button>
         <button type="button" *ngIf="canShowAction(token, 'called')" [disabled]="actionBusy" (click)="update(token, 'called')">Call</button>
@@ -99,6 +102,9 @@
         <button type="button" *ngIf="token.status === 'called' || token.status === 'recalled'" [disabled]="actionBusy" (click)="update(token, 'no_show')">No Show</button>
         <button type="button" *ngIf="session.hasPermission('queue.priority.update') && token.priority !== 'urgent'" (click)="setPriority(token, 'urgent')">Mark Urgent</button>
         <button type="button" *ngIf="session.hasPermission('queue.priority.update') && token.priority === 'urgent'" (click)="setPriority(token, 'normal')">Normal Priority</button>
+        <button type="button" *ngIf="session.hasPermission('queue.priority.update')" (click)="setPriority(token, 'high')">High</button>
+        <button type="button" *ngIf="session.hasPermission('queue.priority.update')" (click)="setPriority(token, 'medium')">Medium</button>
+        <button type="button" *ngIf="session.hasPermission('queue.priority.update')" (click)="setPriority(token, 'general')">General</button>
         <button type="button" *ngIf="token.status === 'in_progress' && session.hasPermission('queue.transfer')" (click)="transfer(token, 'billing')">To Billing</button>
         <button type="button" *ngIf="token.status === 'in_progress' && session.hasPermission('queue.transfer')" (click)="transfer(token, 'pharmacy')">To Pharmacy</button>
       </div>

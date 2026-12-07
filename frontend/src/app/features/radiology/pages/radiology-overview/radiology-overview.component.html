@@ -146,6 +146,10 @@
             @if (canPrintReport) {
               <button class="primary-btn" type="button" (click)="printReport()">Print A4 Report</button>
             }
+            <button class="secondary-btn" type="button" (click)="printEnvelopeLabel()">Print Film Envelope Label</button>
+            @if (selectedItem.report_release_status === 'payment_due') {
+              <span class="pill pill--warning">Payment Due · report print locked</span>
+            }
             <button class="secondary-btn" type="button" (click)="closeDetails()">Close</button>
           </div>
         </div>

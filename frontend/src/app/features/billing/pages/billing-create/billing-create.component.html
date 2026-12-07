@@ -232,7 +232,7 @@
       </div>
     </details>
       <div class="submit-row sticky-actions">
-        <span class="form-helper">Remaining due: {{formatCurrency(paymentDuePreview-(form.getRawValue().payment_amount||0))}}</span>
+        <span class="form-helper">Remaining due: {{formatCurrency(splitPayment?.outstanding ?? (paymentDuePreview-(form.getRawValue().payment_amount||0)))}}</span>
         <button class="ghost-btn compact-btn" type="button" (click)="resetInvoiceDraft()" [disabled]="saving">Reset</button>
         <button class="primary-btn" type="submit" [disabled]="saving || !readyToPost">{{ saving ? 'Saving...' : 'Post Invoice' }}</button>
       </div>

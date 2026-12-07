@@ -25,7 +25,7 @@ export class PatientListComponent {
   searchText = '';
   page = 1;
   pageSize = 12;
-  sortField: 'patient_number' | 'name' | 'phone' | 'email' = 'patient_number';
+  sortField: 'created_at' | 'patient_number' | 'name' | 'phone' | 'email' = 'created_at';
   sortDirection: 'asc' | 'desc' = 'desc';
   readonly createdPatientId = this.route.snapshot.queryParamMap.get('createdPatientId');
 
@@ -103,6 +103,8 @@ export class PatientListComponent {
     const dir = this.sortDirection === 'asc' ? 1 : -1;
     return [...this.filteredPatients].sort((a, b) => {
       switch (this.sortField) {
+        case 'created_at':
+          return dir * ((Date.parse(a.created_at ?? '') || 0) - (Date.parse(b.created_at ?? '') || 0));
         case 'name':
           return dir * `${a.first_name} ${a.last_name}`.localeCompare(`${b.first_name} ${b.last_name}`);
         case 'phone':

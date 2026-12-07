@@ -54,6 +54,8 @@ type PrescriptionTemplate = {
 const DEFAULT_PRESCRIPTION_SECTIONS: PrescriptionSectionView[] = [
   { key: 'complaint', label: 'Chief Complaint', placement: 'left', height: 92 },
   { key: 'history', label: 'History', placement: 'left', height: 94 },
+  { key: 'past_history', label: 'Past Illness', placement: 'left', height: 82 },
+  { key: 'allergy', label: 'Allergy', placement: 'left', height: 70 },
   { key: 'vitals', label: 'Vitals', placement: 'left', height: 72 },
   { key: 'examination', label: 'Examination', placement: 'left', height: 100 },
   { key: 'diagnosis', label: 'Diagnosis', placement: 'left', height: 82 },
@@ -103,13 +105,15 @@ export class OPDVisitListComponent implements OnDestroy {
   adviceSearch = '';
   medicineSuggestionsLoading = false;
   investigationSuggestionsLoading = false;
-  private medicineSearchTimer: ReturnType<typeof setTimeout> | null = null;
-  private investigationSearchTimer: ReturnType<typeof setTimeout> | null = null;
+  private medicineSearchTimer: number | null = null;
+  private investigationSearchTimer: number | null = null;
   private medicineSearchToken = 0;
   private investigationSearchToken = 0;
   prescriptionDraft = {
     chief_complaint: '',
     history_of_present_illness: '',
+    past_history: '',
+    allergy: '',
     vital_signs: '',
     examination_note: '',
     provisional_diagnosis: '',
@@ -140,6 +144,10 @@ export class OPDVisitListComponent implements OnDestroy {
     this.loadVisits();
     this.route.queryParamMap.subscribe((params) => {
       const openVisit = params.get('openVisit');
+      this.selectedStatus = params.get('status') || this.selectedStatus;
+      this.selectedPayment = params.get('payment_status') || this.selectedPayment;
+      this.selectedDate = params.get('visit_date') || this.selectedDate;
+      this.loadVisits();
       if (openVisit) {
         this.openVisit(openVisit);
       }
@@ -515,6 +523,8 @@ export class OPDVisitListComponent implements OnDestroy {
       vitals: 'Vitals',
       complaint: 'Chief Complaint',
       history: 'History',
+      past_history: 'Past Illness',
+      allergy: 'Allergy',
       examination: 'Examination',
       diagnosis: 'Diagnosis',
       rx: 'Medicines',
@@ -769,6 +779,8 @@ export class OPDVisitListComponent implements OnDestroy {
     this.prescriptionDraft = {
       chief_complaint: visit.chief_complaint || '',
       history_of_present_illness: visit.history_of_present_illness || '',
+      past_history: visit.past_history || '',
+      allergy: visit.allergy || '',
       vital_signs: visit.vital_signs || '',
       examination_note: visit.examination_note || '',
       provisional_diagnosis: visit.provisional_diagnosis || '',
@@ -858,6 +870,8 @@ export class OPDVisitListComponent implements OnDestroy {
     return {
       chief_complaint: this.prescriptionDraft.chief_complaint || null,
       history_of_present_illness: this.prescriptionDraft.history_of_present_illness || null,
+      past_history: this.prescriptionDraft.past_history || null,
+      allergy: this.prescriptionDraft.allergy || null,
       vital_signs: this.prescriptionDraft.vital_signs || null,
       examination_note: this.prescriptionDraft.examination_note || null,
       provisional_diagnosis: this.prescriptionDraft.provisional_diagnosis || null,

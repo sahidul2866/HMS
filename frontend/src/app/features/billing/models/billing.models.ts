@@ -15,6 +15,7 @@ export interface BillingService {
   doctor_share_percentage: string;
   max_discount_percentage?: string | null;
   max_discount_amount?: string | null;
+  discount_allowed?: boolean;
   room_number?: string | null;
   is_active: boolean;
 }
@@ -29,6 +30,7 @@ export interface CreateBillingServicePayload {
   doctor_share_percentage: number;
   max_discount_percentage?: number | null;
   max_discount_amount?: number | null;
+  discount_allowed?: boolean;
   room_number?: string | null;
 }
 
@@ -36,6 +38,7 @@ export interface UpdateBillingServiceControlsPayload {
   billing_type_id?: string | null;
   max_discount_percentage?: number | null;
   max_discount_amount?: number | null;
+  discount_allowed?: boolean;
   doctor_share_percentage: number;
   room_number?: string | null;
   is_active?: boolean | null;

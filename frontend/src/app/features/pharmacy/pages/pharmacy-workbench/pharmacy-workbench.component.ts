@@ -40,7 +40,7 @@ export class PharmacyWorkbenchComponent {
   returnTarget: PharmacyDispense | null = null;
   resultMessage = '';
   loading = true;
-  private filterTimer: ReturnType<typeof setTimeout> | null = null;
+  private filterTimer: number | null = null;
   queueFilters = {
     patient: '',
     doctor: '',

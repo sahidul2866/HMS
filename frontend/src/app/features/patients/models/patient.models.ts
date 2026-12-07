@@ -4,6 +4,8 @@ export interface Patient {
   age_reference_date?: string | null;
   id: string;
   patient_number: string;
+  created_at?: string | null;
+  full_name?: string | null;
   first_name: string;
   last_name: string;
   phone?: string | null;
@@ -13,6 +15,8 @@ export interface Patient {
   address?: string | null;
   emergency_contact_name?: string | null;
   emergency_contact_phone?: string | null;
+  partner_program_id?: string | null;
+  partner_enrollment_status?: string | null;
 }
 
 export interface PatientIdCardTemplate {
@@ -43,6 +47,19 @@ export interface PatientLookupResult extends Patient {
   full_name: string;
 }
 
+export interface CreatePatientPayload {
+  first_name: string; last_name: string; full_name?: string; phone: string; gender?: string | null; date_of_birth?: string | null; address?: string | null;
+  reported_age_value?: number | null; reported_age_unit?: string | null; registration_request_id?: string;
+  partner_program_id?: string | null; partner_member_identifier?: string | null; partner_relationship_type?: string | null;
+  partner_evidence_type?: string | null; partner_evidence_reference?: string | null; partner_issuer_or_committee?: string | null;
+}
+
+export interface PartnerProgram {
+  id: string; code: string; title: string; partner_type: string; organization_name?: string | null; staff_user_id?: string | null;
+  discount_type: string; discount_value: number; service_scope: string[]; service_policies?: Array<{service_id: string; service_code: string; service_name: string; source_module: string; discount_type: string; discount_value: number}>; evidence_types: string[]; approval_required: boolean;
+  contract_attachment_reference?: string | null; valid_from?: string | null; valid_until?: string | null; is_active: boolean;
+}
+
 export interface PatientMobileLookup {
   mobile: string;
   normalized_mobile: string;
@@ -62,6 +79,7 @@ export interface PatientHistoryOrder {
   instructions?: string | null;
   result_text?: string | null;
   completed_at?: string | null;
+  report_release_allowed?: boolean;
 }
 
 export interface PatientHistoryOPDVisit {

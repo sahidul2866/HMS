@@ -12,6 +12,7 @@ from app.schemas.patient import PatientRead
 class VisitType(str, Enum):
     NEW = "new"
     FOLLOW_UP = "follow_up"
+    REPORT_REVIEW = "report_review"
 
 
 class OPDVisitCreate(BaseModel):
@@ -31,6 +32,7 @@ class OPDVisitConsultationUpdate(BaseModel):
     chief_complaint: str | None = None
     history_of_present_illness: str | None = None
     past_history: str | None = None
+    allergy: str | None = None
     vital_signs: str | None = None
     examination_note: str | None = None
     provisional_diagnosis: str | None = None
@@ -126,6 +128,7 @@ class OPDVisitRead(OPDVisitCreate):
     converted_ipd_admission_id: UUID | None = None
     history_of_present_illness: str | None = None
     past_history: str | None = None
+    allergy: str | None = None
     vital_signs: str | None = None
     examination_note: str | None = None
     provisional_diagnosis: str | None = None
@@ -611,6 +614,9 @@ class IPDOrderRead(IPDOrderCreate):
     billing_status: str
     lab_order_id: UUID | None = None
     radiology_order_id: UUID | None = None
+    report_release_allowed: bool = False
+    report_release_status: str = "payment_due"
+    tentative_report_at: datetime | None = None
     discontinued_at: datetime | None = None
     cancelled_at: datetime | None = None
     ordered_by_user_id: UUID
@@ -823,6 +829,10 @@ class ClinicalInvestigationWorkItemRead(BaseModel):
     pacs_study_uid: str | None = None
     lab_order_id: UUID | None = None
     radiology_order_id: UUID | None = None
+    invoice_id: UUID | None = None
+    invoice_number: str | None = None
+    report_number: str | None = None
+    report_type: str | None = None
 
 
 class ClinicalInvestigationResultUpdate(BaseModel):

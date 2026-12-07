@@ -17,6 +17,7 @@ class BillingServiceCreate(BaseModel):
     doctor_share_percentage: Decimal = Field(ge=0, le=100)
     max_discount_percentage: Decimal | None = Field(default=None, ge=0, le=100)
     max_discount_amount: Decimal | None = Field(default=None, ge=0)
+    discount_allowed: bool = True
     billing_type_id: UUID | None = None
     room_number: str | None = Field(default=None, max_length=60)
 
@@ -27,6 +28,7 @@ class BillingServiceRead(BillingServiceCreate):
     source_module: str | None = None
     source_entity_id: UUID | None = None
     billing_instruction: str | None = None
+    discount_allowed: bool = True
     is_active: bool
 
     model_config = {"from_attributes": True}
@@ -35,6 +37,7 @@ class BillingServiceRead(BillingServiceCreate):
 class BillingServiceControlsUpdate(BaseModel):
     max_discount_percentage: Decimal | None = Field(default=None, ge=0, le=100)
     max_discount_amount: Decimal | None = Field(default=None, ge=0)
+    discount_allowed: bool | None = None
     doctor_share_percentage: Decimal = Field(ge=0, le=100)
     billing_type_id: UUID | None = None
     room_number: str | None = Field(default=None, max_length=60)

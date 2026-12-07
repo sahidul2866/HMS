@@ -85,8 +85,13 @@ def seed(db):
     return admin, doctors, patient, datetime.combine(tomorrow, time(10), tzinfo=UTC)
 
 
-def visit(db, actor, doctor, patient, slot):
-    return OPDService(db).create_visit(OPDVisitCreate(patient_id=patient.id, doctor_user_id=doctor.id, consulting_doctor_name=doctor.full_name, department_name='Medicine', visit_date=slot.date(), slot_start_at=slot), actor, {})
+def visit(db, actor, doctor, patient, slot, *, paid=True):
+    current = OPDService(db).create_visit(OPDVisitCreate(patient_id=patient.id, doctor_user_id=doctor.id, consulting_doctor_name=doctor.full_name, department_name='Medicine', visit_date=slot.date(), slot_start_at=slot), actor, {})
+    if paid:
+        current.consultation_payment_status = 'paid'
+        current.consultation_paid_at = datetime.now(UTC)
+        OPDService(db).sync_walk_in_queue(current, actor, commit=False)
+    return current
 
 
 def test_appointment_to_prescription_billing_and_ipd(db, monkeypatch):
@@ -274,16 +279,20 @@ def test_admission_failure_rolls_back_the_entire_opd_handoff(db, monkeypatch):
 def test_payment_before_consultation_partial_receipts_and_refund(db):
     from app.schemas.billing import BillingRefundCreate
     actor, doctors, patient, slot = seed(db)
-    current = visit(db, actor, doctors[0], patient, slot)
+    current = visit(db, actor, doctors[0], patient, slot, paid=False)
+    assert current.status == 'awaiting_billing'
+    assert current.queue_number is None
     billing = BillingServiceManager(db)
     billing.list_services(actor)
     config = db.scalar(select(BillingItemConfig).where(BillingItemConfig.source_module == 'opd', BillingItemConfig.unit_price == 500))
     invoice = billing.create_invoice(BillingInvoiceCreate(patient_id=patient.id, source_opd_visit_id=current.id, source_module='opd', billing_stage='opd', items=[BillingInvoiceItemCreate(billing_service_id=config.id, quantity=1)]), actor, {})
     billing.create_payment(invoice.id, BillingPaymentCreate(amount=200, payment_method='cash'), actor, {})
     assert db.get(OPDVisit, current.id).consultation_payment_status == 'partial'
+    assert db.get(OPDVisit, current.id).queue_number is None
     billing.create_payment(invoice.id, BillingPaymentCreate(amount=300, payment_method='cash'), actor, {})
     assert db.get(OPDVisit, current.id).status == 'waiting'
     assert db.get(OPDVisit, current.id).consultation_payment_status == 'paid'
+    assert db.get(OPDVisit, current.id).queue_number is not None
     OPDService(db).update_status(current.id, 'in_consultation', doctors[0], {})
     billing.create_refund(invoice.id, BillingRefundCreate(amount=100, reason='Test refund'), actor, {})
     assert db.get(OPDVisit, current.id).consultation_payment_status == 'partial'

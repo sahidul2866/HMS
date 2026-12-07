@@ -109,10 +109,9 @@ def billing_cash_event(db,actor,invoice,record,kind):
         if trip:
             trip.billing_status=invoice.payment_status
             if trip.request:trip.request.billing_status=invoice.payment_status
-    from app.models.accounting import JournalEntry
-    for post in db.scalars(select(OperationalPosting).where(OperationalPosting.source_id==record.id,OperationalPosting.journal_id.is_not(None))):
-        entry=db.get(JournalEntry,post.journal_id)
-        if entry and entry.source_module in {'billing_payment','billing_refund'}:entry.source_reference=getattr(record,'receipt_number',None) or record.refund_number
+    # Posted journal headers are immutable after accounting controls are applied.
+    # The operational posting already links this receipt/refund to its journal;
+    # do not rewrite the journal source reference here.
 
 def posting_rows(db,actor,kinds):
     rows=db.scalars(select(OperationalPosting).where(OperationalPosting.branch_id==actor.branch_id,OperationalPosting.source_type.in_(kinds)).order_by(OperationalPosting.created_at.desc()).limit(200))

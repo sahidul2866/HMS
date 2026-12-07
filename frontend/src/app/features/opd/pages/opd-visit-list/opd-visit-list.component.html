@@ -8,7 +8,7 @@
       </div>
       <div class="toolbar-row">
         <button class="secondary-btn" type="button" (click)="navigateToQueue()">Doctor Serials &amp; PA</button>
-        <button class="secondary-btn" type="button" (click)="navigateToNewPatient()">Add New Patient</button>
+        <button class="secondary-btn" type="button" (click)="navigateToNewPatient()">Register Walk-in Patient</button>
         <button class="primary-btn" type="button" (click)="navigateToRegisterVisit()">New Visit</button>
       </div>
     </div>
@@ -96,7 +96,7 @@
               <details class="row-action-menu" (click)="$event.stopPropagation()">
                 <summary>Actions</summary>
                 <div class="row-action-menu__panel">
-                  <button type="button" (click)="openVisit(visit.id)">Open</button>
+                  <button type="button" (click)="openVisit(visit.id)">Open Prescription</button>
                   <button type="button" (click)="printPrescription(visit)">Print Prescription</button>
                   @if (canStartVisit && ['waiting', 'billed', 'in_consultation'].includes(visit.status)) {
                     <button type="button" (click)="startVisit(visit)">Start Visit</button>
@@ -304,6 +304,18 @@
                     <article class="prescription-section" [style.minHeight.px]="section.height">
                       <h4>{{ section.label }}</h4>
                       <textarea rows="3" [(ngModel)]="prescriptionDraft.history_of_present_illness" [ngModelOptions]="{ standalone: true }"></textarea>
+                    </article>
+                  }
+                  @case ('past_history') {
+                    <article class="prescription-section" [style.minHeight.px]="section.height">
+                      <h4>{{ section.label }}</h4>
+                      <textarea rows="3" [(ngModel)]="prescriptionDraft.past_history" [ngModelOptions]="{ standalone: true }" placeholder="Past illness / relevant medical history"></textarea>
+                    </article>
+                  }
+                  @case ('allergy') {
+                    <article class="prescription-section" [style.minHeight.px]="section.height">
+                      <h4>{{ section.label }}</h4>
+                      <textarea rows="2" [(ngModel)]="prescriptionDraft.allergy" [ngModelOptions]="{ standalone: true }" placeholder="Known allergy or write none"></textarea>
                     </article>
                   }
                   @case ('vitals') {

@@ -55,7 +55,7 @@ export class DataSyncService {
   private readonly pendingEventsSignal = signal<AppDataEvent[]>([]);
   private channel: BroadcastChannel | null = null;
   private started = false;
-  private notifyTimer: ReturnType<typeof setTimeout> | null = null;
+  private notifyTimer: number | null = null;
   private readonly receivedEventIds = new Set<string>();
   private readonly recentDetailedPublish = new Map<string, number>();
 

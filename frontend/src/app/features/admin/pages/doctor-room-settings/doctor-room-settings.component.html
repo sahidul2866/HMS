@@ -1,0 +1,36 @@
+<section class="workspace-shell room-settings-page">
+  <section class="page-card module-hero">
+    <div class="hero-row">
+      <div>
+        <div class="hero-kicker">Administration Settings</div>
+        <h1 class="page-title">Room Number Settings</h1>
+        <div class="page-subtitle">Maintain the room and door number catalog used when assigning doctors.</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="page-card room-card">
+    <h2 class="section-title">Add Room / Door Number</h2>
+    <p class="page-subtitle">Room codes are generated automatically. The same room can be assigned to multiple doctors.</p>
+    <form class="room-form" [formGroup]="form" (ngSubmit)="createRoom()">
+      <label class="field"><span>Room / Door Number</span><input type="text" formControlName="room_number" placeholder="Room or door number" /></label>
+      <label class="field"><span>Description</span><input type="text" formControlName="description" placeholder="Optional description" /></label>
+      <button class="primary-btn" type="submit" [disabled]="saving">{{ saving ? 'Saving...' : 'Create Room' }}</button>
+    </form>
+  </section>
+
+  <section class="page-card">
+    <h2 class="section-title">Room / Door Catalog</h2>
+    <div class="table-shell">
+      <table class="settings-table">
+        <thead><tr><th>Code</th><th>Room / Door Number</th><th>Description</th><th>Status</th></tr></thead>
+        <tbody>
+          @for (room of rooms; track room.id) {
+            <tr><td><strong>{{ room.code }}</strong></td><td>{{ room.room_number }}</td><td>{{ room.description || '-' }}</td><td>{{ room.is_active ? 'Active' : 'Inactive' }}</td></tr>
+          }
+        </tbody>
+      </table>
+      @if (!rooms.length) { <p class="empty-state">No room or door numbers have been created yet.</p> }
+    </div>
+  </section>
+</section>

@@ -17,7 +17,7 @@
   @if (summary) {
     <section class="dashboard-summary-grid">
       @for (card of revenueCards; track card.label) {
-        <article class="dashboard-kpi">
+        <article class="dashboard-kpi clickable" role="button" tabindex="0" (click)="openRevenueCard(card)" (keydown.enter)="openRevenueCard(card)">
           <span>{{ card.label }}</span>
           <strong>{{ card.value }}</strong>
           <small>{{ card.detail }}</small>

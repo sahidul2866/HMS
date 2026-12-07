@@ -2,7 +2,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import Date, DateTime, ForeignKey, JSON, Numeric, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, JSON, Numeric, String, Text, UniqueConstraint
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -40,6 +40,7 @@ class BillingItemConfig(Base, BaseModelMixin):
     doctor_share_percentage: Mapped[Decimal] = mapped_column(Numeric(5, 2), nullable=False, default=0)
     max_discount_percentage: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
     max_discount_amount: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
+    discount_allowed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="true")
     billing_instruction: Mapped[str | None] = mapped_column(Text)
 
     branch = relationship("Branch")

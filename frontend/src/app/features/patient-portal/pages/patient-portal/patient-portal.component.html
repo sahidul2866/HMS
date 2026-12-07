@@ -546,7 +546,7 @@
             <article>
               <strong>{{ report.item_name }}</strong>
               <small>{{ report.department_name }} · {{ report.doctor_name }} · {{ (report.completed_at || report.visit_date) | date:'medium' }}</small>
-              <p>{{ report.result_text || 'Final approved report is available.' }}</p>
+              <p>{{ report.report_release_allowed === false ? 'Payment Due: complete Billing payment to view this report.' : (report.result_text || 'Final approved report is available.') }}</p>
               <p class="reassurance-text">Reference range and doctor remarks are shown when the approved report includes them.</p>
               <span class="status-pill good">{{ report.status }}</span>
             </article>

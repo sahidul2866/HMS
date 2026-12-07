@@ -29,9 +29,21 @@
         @if (genderOpen) {<div id="gender-options" role="listbox" aria-label="Gender" class="gender-options">@for (gender of genders; track gender; let i = $index) {<button type="button" role="option" [id]="'gender-' + i" [attr.aria-selected]="genderIndex === i" [class.active]="genderIndex === i" (click)="selectGender(i)">{{gender}}</button>}</div>}
         @if (attempted && form.controls.gender.invalid) {<p class="error">Select a gender.</p>}
       </div>
+      <div class="field-separator" aria-hidden="true">or</div>
       <label>Date of Birth (optional)<input data-field="dob" type="date" formControlName="dob" [max]="today" (change)="dobChanged()" /></label>
       @if(form.controls.dob.value){<p class="hint wide">Age is calculated from Date of Birth (Bangladesh date). Clear Date of Birth to enter a reported age instead.</p>}
       <label class="wide">Address (optional)<textarea data-field="address" rows="2" formControlName="address"></textarea></label>
+      @if (partnerPrograms.length) {
+        <label class="wide"><input type="checkbox" formControlName="corporate" /> Corporate / community discount</label>
+        @if (form.controls.corporate.value) {
+          <label>Partner program<select formControlName="partner_program_id"><option value="">Select partner</option>@for (program of partnerPrograms; track program.id) {<option [value]="program.id">{{program.title}} · {{program.discount_value}}{{program.discount_type === 'percentage' ? '%' : '৳'}}</option>}</select></label>
+          <label>Member / resident ID (optional)<input formControlName="partner_member_identifier" /></label>
+          <label>Proof type (optional)<select formControlName="partner_evidence_type"><option value="">Not provided</option><option value="nid_copy">NID photocopy</option><option value="address_proof">Proof of address</option><option value="member_id">Member / employee ID</option><option value="committee_letter">Committee letter</option></select></label>
+          <label>Proof reference (optional)<input formControlName="partner_evidence_reference" placeholder="Document name or masked reference" /></label>
+          <label class="wide">Issuer / committee (optional)<input formControlName="partner_issuer_or_committee" /></label>
+          <p class="hint wide">Eligibility will remain pending until Administration verifies the optional proof.</p>
+        }
+      }
     </div>
   }
   @if (error) {<p class="error" role="alert">{{error}}</p>}

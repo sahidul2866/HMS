@@ -15,18 +15,18 @@
 
     @if (summary) {
       <div class="hero-summary">
-        <div class="hero-stat"><div class="label">Medicines</div><div class="value">{{ summary.total_medicines }}</div></div>
-        <div class="hero-stat"><div class="label">Low Stock</div><div class="value">{{ summary.low_stock_medicines }}</div></div>
-        <div class="hero-stat"><div class="label">Customers</div><div class="value">{{ summary.total_customers }}</div></div>
-        <div class="hero-stat"><div class="label">Sales</div><div class="value">{{ summary.total_sales }}</div></div>
-        <div class="hero-stat"><div class="label">Returns</div><div class="value">{{ summary.total_returns }}</div></div>
+        <button class="hero-stat clickable" type="button" (click)="open('/pharmacy/medicines')"><span class="label">Medicines</span><span class="value">{{ summary.total_medicines }}</span></button>
+        <button class="hero-stat clickable" type="button" (click)="open('/pharmacy/medicines')"><span class="label">Low Stock</span><span class="value">{{ summary.low_stock_medicines }}</span></button>
+        <button class="hero-stat clickable" type="button" (click)="open('/pharmacy/sales/list')"><span class="label">Customers</span><span class="value">{{ summary.total_customers }}</span></button>
+        <button class="hero-stat clickable" type="button" (click)="open('/pharmacy/sales/list')"><span class="label">Sales</span><span class="value">{{ summary.total_sales }}</span></button>
+        <button class="hero-stat clickable" type="button" (click)="open('/pharmacy/sales/list')"><span class="label">Returns</span><span class="value">{{ summary.total_returns }}</span></button>
       </div>
     }
   </section>
 
   <section class="dashboard-summary-grid">
     @for (kpi of pharmacyKpis; track kpi.label) {
-      <article class="dashboard-kpi">
+      <article class="dashboard-kpi clickable" role="button" tabindex="0" (click)="open(kpi.route)" (keydown.enter)="open(kpi.route)">
         <span>{{ kpi.label }}</span>
         <strong>{{ kpi.value }}</strong>
         <small>{{ kpi.detail }}</small>

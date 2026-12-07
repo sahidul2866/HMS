@@ -29,7 +29,9 @@ app.add_middleware(RequestLoggingMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.frontend_origins,
-    allow_origin_regex=settings.frontend_origin_regex,
+    # LAN origins are useful only for the local Windows dev server. Do not
+    # silently broaden a production deployment beyond its explicit allowlist.
+    allow_origin_regex=settings.frontend_origin_regex if settings.app_env == "development" else None,
     allow_methods=["*"],
     allow_headers=["*"],
     allow_credentials=True,

@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.exceptions import AppException
+from app.models.billing import BillingInvoice, BillingInvoiceItem
 from app.models.radiology import PACSLink, RadiologyOrder, RadiologyReport, RadiologyReportSection
 from app.models.user import User
 from app.modules.audit.service import AuditService
@@ -498,6 +499,7 @@ class RadiologyService:
         patient = order.patient
         report = order.reports[0] if order.reports else None
         pacs_link = order.pacs_links[0] if order.pacs_links else None
+        release_allowed = self._report_release_allowed([source.id for source in order.source_visit_orders])
         return ClinicalInvestigationWorkItemRead(
             order_id=order.id,
             admission_id=order.admission_id,
@@ -525,6 +527,8 @@ class RadiologyService:
             pacs_study_uid=pacs_link.study_uid if pacs_link else None,
             lab_order_id=None,
             radiology_order_id=order.id,
+            report_release_allowed=release_allowed,
+            report_release_status="ready" if release_allowed else "payment_due",
         )
 
     def _new_pacs_link(self, order_id: UUID, payload: PACSLinkCreate, viewer_url: str, user_id: UUID) -> PACSLink:
@@ -567,6 +571,7 @@ class RadiologyService:
         return SimpleNamespace(id=user.id, branch_id=None)  # type: ignore[return-value]
 
     def _serialize_legacy(self, order) -> ClinicalInvestigationWorkItemRead:
+        release_allowed = self._report_release_allowed([order.id])
         return ClinicalInvestigationWorkItemRead(
             order_id=order.id,
             visit_id=order.visit_id,
@@ -593,4 +598,17 @@ class RadiologyService:
             pacs_study_uid=None,
             lab_order_id=order.lab_order_id,
             radiology_order_id=order.radiology_order_id,
+            report_release_allowed=release_allowed,
+            report_release_status="ready" if release_allowed else "payment_due",
         )
+
+    def _report_release_allowed(self, order_ids: list) -> bool:
+        if not order_ids:
+            return False
+        invoices = self.db.scalars(
+            select(BillingInvoice)
+            .join(BillingInvoiceItem, BillingInvoiceItem.invoice_id == BillingInvoice.id)
+            .where(BillingInvoiceItem.source_opd_visit_order_id.in_(order_ids), BillingInvoice.status != "void")
+            .order_by(BillingInvoice.created_at.desc())
+        ).unique().all()
+        return bool(invoices) and all(invoice.due_amount <= 0 for invoice in invoices)

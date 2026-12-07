@@ -9,7 +9,7 @@
       <div class="toolbar-row">
         <button class="secondary-btn" type="button" (click)="navigateToQueue()">Doctor Serials &amp; PA</button>
         <button class="secondary-btn" type="button" (click)="navigateToVisitList()">Visit List</button>
-        <button class="secondary-btn" type="button" (click)="navigateToNewPatient()">Add New Patient</button>
+        <button class="secondary-btn" type="button" (click)="navigateToNewPatient()">Register Walk-in Patient</button>
         <button class="primary-btn" type="button" (click)="navigateToRegisterVisit()">Register Visit</button>
       </div>
     </div>
@@ -36,10 +36,12 @@
 
       <div class="kpi-grid">
         @for (kpi of dashboardKpis; track kpi.label) {
-          <article class="kpi-card" [attr.data-tone]="kpi.tone">
+          <article class="kpi-card kpi-card--clickable" [attr.data-tone]="kpi.tone" role="button" tabindex="0" (click)="openKpi(kpi)" (keydown.enter)="openKpi(kpi)">
+            <div class="kpi-card__head"><span class="kpi-card__tag">OPD</span><span class="kpi-card__badge">LIVE</span></div>
             <span class="kpi-label">{{ kpi.label }}</span>
             <strong class="kpi-value">{{ kpi.value }}</strong>
             <span class="kpi-detail">{{ kpi.detail }}</span>
+            <i></i>
           </article>
         }
       </div>

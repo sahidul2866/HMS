@@ -1,0 +1,16 @@
+<section class="opd-configuration-shell">
+  <nav class="section-tabs" aria-label="OPD configuration sections">
+    <button type="button" [class.active]="activeSection === 'doctor'" (click)="activeSection = 'doctor'">
+      Doctor Settings
+    </button>
+    <button type="button" [class.active]="activeSection === 'rules'" (click)="activeSection = 'rules'">
+      OPD Rules &amp; Profiles
+    </button>
+  </nav>
+
+  @if (activeSection === 'doctor') {
+    <app-opd-settings />
+  } @else {
+    <app-configuration-workspace />
+  }
+</section>

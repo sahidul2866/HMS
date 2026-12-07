@@ -103,7 +103,7 @@ export class LaboratoryWorkbenchComponent {
     if (!this.selectedItem) {
       return false;
     }
-    return ['verified', 'completed'].includes(this.selectedItem.status) && Boolean(this.selectedItem.result_text?.trim());
+    return this.selectedItem.report_release_allowed === true && ['verified', 'completed'].includes(this.selectedItem.status) && Boolean(this.selectedItem.result_text?.trim());
   }
 
   formatStatus(status: string): string {

@@ -5,6 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import AppException
+from app.models.billing import BillingInvoice, BillingInvoiceItem
 from app.models.laboratory import LabOrder, LabOrderItem, LabResult, LabResultItem
 from app.models.user import User
 from app.modules.audit.service import AuditService
@@ -161,6 +162,7 @@ class LaboratoryService:
         patient = order.patient
         item = order.items[0] if order.items else None
         result = order.results[0] if order.results else None
+        release_allowed = self._report_release_allowed([source.id for source in order.source_visit_orders])
         return ClinicalInvestigationWorkItemRead(
             order_id=order.id,
             admission_id=order.admission_id,
@@ -186,9 +188,12 @@ class LaboratoryService:
             verified_at=order.verified_at,
             lab_order_id=order.id,
             radiology_order_id=None,
+            report_release_allowed=release_allowed,
+            report_release_status="ready" if release_allowed else "payment_due",
         )
 
     def _serialize_legacy(self, order) -> ClinicalInvestigationWorkItemRead:
+        release_allowed = self._report_release_allowed([order.id])
         return ClinicalInvestigationWorkItemRead(
             order_id=order.id,
             visit_id=order.visit_id,
@@ -213,4 +218,17 @@ class LaboratoryService:
             verified_at=order.verified_at,
             lab_order_id=order.lab_order_id,
             radiology_order_id=order.radiology_order_id,
+            report_release_allowed=release_allowed,
+            report_release_status="ready" if release_allowed else "payment_due",
         )
+
+    def _report_release_allowed(self, order_ids: list) -> bool:
+        if not order_ids:
+            return False
+        invoices = self.db.scalars(
+            select(BillingInvoice)
+            .join(BillingInvoiceItem, BillingInvoiceItem.invoice_id == BillingInvoice.id)
+            .where(BillingInvoiceItem.source_opd_visit_order_id.in_(order_ids), BillingInvoice.status != "void")
+            .order_by(BillingInvoice.created_at.desc())
+        ).unique().all()
+        return bool(invoices) and all(invoice.due_amount <= 0 for invoice in invoices)

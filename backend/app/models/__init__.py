@@ -25,6 +25,26 @@ from app.models.accounting import (
 from app.models.audit_log import AuditLog
 from app.models.billing import BillingInvoice, BillingInvoiceItem, BillingItemConfig, BillingPayment, BillingRefund, BillingService, ReferredDoctor
 from app.models.billing_links import BillingItemLink
+from app.models.inventory import (
+    InventoryCategory,
+    InventoryItem,
+    InventoryRequisition,
+    InventoryStockTransaction,
+    InventoryStore,
+    InventoryStoreItem,
+    PurchaseRequest,
+    Reagent,
+    ReagentBatch,
+    ReagentTestMapping,
+    ReagentUsage,
+    ReagentWastage,
+    StockAdjustment,
+    StockBatch,
+    StockIssue,
+    StockReceiving,
+    StockTransfer,
+    Supplier,
+)
 from app.models.catering import (
     CateringDietOrder,
     CateringDietType,
@@ -51,9 +71,13 @@ from app.models.blood_bank import (
     BloodUnit,
 )
 from app.models.laboratory import LabAttachment, LabOrder, LabOrderItem, LabResult, LabResultItem
+from app.models.diagnostic_workflow import DiagnosticSample, ReportDelivery
 from app.models.branch import Branch
 from app.models.configuration import ConfigurationProfile
+from app.models.partner_program import PatientPartnerEnrollment, PartnerProgram
 from app.models.department import Department
+from app.models.doctor_category import DoctorCategory
+from app.models.doctor_room import DoctorRoom
 from app.models.encounter import (
     ERVisit,
     ERAmbulanceRecord,
@@ -150,6 +174,8 @@ from app.models.scanner import ScanCode, ScanEvent, ScanSetting
 from app.models.scope import RoleScope, UserScope
 from app.models.user import User, role_permissions, user_permissions, user_roles
 from app.models.staff_bot import StaffBotAuditLog, StaffBotConversation, StaffBotMessage, StaffBotSetting
+from app.models.module_registry import ModuleRegistryEntry
+from app.models.operational_posting import OperationalPosting, HRSalaryRevision, HRPayrollAdjustment
 from app.models.transport import (
     TransportDriver,
     TransportFuelLog,
@@ -193,6 +219,10 @@ __all__ = [
     "SupplierInvoice",
     "SupplierPayment",
     "AuditLog",
+    "PartnerProgram",
+    "PatientPartnerEnrollment",
+    "DoctorCategory",
+    "DoctorRoom",
     "BillingInvoice",
     "BillingInvoiceItem",
     "BillingPayment",
@@ -200,6 +230,24 @@ __all__ = [
     "BillingService",
     "ReferredDoctor",
     "BillingItemLink",
+    "InventoryCategory",
+    "InventoryItem",
+    "InventoryRequisition",
+    "InventoryStockTransaction",
+    "InventoryStore",
+    "InventoryStoreItem",
+    "PurchaseRequest",
+    "Reagent",
+    "ReagentBatch",
+    "ReagentTestMapping",
+    "ReagentUsage",
+    "ReagentWastage",
+    "StockAdjustment",
+    "StockBatch",
+    "StockIssue",
+    "StockReceiving",
+    "StockTransfer",
+    "Supplier",
     "CateringDietOrder",
     "CateringDietType",
     "CateringInventoryUsage",
@@ -226,6 +274,8 @@ __all__ = [
     "LabOrderItem",
     "LabResult",
     "LabResultItem",
+    "DiagnosticSample",
+    "ReportDelivery",
     "PACSLink",
     "RadiologyAttachment",
     "RadiologyOrder",
@@ -328,6 +378,9 @@ __all__ = [
     "StaffBotConversation",
     "StaffBotMessage",
     "StaffBotSetting",
+    "OperationalPosting",
+    "HRSalaryRevision",
+    "HRPayrollAdjustment",
     "TransportDriver",
     "TransportFuelLog",
     "TransportMaintenance",

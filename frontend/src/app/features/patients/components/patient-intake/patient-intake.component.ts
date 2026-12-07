@@ -1,15 +1,16 @@
 import { CommonModule } from '@angular/common';
-import { AfterViewInit, Component, ElementRef, EventEmitter, Input, OnDestroy, Output, inject } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, EventEmitter, Input, OnDestroy, OnInit, Output, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Subscription } from 'rxjs';
-import { Patient, PatientLookupResult } from '../../models/patient.models';
+import { Patient, PatientLookupResult, PartnerProgram } from '../../models/patient.models';
 import { PatientService } from '../../services/patient.service';
+import { calculateAgeFromDob, normalizePatientAge } from '../../../../shared/utils/patient-age';
 
 @Component({
   selector: 'app-patient-intake', standalone: true, imports: [CommonModule, ReactiveFormsModule],
   templateUrl: './patient-intake.component.html', styleUrls: ['./patient-intake.component.scss'],
 })
-export class PatientIntakeComponent implements AfterViewInit, OnDestroy {
+export class PatientIntakeComponent implements AfterViewInit, OnDestroy, OnInit {
   private readonly api = inject(PatientService);
   private readonly el = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly fb = inject(FormBuilder);
@@ -36,6 +37,7 @@ export class PatientIntakeComponent implements AfterViewInit, OnDestroy {
   readonly genders = ['Male', 'Female', 'Other'];
   busy = false;
   error = '';
+  partnerPrograms: PartnerProgram[] = [];
   attempted = false;
   private waitForLookup = false;
   private request?: Subscription;
@@ -46,8 +48,23 @@ export class PatientIntakeComponent implements AfterViewInit, OnDestroy {
   readonly form = this.fb.nonNullable.group({
     phone: ['', [Validators.required, Validators.pattern(/^01[0-9]{9}$/)]],
     full_name: ['', [Validators.required, Validators.maxLength(200)]],
-    age: this.fb.control<number | null>(null), unit: 'years', gender: ['', Validators.required], dob: '', address: '',
+    age: this.fb.control<number | null>(null, Validators.required), unit: ['years', Validators.required], gender: ['', Validators.required], dob: '', address: '',
+    corporate: false, partner_program_id: '', partner_member_identifier: '', partner_relationship_type: 'self', partner_evidence_type: '', partner_evidence_reference: '', partner_issuer_or_committee: '',
   });
+  ngOnInit(): void {
+    this.api.partnerPrograms().subscribe({next: programs => this.partnerPrograms = programs});
+    this.form.controls.age.valueChanges.subscribe(value => {
+      if (value !== null) {
+        this.form.controls.dob.setValue('', {emitEvent: false});
+        const age = normalizePatientAge(value, this.form.controls.unit.value as 'years' | 'months' | 'days');
+        if (age) this.form.patchValue({age: age.value, unit: age.unit}, {emitEvent: false});
+      }
+    });
+    this.form.controls.unit.valueChanges.subscribe(unit => {
+      const age = normalizePatientAge(this.form.controls.age.value, unit as 'years' | 'months' | 'days');
+      if (age) this.form.patchValue({age: age.value, unit: age.unit}, {emitEvent: false});
+    });
+  }
   ngAfterViewInit(): void { if (!this.selected) setTimeout(() => this.focus('phone')); }
   ngOnDestroy(): void { clearTimeout(this.timer); this.request?.unsubscribe(); this.saveRequest?.unsubscribe(); }
   focus(name: string): void { this.el.nativeElement.querySelector<HTMLElement>(`[data-field="${name}"]`)?.focus(); }
@@ -86,18 +103,12 @@ export class PatientIntakeComponent implements AfterViewInit, OnDestroy {
     }, error: () => { this.busy = false; this.error = 'Could not load this patient. Select the profile again to retry.'; }});
   }
   ageText(patient: Patient): string {
-    if (patient.date_of_birth) { const age = this.ageFromDob(patient.date_of_birth); return `${age.value} ${age.unit}`; }
+    if (patient.date_of_birth) { const age = calculateAgeFromDob(patient.date_of_birth, this.today); return `${age.value} ${age.unit}`; }
     return patient.reported_age_value != null ? `${patient.reported_age_value} ${patient.reported_age_unit} (reported${patient.age_reference_date ? " " + patient.age_reference_date : ""})` : 'Age not recorded';
-  }
-  private ageFromDob(dob: string): {value: number; unit: string} {
-    const born = new Date(dob + 'T00:00:00Z'), now = new Date(this.today + 'T00:00:00Z');
-    const years = now.getUTCFullYear() - born.getUTCFullYear() - +(now.getUTCMonth() < born.getUTCMonth() || (now.getUTCMonth() === born.getUTCMonth() && now.getUTCDate() < born.getUTCDate()));
-    const months = (now.getUTCFullYear() - born.getUTCFullYear()) * 12 + now.getUTCMonth() - born.getUTCMonth() - +(now.getUTCDate() < born.getUTCDate());
-    return years > 0 ? {value: years, unit: 'years'} : months > 0 ? {value: months, unit: 'months'} : {value: Math.floor((+now - +born) / 86400000), unit: 'days'};
   }
   dobChanged(): void {
     const dob = this.form.getRawValue().dob;
-    if (dob && dob <= this.today) { const age = this.ageFromDob(dob); this.form.patchValue({age: age.value, unit: age.unit}); }
+    if (dob && dob <= this.today) { const age = calculateAgeFromDob(dob, this.today); this.form.patchValue({age: age.value, unit: age.unit}, {emitEvent: false}); }
   }
   genderFocusOut(event: FocusEvent): void {
     if (!(event.currentTarget as HTMLElement).contains(event.relatedTarget as Node | null)) this.genderOpen = false;
@@ -146,12 +157,18 @@ export class PatientIntakeComponent implements AfterViewInit, OnDestroy {
     if (this.state !== 'empty') { this.error = this.state === 'matches' ? 'Select a patient or choose Register New Patient with This Number.' : 'Complete the mobile lookup before continuing.'; this.choosing = this.matches.length > 0; this.focus('phone'); return; }
     const value = this.form.getRawValue();
     if (value.age !== null && (!Number.isInteger(value.age) || value.age < 0 || value.age > ({years: 130, months: 1560, days: 47483}[value.unit] || 0))) { this.error = 'Enter a whole age between 0 and 130 years, using the selected unit.'; this.focus('age'); return; }
-    if (value.dob && (value.dob > this.today || this.ageFromDob(value.dob).value > 130 && this.ageFromDob(value.dob).unit === 'years')) { this.error = 'Date of birth must be within the past 130 years.'; this.focus('dob'); return; }
+    if (value.dob && (value.dob > this.today || calculateAgeFromDob(value.dob, this.today).value > 130 && calculateAgeFromDob(value.dob, this.today).unit === 'years')) { this.error = 'Date of birth must be within the past 130 years.'; this.focus('dob'); return; }
     if (this.form.invalid || !value.full_name.trim()) { this.error = 'Enter a valid mobile number, full name and gender.'; return; }
     this.busy = true;
     this.saveRequest = this.api.create({first_name: '', last_name: '', full_name: value.full_name.trim(), phone: value.phone,
       gender: value.gender, date_of_birth: value.dob || null, address: value.address.trim() || null,
       reported_age_value: value.dob ? null : value.age, reported_age_unit: !value.dob && value.age !== null ? value.unit : null,
+      partner_program_id: value.corporate && value.partner_program_id ? value.partner_program_id : null,
+      partner_member_identifier: value.corporate ? value.partner_member_identifier.trim() || null : null,
+      partner_relationship_type: value.corporate ? value.partner_relationship_type : null,
+      partner_evidence_type: value.corporate ? value.partner_evidence_type || null : null,
+      partner_evidence_reference: value.corporate ? value.partner_evidence_reference.trim() || null : null,
+      partner_issuer_or_committee: value.corporate ? value.partner_issuer_or_committee.trim() || null : null,
       registration_request_id: this.requestId,
     }).subscribe({next: patient => { this.busy = false; this.selected = patient; this.form.markAsPristine(); this.patientReady.emit({...patient, full_name: `${patient.first_name} ${patient.last_name}`.trim()}); },
       error: () => { this.busy = false; this.error = 'Registration could not be confirmed. Retry with the same details; a retry will not create a duplicate.'; }});

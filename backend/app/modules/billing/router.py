@@ -2,12 +2,15 @@ from datetime import date
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.dependencies.auth import get_current_user, get_request_context
-from app.dependencies.permissions import require_permissions
+from app.dependencies.permissions import require_any_permissions, require_permissions
 from app.modules.billing.service import BillingServiceManager
+from app.modules.appointments.journey import AppointmentJourney
+from app.models.encounter import OPDVisit
 from app.schemas.billing import (
     BillingDraftRead,
     BillingInvoiceCreate,
@@ -28,6 +31,8 @@ from app.schemas.billing import (
     BillingSummaryRead,
     BillingServiceCreate,
     BillingServiceRead,
+    ReferredDoctorCreate,
+    ReferredDoctorRead,
 )
 
 router = APIRouter(prefix="/billing", tags=["Billing"])
@@ -48,7 +53,7 @@ def update_billing_settings(
     return BillingServiceManager(db).update_settings(payload, user, context)
 
 
-@router.get("/services", response_model=list[BillingServiceRead], dependencies=[Depends(require_permissions("billing.view"))])
+@router.get("/services", response_model=list[BillingServiceRead], dependencies=[Depends(require_any_permissions("billing.view", "information.view"))])
 def list_billing_services(user=Depends(get_current_user), db: Session = Depends(get_db)) -> list[BillingServiceRead]:
     return [BillingServiceRead.model_validate(item) for item in BillingServiceManager(db).list_services(user)]
 
@@ -84,6 +89,27 @@ def update_billing_service_controls(
     return BillingServiceRead.model_validate(service)
 
 
+@router.get("/doctors", response_model=list[ReferredDoctorRead], dependencies=[Depends(require_permissions("billing.view"))])
+def list_billing_doctors(user=Depends(get_current_user), db: Session = Depends(get_db)) -> list[ReferredDoctorRead]:
+    doctors = BillingServiceManager(db).list_doctors(user)
+    return [ReferredDoctorRead.model_validate(doctor) for doctor in doctors]
+
+
+@router.post(
+    "/doctors",
+    response_model=ReferredDoctorRead,
+    dependencies=[Depends(require_permissions("billing.doctor.manage"))],
+)
+def create_billing_doctor(
+    payload: ReferredDoctorCreate,
+    context=Depends(get_request_context),
+    user=Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> ReferredDoctorRead:
+    doctor = BillingServiceManager(db).create_doctor(payload, user, context)
+    return ReferredDoctorRead.model_validate(doctor)
+
+
 @router.get("/invoices", response_model=list[BillingInvoiceListItem], dependencies=[Depends(require_permissions("billing.view"))])
 def list_billing_invoices(
     referral_name: str | None = None,
@@ -115,6 +141,17 @@ def list_billing_invoices(
 def get_billing_invoice(invoice_id: UUID, user=Depends(get_current_user), db: Session = Depends(get_db)) -> BillingInvoiceRead:
     invoice = BillingServiceManager(db).get_invoice(invoice_id, user)
     return BillingInvoiceRead.model_validate(invoice, from_attributes=True)
+
+
+@router.get("/invoices/{invoice_id}/appointment-confirmation", dependencies=[Depends(require_permissions("billing.view"))])
+def get_appointment_confirmation(invoice_id: UUID, user=Depends(get_current_user), db: Session = Depends(get_db)):
+    invoice = BillingServiceManager(db).get_invoice(invoice_id, user)
+    visit = db.scalar(select(OPDVisit).where(OPDVisit.id == invoice.source_opd_visit_id)) if invoice.source_opd_visit_id else None
+    if not visit or not visit.source_appointment_id:
+        from app.core.exceptions import AppException
+
+        raise AppException(404, "appointment_confirmation_not_found", "This invoice is not linked to an appointment")
+    return AppointmentJourney(db).confirmation(visit.source_appointment_id, user)
 
 
 @router.get(

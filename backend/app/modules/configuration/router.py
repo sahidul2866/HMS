@@ -4,10 +4,12 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.dependencies.auth import get_current_user
+from app.dependencies.auth import get_current_user, get_request_context
 from app.dependencies.permissions import require_any_permissions
 from app.modules.configuration.service import ConfigurationService
 from app.schemas.configuration import ConfigurationProfileCreate, ConfigurationProfileRead, ConfigurationProfileUpdate, ConfigurationWorkspaceRead
+from app.modules.configuration.module_service import ModuleRegistryService
+from app.schemas.module_registry import ModuleActivationRequest, ModuleAvailabilityRead, ModuleRegistryRead
 
 router = APIRouter(prefix="/configuration", tags=["configuration"])
 
@@ -40,3 +42,23 @@ def update_profile(profile_id: str, payload: ConfigurationProfileUpdate, user=De
 def delete_profile(profile_id: str, user=Depends(get_current_user), db: Session = Depends(get_db)) -> dict[str, bool]:
     ConfigurationService(db).delete_profile(profile_id, user)
     return {"success": True}
+
+
+@router.get("/modules/availability", response_model=list[ModuleAvailabilityRead])
+def module_availability(user=Depends(get_current_user), db: Session = Depends(get_db)) -> list[ModuleAvailabilityRead]:
+    return ModuleRegistryService(db).availability(user)
+
+
+@router.get("/modules", response_model=list[ModuleRegistryRead], dependencies=[Depends(require_any_permissions("settings.configuration.manage"))])
+def list_modules(user=Depends(get_current_user), db: Session = Depends(get_db)) -> list[ModuleRegistryRead]:
+    return ModuleRegistryService(db).list_modules(user)
+
+
+@router.post("/modules/{module_code}/request", response_model=ModuleRegistryRead, dependencies=[Depends(require_any_permissions("settings.configuration.manage"))])
+def request_module(module_code: str, payload: ModuleActivationRequest, context=Depends(get_request_context), user=Depends(get_current_user), db: Session = Depends(get_db)) -> ModuleRegistryRead:
+    return ModuleRegistryService(db).request(module_code, payload.enabled, payload.reason, user, context)
+
+
+@router.post("/modules/{module_code}/approve", response_model=ModuleRegistryRead, dependencies=[Depends(require_any_permissions("settings.configuration.manage"))])
+def approve_module(module_code: str, context=Depends(get_request_context), user=Depends(get_current_user), db: Session = Depends(get_db)) -> ModuleRegistryRead:
+    return ModuleRegistryService(db).approve(module_code, user, context)

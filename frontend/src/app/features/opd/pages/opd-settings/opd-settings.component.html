@@ -6,7 +6,8 @@
         <h1 class="page-title">Doctor Configuration Desk</h1>
         <div class="page-subtitle">The base page lists all configurable OPD items. Editing happens inside one popup where the doctor is selected and values are managed together.</div>
       </div>
-      <div class="toolbar-row">
+      <div class="toolbar-row doctor-settings-actions">
+        <button class="secondary-btn" type="button" (click)="openAddDoctor()">Add Doctor</button>
         <button class="primary-btn" type="button" (click)="openEditor('fee', selectedDoctorId || (doctors.length ? doctors[0].id : ''))" [disabled]="loading || !doctors.length">
           Configure
         </button>
@@ -253,6 +254,114 @@
                 {{ saving ? 'Saving...' : 'Save OPD Settings' }}
               </button>
             }
+          </div>
+        </form>
+      </section>
+    </div>
+  }
+
+  @if (doctorCreateOpen) {
+    <div class="modal-backdrop" (click)="closeAddDoctor()">
+      <section class="modal-card opd-editor-card" (click)="$event.stopPropagation()">
+        <div class="modal-header">
+          <div>
+            <p class="modal-label">Doctor Settings</p>
+            <h3>Add Doctor</h3>
+            <p class="page-subtitle">Create a new doctor account directly. An HR employee record is not required.</p>
+          </div>
+          <button class="icon-btn" type="button" (click)="closeAddDoctor()">×</button>
+        </div>
+
+        <form class="editor-form" [formGroup]="doctorForm" (ngSubmit)="createDoctor()">
+          <section class="editor-section">
+            <div class="editor-grid">
+              <label class="field field--wide">
+                <span>Full Name</span>
+                <input type="text" formControlName="full_name" placeholder="Doctor's full name" />
+              </label>
+              <label class="field">
+                <span>Email</span>
+                <input type="email" formControlName="email" placeholder="doctor@example.com" />
+              </label>
+              <label class="field">
+                <span>Username</span>
+                <input type="text" formControlName="username" placeholder="doctor.username" />
+              </label>
+              <label class="field">
+                <span>Doctor Category / Specialty</span>
+                <select formControlName="category" (change)="onCategorySelectionChanged($event)">
+                  <option value="">Select doctor category</option>
+                  @for (category of categories; track category.id) {
+                    <option [value]="category.name">{{ category.name }}</option>
+                  }
+                  @if (canManageMasterData) {
+                    <option value="__add_category__">＋ Add new category</option>
+                  }
+                </select>
+              </label>
+              <label class="field">
+                <span>Department <small>(optional for clinics)</small></span>
+                <select formControlName="department_id" (change)="onDepartmentSelectionChanged($event)">
+                  <option value="">No department</option>
+                  @for (department of departments; track department.id) {
+                    <option [value]="department.id">{{ department.name }}</option>
+                  }
+                  @if (canManageMasterData) {
+                    <option value="__add_department__">＋ Add new department</option>
+                  }
+                </select>
+              </label>
+              <label class="field">
+                <span>Room / Door Number</span>
+                <select formControlName="room_number" (change)="onRoomSelectionChanged($event)">
+                  <option value="">No room assigned</option>
+                  @for (room of rooms; track room.id) {
+                    <option [value]="room.id">{{ room.room_number }}</option>
+                  }
+                  @if (canManageMasterData) {
+                    <option value="__add_room__">＋ Add new room number</option>
+                  }
+                </select>
+              </label>
+              @if (inlineMasterType) {
+                <div class="inline-master-create field--wide">
+                  <div class="inline-master-create__header">
+                    <div>
+                      <p class="section-kicker">Admin-only quick create</p>
+                      <h4>{{ inlineMasterTitle }}</h4>
+                    </div>
+                    <button class="icon-btn" type="button" (click)="closeInlineMaster()">×</button>
+                  </div>
+                  <div class="editor-grid">
+                    <label class="field">
+                      <span>{{ inlineMasterFieldLabel }}</span>
+                      <input type="text" [formControl]="inlineMasterForm.controls.name" [placeholder]="inlineMasterPlaceholder" />
+                    </label>
+                    <label class="field">
+                      <span>Description</span>
+                      <input type="text" [formControl]="inlineMasterForm.controls.description" placeholder="Optional description" />
+                    </label>
+                  </div>
+                  <div class="editor-actions">
+                    <button class="secondary-btn" type="button" (click)="closeInlineMaster()">Cancel</button>
+                    <button class="primary-btn" type="button" [disabled]="inlineMasterSaving" (click)="createInlineMaster()">
+                      {{ inlineMasterSaving ? 'Creating...' : 'Create and Select' }}
+                    </button>
+                  </div>
+                </div>
+              }
+              <label class="field field--wide">
+                <span>Temporary Password</span>
+                <input type="text" formControlName="password" />
+                <small class="field-hint">The doctor will be asked to change this password at first login.</small>
+              </label>
+            </div>
+          </section>
+          <div class="editor-actions">
+            <button class="secondary-btn" type="button" (click)="closeAddDoctor()">Cancel</button>
+            <button class="primary-btn" type="submit" [disabled]="doctorCreateSaving">
+              {{ doctorCreateSaving ? 'Creating Doctor...' : 'Create Doctor' }}
+            </button>
           </div>
         </form>
       </section>

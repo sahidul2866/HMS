@@ -1,6 +1,7 @@
 from datetime import date, datetime
+from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from app.schemas.user import CurrentUserRead
 
@@ -34,7 +35,7 @@ class PatientPortalAccountRead(BaseModel):
     is_active: bool
     opd_consultation_fee: str = "0.00"
     opd_follow_up_fee: str = "0.00"
-    opd_follow_up_days: int = 30
+    opd_follow_up_days: int = 3
     opd_prescription_header_name: None = None
     opd_prescription_header_degrees: None = None
     opd_prescription_header_specialty: None = None
@@ -75,9 +76,21 @@ class PatientRegisterRequest(BaseModel):
     phone: str = Field(min_length=5, max_length=30)
     gender: str | None = None
     date_of_birth: date | None = None
+    reported_age_value: int | None = Field(default=None, ge=0, strict=True)
+    reported_age_unit: Literal["years", "months", "days"] | None = None
     address: str | None = None
     emergency_contact_name: str | None = None
     emergency_contact_phone: str | None = None
+
+    @model_validator(mode="after")
+    def validate_age_or_dob(self):
+        if self.date_of_birth and self.reported_age_value is not None:
+            raise ValueError("Provide either date of birth or reported age, not both")
+        if (self.reported_age_value is None) != (self.reported_age_unit is None):
+            raise ValueError("Provide both reported age and its unit")
+        if self.reported_age_value is not None and self.reported_age_value > {"years": 130, "months": 1560, "days": 47483}[self.reported_age_unit]:
+            raise ValueError("Age must not exceed 130 years")
+        return self
 
 
 class PatientPortalAccountCreate(BaseModel):

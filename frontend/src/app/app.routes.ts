@@ -188,7 +188,6 @@ export const appRoutes: Routes = [
       ...cateringRoutes,
       ...transportRoutes,
       ...telemedicineRoutes,
-      ...outpatientRoutes,
       {
         path: 'scanner/settings',
         loadComponent: () => import('./features/scanner/pages/scanner-settings/scanner-settings.component').then(module => module.ScannerSettingsComponent),
@@ -344,6 +343,24 @@ export const appRoutes: Routes = [
         canActivate: [permissionGuard],
         data: { permissions: [permission], tabLabel, otTab },
       })),
+      {
+        path: 'information-desk',
+        loadComponent: () => import('./features/information-desk/pages/information-desk.component').then(module => module.InformationDeskComponent),
+        canActivate: [permissionGuard],
+        data: { permissions: ['information.view'], tabLabel: 'Information Desk' },
+      },
+      {
+        path: 'sample-collection',
+        loadComponent: () => import('./features/diagnostic-workflow/pages/diagnostic-workflow.component').then(module => module.DiagnosticWorkflowComponent),
+        canActivate: [permissionGuard],
+        data: { permissions: ['laboratory.view'], tabLabel: 'Sample Collection', workflowTab: 'samples' },
+      },
+      {
+        path: 'report-delivery',
+        loadComponent: () => import('./features/diagnostic-workflow/pages/diagnostic-workflow.component').then(module => module.DiagnosticWorkflowComponent),
+        canActivate: [permissionGuard],
+        data: { permissions: ['report_delivery.lookup', 'billing.view'], permissionMode: 'any', tabLabel: 'Report Delivery', workflowTab: 'delivery' },
+      },
       {
         path: 'laboratory',
         loadComponent: () => import('./features/laboratory/pages/laboratory-overview/laboratory-overview.component').then(module => module.LaboratoryOverviewComponent),

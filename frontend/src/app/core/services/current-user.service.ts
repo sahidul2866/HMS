@@ -4,10 +4,7 @@ import { Observable, catchError, of, throwError } from 'rxjs';
 import { ApiBaseService } from './api-base.service';
 import { ApiCacheService } from './api-cache.service';
 import { User } from '../models/auth.models';
-import { HttpHeaders } from '@angular/common/http';
 import { inject } from '@angular/core';
-
-const SKIP_AUTH_REFRESH_HEADER = 'X-Skip-Auth-Refresh';
 
 @Injectable({ providedIn: 'root' })
 export class CurrentUserService extends ApiBaseService {
@@ -16,20 +13,12 @@ export class CurrentUserService extends ApiBaseService {
 
   getCurrentUser(): Observable<User> {
     return this.currentUser$ ?? this.cache.get('auth:me', () =>
-      this.http.get<User>(this.url('/auth/me'), {
-        headers: new HttpHeaders({
-          [SKIP_AUTH_REFRESH_HEADER]: '1',
-        }),
-      }).pipe(
+      this.http.get<User>(this.url('/auth/me')).pipe(
         catchError((error) => {
           if (error?.status !== 401) {
             return throwError(() => error);
           }
-          return this.http.get<User>(this.url('/patient-auth/me'), {
-            headers: new HttpHeaders({
-              [SKIP_AUTH_REFRESH_HEADER]: '1',
-            }),
-          });
+          return this.http.get<User>(this.url('/patient-auth/me'));
         })
       )
     );

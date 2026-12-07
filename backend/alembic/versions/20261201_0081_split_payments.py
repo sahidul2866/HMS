@@ -2,8 +2,8 @@
 from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import UUID
-revision='20261128_0078'
-down_revision='20261125_0077'
+revision='20261201_0081'
+down_revision='20261201_0080'
 branch_labels=None
 depends_on=None
 def upgrade():

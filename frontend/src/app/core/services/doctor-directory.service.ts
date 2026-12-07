@@ -7,7 +7,7 @@ import { ApiCacheService } from './api-cache.service';
 import { SessionService } from './session.service';
 
 // Same any-of gate as GET /users/doctors; without it the server would only answer 403.
-const DOCTOR_LIST_PERMISSIONS = ['billing.view', 'opd.view', 'ipd.view', 'settings.user.manage'];
+const DOCTOR_LIST_PERMISSIONS = ['billing.view', 'opd.view', 'ipd.view', 'information.view', 'settings.user.manage'];
 
 @Injectable({ providedIn: 'root' })
 export class DoctorDirectoryService extends ApiBaseService {

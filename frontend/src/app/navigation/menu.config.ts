@@ -61,6 +61,20 @@ export const menuSections: MenuSection[] = [
         ],
       },
       {
+        label: 'Information Desk',
+        icon: 'service',
+        permissions: ['information.view'],
+        permissionMode: 'any',
+        children: [
+          { label: 'Information Cabinet', icon: 'dashboard', route: '/information-desk', permissions: ['information.view'] },
+          { label: 'Reception Desk', icon: 'dashboard', route: '/appointments', permissions: ['appointment.view'] },
+          { label: 'Patient Lookup', icon: 'patients', route: '/patients', permissions: ['patient.view'] },
+          { label: 'New Patient Registration', icon: 'plus-user', route: '/patients/new', permissions: ['patient.create'] },
+        ],
+      },
+      { label: 'Sample Collection', icon: 'lab', route: '/sample-collection', permissions: ['laboratory.view'] },
+      { label: 'Report Delivery', icon: 'receipt', route: '/report-delivery', permissions: ['report_delivery.lookup'] },
+      {
         label: 'IPD',
         icon: 'ipd',
         permissions: ['ipd.view'],

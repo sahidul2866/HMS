@@ -45,4 +45,3 @@ export class SplitPaymentComponent {
  protectEnter(event:KeyboardEvent):void{if(event.key==='Enter'&&(event.target as HTMLElement).tagName!=='BUTTON'){event.preventDefault();event.stopPropagation();}}
  money(value:number):string{return new Intl.NumberFormat('en-BD',{style:'currency',currency:'BDT'}).format(value);}
 }
-

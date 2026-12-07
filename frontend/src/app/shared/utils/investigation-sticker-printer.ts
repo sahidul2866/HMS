@@ -9,6 +9,7 @@ export interface InvestigationSticker {
   testName: string;
   roomNumber?: string | null;
   quantity?: string | number | null;
+  specimenType?: string | null;
 }
 
 export function printInvestigationStickers(stickers: InvestigationSticker[], title = 'Investigation Stickers'): boolean {
@@ -26,6 +27,7 @@ export function printInvestigationStickers(stickers: InvestigationSticker[], tit
           <div class="barcode-wrap">${buildBarcodeSvg(`${item.patientNumber}-${item.token}`, item.patientNumber)}</div>
           <div class="patient">${escapeHtml(item.patientName)}</div>
           <div class="test">${escapeHtml(item.testName)}</div>
+          ${item.specimenType ? `<div class="test">Specimen: ${escapeHtml(item.specimenType)}</div>` : ''}
           <div class="meta-row">
             <span>${escapeHtml(item.invoiceNumber || '-')}</span>
             <span>Room ${escapeHtml(item.roomNumber || '-')}</span>
