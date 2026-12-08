@@ -48,6 +48,8 @@ export class RadiologyOverviewComponent {
   simulatorMachines: RadiologySimulatorMachine[] = [];
   selectedMachineCode = '';
   contextPatientId = '';
+  serverSearch = '';
+  private searchTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
     this.route.queryParamMap.subscribe((params) => {
@@ -67,7 +69,18 @@ export class RadiologyOverviewComponent {
   }
 
   loadWorklist(): void {
-    this.radiologyService.listWorklist().subscribe((items) => (this.worklist = items));
+    const q = this.queueSearch.trim();
+    this.serverSearch = q.length >= 3 ? q : '';
+    this.radiologyService.listWorklist({ q: this.serverSearch, patient_id: this.contextPatientId }).subscribe((items) => (this.worklist = items));
+  }
+
+  /** Debounced: searches older finished orders on the server; short text filters the loaded list only. */
+  onQueueSearchChange(): void {
+    if (this.searchTimer) clearTimeout(this.searchTimer);
+    this.searchTimer = setTimeout(() => {
+      const q = this.queueSearch.trim();
+      if ((q.length >= 3 ? q : '') !== this.serverSearch) this.loadWorklist();
+    }, 400);
   }
 
   loadSimulatorMachines(): void {

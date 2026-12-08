@@ -70,7 +70,7 @@
           <option value="completed">Completed</option>
           <option value="verified">Verified</option>
         </select>
-        <input type="text" [(ngModel)]="queueSearch" [ngModelOptions]="{ standalone: true }" placeholder="Search visit, patient, doctor, test, diagnosis" />
+        <input type="text" [(ngModel)]="queueSearch" (ngModelChange)="onQueueSearchChange()" [ngModelOptions]="{ standalone: true }" placeholder="Search visit, patient, doctor, test, diagnosis" />
         <div class="sort-controls">
           <select [(ngModel)]="sortField" [ngModelOptions]="{ standalone: true }" aria-label="Sort laboratory queue">
             <option value="visit_date">Date</option>
@@ -83,6 +83,7 @@
         </div>
         <div class="pill-row">
           <span class="pill" role="status">Showing {{ filteredWorklist.length }} of {{ worklist.length }} orders</span>
+          @if (!serverSearch && !contextPatientId) {<span class="pill" title="All unfinished orders are listed. Type a patient ID, name, visit or test (3+ letters) to search older finished orders.">Latest 500 finished · search for older</span>}
           @if (summary) {
             <span class="pill">Verified {{ summary.verified_orders }}</span>
           }

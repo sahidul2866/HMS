@@ -84,9 +84,9 @@ export class RadiologyWorkbenchComponent {
 
   private loadItem(orderId: string): void {
     this.loading = true;
-    this.radiologyService.listWorklist().subscribe({
-      next: (items) => {
-        const item = items.find((entry) => entry.order_id === orderId) ?? null;
+    this.radiologyService.getWorklistItem(orderId).subscribe({
+      next: (found) => {
+        const item = found ?? null;
         this.selectedItem = item;
         this.loading = false;
         if (!item) {

@@ -1,11 +1,12 @@
 from datetime import UTC, datetime
 from uuid import uuid4
 
-from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session, selectinload
 
 from app.core.exceptions import AppException
 from app.models.billing import BillingInvoice, BillingInvoiceItem
+from app.models.encounter import OPDVisitOrder
 from app.models.laboratory import LabOrder, LabOrderItem, LabResult, LabResultItem
 from app.models.user import User
 from app.modules.audit.service import AuditService
@@ -13,6 +14,7 @@ from app.modules.laboratory.repository import LaboratoryRepository
 from app.modules.opd.repository import OPDRepository
 from app.schemas.encounter import ClinicalInvestigationResultUpdate, ClinicalInvestigationWorkItemRead
 from app.schemas.laboratory import LaboratorySummaryRead
+from app.utils import diagnostic_worklist as worklist
 from app.utils.enums import AuditAction
 
 
@@ -22,15 +24,43 @@ class LaboratoryService:
         self.legacy_repository = OPDRepository(db)
         self.repository = LaboratoryRepository(db)
 
-    def list_worklist(self, actor: User) -> list[ClinicalInvestigationWorkItemRead]:
-        new_orders = self.repository.list_orders(actor.branch_id)
-        legacy_orders = self.legacy_repository.list_investigation_orders("laboratory", actor.branch_id)
-        # Exclude legacy orders that are already linked to new orders
-        legacy_orders = [o for o in legacy_orders if not o.lab_order_id]
-        new_items = [self._serialize_new(order) for order in new_orders]
-        legacy_items = [self._serialize_legacy(order) for order in legacy_orders]
-        # Sort by created_at desc using visit_date as proxy
+    def list_worklist(self, actor: User, *, q: str | None = None, status: str | None = None, patient_id=None, finished_limit: int = worklist.DEFAULT_FINISHED_LIMIT) -> list[ClinicalInvestigationWorkItemRead]:
+        test_names = (
+            select(func.string_agg(LabOrderItem.test_name, " "))
+            .where(LabOrderItem.order_id == LabOrder.id)
+            .correlate(LabOrder)
+            .scalar_subquery()
+        )
+        new_orders, legacy_orders = worklist.load_worklist(
+            self.db,
+            order_model=LabOrder,
+            legacy_area="laboratory",
+            legacy_link_column=OPDVisitOrder.lab_order_id,
+            order_loaders=[selectinload(LabOrder.items), selectinload(LabOrder.results)],
+            order_search_columns=[test_names],
+            branch_id=actor.branch_id,
+            q=q,
+            status=status,
+            patient_id=patient_id,
+            finished_limit=finished_limit,
+        )
+        dues = worklist.release_map(self.db, [o.id for o in legacy_orders] + [s.id for o in new_orders for s in o.source_visit_orders])
+        new_items = [self._serialize_new(order, worklist.release_allowed(dues, [s.id for s in order.source_visit_orders])) for order in new_orders]
+        legacy_items = [self._serialize_legacy(order, worklist.release_allowed(dues, [order.id])) for order in legacy_orders]
         return sorted(new_items + legacy_items, key=lambda x: (x.visit_date, x.order_id), reverse=True)
+
+    def get_worklist_item(self, order_id, actor: User) -> ClinicalInvestigationWorkItemRead:
+        order = self.repository.get_order(order_id)
+        if order:
+            if actor.branch_id and order.branch_id and actor.branch_id != order.branch_id:
+                raise AppException(403, "forbidden", "Laboratory order belongs to a different branch")
+            return self._serialize_new(order)
+        legacy = self.db.get(OPDVisitOrder, order_id)
+        if not legacy or legacy.order_type != "investigation" or legacy.service_area != "laboratory":
+            raise AppException(404, "clinical_order_not_found", "Laboratory order not found")
+        if actor.branch_id and legacy.visit and legacy.visit.branch_id != actor.branch_id:
+            raise AppException(403, "forbidden", "Laboratory order belongs to a different branch")
+        return self._serialize_legacy(legacy)
 
     def get_summary(self, actor: User) -> LaboratorySummaryRead:
         new_counts = self.repository.get_summary_counts(actor.branch_id)
@@ -156,13 +186,14 @@ class LaboratoryService:
         self.db.refresh(order)
         return self._serialize_legacy(order)
 
-    def _serialize_new(self, order: LabOrder) -> ClinicalInvestigationWorkItemRead:
+    def _serialize_new(self, order: LabOrder, release_allowed: bool | None = None) -> ClinicalInvestigationWorkItemRead:
         visit = order.visit
         admission = order.admission if order.admission_id else None
         patient = order.patient
-        item = order.items[0] if order.items else None
+        item = min(order.items, key=lambda entry: (entry.created_at, str(entry.id))) if order.items else None
         result = order.results[0] if order.results else None
-        release_allowed = self._report_release_allowed([source.id for source in order.source_visit_orders])
+        if release_allowed is None:
+            release_allowed = self._report_release_allowed([source.id for source in order.source_visit_orders])
         return ClinicalInvestigationWorkItemRead(
             order_id=order.id,
             admission_id=order.admission_id,
@@ -192,8 +223,9 @@ class LaboratoryService:
             report_release_status="ready" if release_allowed else "payment_due",
         )
 
-    def _serialize_legacy(self, order) -> ClinicalInvestigationWorkItemRead:
-        release_allowed = self._report_release_allowed([order.id])
+    def _serialize_legacy(self, order, release_allowed: bool | None = None) -> ClinicalInvestigationWorkItemRead:
+        if release_allowed is None:
+            release_allowed = self._report_release_allowed([order.id])
         return ClinicalInvestigationWorkItemRead(
             order_id=order.id,
             visit_id=order.visit_id,

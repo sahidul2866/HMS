@@ -4,14 +4,16 @@ from urllib import request
 from uuid import UUID, uuid4
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.core.config import get_settings
 from app.core.exceptions import AppException
 from app.models.billing import BillingInvoice, BillingInvoiceItem
+from app.models.encounter import OPDVisitOrder
 from app.models.radiology import PACSLink, RadiologyOrder, RadiologyReport, RadiologyReportSection
 from app.models.user import User
 from app.modules.audit.service import AuditService
+from app.utils import diagnostic_worklist as worklist
 from app.modules.opd.repository import OPDRepository
 from app.modules.radiology.pacs_service import OrthancPACSService
 from app.modules.radiology.repository import RadiologyRepository
@@ -64,14 +66,37 @@ class RadiologyService:
             ),
         ]
 
-    def list_worklist(self, actor: User) -> list[ClinicalInvestigationWorkItemRead]:
-        new_orders = self.repository.list_orders(actor.branch_id)
-        legacy_orders = self.legacy_repository.list_investigation_orders("radiology", actor.branch_id)
-        # Exclude legacy orders that are already linked to new orders
-        legacy_orders = [o for o in legacy_orders if not o.radiology_order_id]
-        new_items = [self._serialize_new(order) for order in new_orders]
-        legacy_items = [self._serialize_legacy(order) for order in legacy_orders]
+    def list_worklist(self, actor: User, *, q: str | None = None, status: str | None = None, patient_id=None, finished_limit: int = worklist.DEFAULT_FINISHED_LIMIT) -> list[ClinicalInvestigationWorkItemRead]:
+        new_orders, legacy_orders = worklist.load_worklist(
+            self.db,
+            order_model=RadiologyOrder,
+            legacy_area="radiology",
+            legacy_link_column=OPDVisitOrder.radiology_order_id,
+            order_loaders=[selectinload(RadiologyOrder.reports), selectinload(RadiologyOrder.pacs_links)],
+            order_search_columns=[RadiologyOrder.study_description],
+            branch_id=actor.branch_id,
+            q=q,
+            status=status,
+            patient_id=patient_id,
+            finished_limit=finished_limit,
+        )
+        dues = worklist.release_map(self.db, [o.id for o in legacy_orders] + [s.id for o in new_orders for s in o.source_visit_orders])
+        new_items = [self._serialize_new(order, worklist.release_allowed(dues, [s.id for s in order.source_visit_orders])) for order in new_orders]
+        legacy_items = [self._serialize_legacy(order, worklist.release_allowed(dues, [order.id])) for order in legacy_orders]
         return sorted(new_items + legacy_items, key=lambda x: (x.visit_date, x.order_id), reverse=True)
+
+    def get_worklist_item(self, order_id, actor: User) -> ClinicalInvestigationWorkItemRead:
+        order = self.repository.get_order(order_id)
+        if order:
+            if actor.branch_id and order.branch_id and actor.branch_id != order.branch_id:
+                raise AppException(403, "forbidden", "Radiology order belongs to a different branch")
+            return self._serialize_new(order)
+        legacy = self.db.get(OPDVisitOrder, order_id)
+        if not legacy or legacy.order_type != "investigation" or legacy.service_area != "radiology":
+            raise AppException(404, "clinical_order_not_found", "Radiology order not found")
+        if actor.branch_id and legacy.visit and legacy.visit.branch_id != actor.branch_id:
+            raise AppException(403, "forbidden", "Radiology order belongs to a different branch")
+        return self._serialize_legacy(legacy)
 
     def get_summary(self, actor: User) -> RadiologySummaryRead:
         new_counts = self.repository.get_summary_counts(actor.branch_id)
@@ -493,13 +518,14 @@ class RadiologyService:
             note=note.strip() if note else None,
         )
 
-    def _serialize_new(self, order: RadiologyOrder) -> ClinicalInvestigationWorkItemRead:
+    def _serialize_new(self, order: RadiologyOrder, release_allowed: bool | None = None) -> ClinicalInvestigationWorkItemRead:
         visit = order.visit
         admission = order.admission if order.admission_id else None
         patient = order.patient
         report = order.reports[0] if order.reports else None
         pacs_link = order.pacs_links[0] if order.pacs_links else None
-        release_allowed = self._report_release_allowed([source.id for source in order.source_visit_orders])
+        if release_allowed is None:
+            release_allowed = self._report_release_allowed([source.id for source in order.source_visit_orders])
         return ClinicalInvestigationWorkItemRead(
             order_id=order.id,
             admission_id=order.admission_id,
@@ -570,8 +596,9 @@ class RadiologyService:
             raise AppException(500, "machine_actor_not_found", "No active user found for machine integration")
         return SimpleNamespace(id=user.id, branch_id=None)  # type: ignore[return-value]
 
-    def _serialize_legacy(self, order) -> ClinicalInvestigationWorkItemRead:
-        release_allowed = self._report_release_allowed([order.id])
+    def _serialize_legacy(self, order, release_allowed: bool | None = None) -> ClinicalInvestigationWorkItemRead:
+        if release_allowed is None:
+            release_allowed = self._report_release_allowed([order.id])
         return ClinicalInvestigationWorkItemRead(
             order_id=order.id,
             visit_id=order.visit_id,
