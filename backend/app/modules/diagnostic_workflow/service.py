@@ -47,6 +47,46 @@ class DiagnosticWorkflowService:
             stmt = stmt.where(BillingInvoice.branch_id == branch_id)
         return self.db.scalar(stmt.limit(1)) is not None
 
+    def _paid_diagnostic_sources(self, candidates: list[tuple]) -> set:
+        """Batched form of _has_eligible_diagnostic_payment.
+
+        candidates: (key, patient_id, branch_id, source_ids, legacy_order_id). Returns the keys whose
+        source is billed on a paid/partial, non-void invoice of the same patient (and branch).
+        """
+        if not candidates:
+            return set()
+        wanted = {sid for _, _, _, ids, legacy in candidates for sid in [*ids, legacy] if sid}
+        hits: dict = {}
+        wanted_list = list(wanted)
+        for start in range(0, len(wanted_list), 5000):
+            chunk = wanted_list[start:start + 5000]
+            base = (
+                select(BillingInvoice.patient_id, BillingInvoice.branch_id, BillingInvoiceItem.source_entity_id, BillingInvoiceItem.source_opd_visit_order_id, BillingItemLink.source_entity_id)
+                .join(BillingInvoiceItem, BillingInvoiceItem.invoice_id == BillingInvoice.id)
+                .outerjoin(BillingItemLink, BillingItemLink.invoice_item_id == BillingInvoiceItem.id)
+                .where(BillingInvoice.status.not_in(["void", "consolidated"]), BillingInvoice.payment_status.in_(["paid", "partial"]))
+            )
+            # Three index-friendly lookups instead of one OR that forces a full scan.
+            for condition in (
+                BillingInvoiceItem.source_entity_id.in_(chunk),
+                BillingInvoiceItem.source_opd_visit_order_id.in_(chunk),
+                BillingItemLink.source_entity_id.in_(chunk),
+            ):
+                for patient_id, branch_id, entity_id, opd_order_id, link_entity_id in self.db.execute(base.where(condition)):
+                    for kind, value in (("entity", entity_id), ("opd", opd_order_id), ("entity", link_entity_id)):
+                        if value in wanted:
+                            hits.setdefault((kind, value), set()).add((patient_id, branch_id))
+        paid = set()
+        for key, patient_id, branch_id, source_ids, legacy_order_id in candidates:
+            owners = set()
+            for sid in source_ids:
+                owners |= hits.get(("entity", sid), set())
+            if legacy_order_id:
+                owners |= hits.get(("opd", legacy_order_id), set())
+            if any(owner_patient == patient_id and (not branch_id or owner_branch == branch_id) for owner_patient, owner_branch in owners):
+                paid.add(key)
+        return paid
+
     def list_sample_worklist(self, actor: User) -> list[dict]:
         stmt = (
             select(LabOrder)
@@ -57,16 +97,18 @@ class DiagnosticWorkflowService:
         if actor.branch_id:
             stmt = stmt.where(LabOrder.branch_id == actor.branch_id)
         rows = []
-        for order in self.db.scalars(stmt):
-            for item in order.items:
-                if not self._has_eligible_diagnostic_payment(order.patient_id, order.branch_id, [order.id, item.id]):
+        orders = list(self.db.scalars(stmt))
+        pairs = [(order, item) for order in orders for item in order.items]
+        paid = self._paid_diagnostic_sources([(item.id, order.patient_id, order.branch_id, [order.id, item.id], None) for order, item in pairs])
+        item_ids = [item.id for _, item in pairs if item.id in paid]
+        samples = {
+            sample.lab_order_item_id: sample
+            for sample in (self.db.scalars(select(DiagnosticSample).where(DiagnosticSample.lab_order_item_id.in_(item_ids), DiagnosticSample.is_active.is_(True))) if item_ids else [])
+        }
+        for order, item in pairs:
+                if item.id not in paid:
                     continue
-                sample = self.db.scalar(
-                    select(DiagnosticSample).where(
-                        DiagnosticSample.lab_order_item_id == item.id,
-                        DiagnosticSample.is_active.is_(True),
-                    )
-                )
+                sample = samples.get(item.id)
                 rows.append({
                     "id": sample.id if sample else item.id,
                     "lab_order_id": order.id,
@@ -98,13 +140,17 @@ class DiagnosticWorkflowService:
                     "source_type": "laboratory",
                 })
         from app.modules.opd.repository import OPDRepository
-        legacy_orders = OPDRepository(self.db).list_investigation_orders("laboratory", actor.branch_id)
+        legacy_orders = [order for order in OPDRepository(self.db).list_investigation_orders("laboratory", actor.branch_id, unlinked_only=True) if not order.lab_order_id]
+        legacy_paid = self._paid_diagnostic_sources([(order.id, order.visit.patient_id, order.visit.branch_id, [order.id], order.id) for order in legacy_orders])
+        legacy_ids = [order.id for order in legacy_orders if order.id in legacy_paid]
+        legacy_samples = {
+            sample.legacy_order_id: sample
+            for sample in (self.db.scalars(select(DiagnosticSample).where(DiagnosticSample.legacy_order_id.in_(legacy_ids), DiagnosticSample.is_active.is_(True))) if legacy_ids else [])
+        }
         for order in legacy_orders:
-            if order.lab_order_id:
+            if order.id not in legacy_paid:
                 continue
-            if not self._has_eligible_diagnostic_payment(order.visit.patient_id, order.visit.branch_id, [order.id], order.id):
-                continue
-            sample = self.db.scalar(select(DiagnosticSample).where(DiagnosticSample.legacy_order_id == order.id, DiagnosticSample.is_active.is_(True)))
+            sample = legacy_samples.get(order.id)
             rows.append({
                 "id": sample.id if sample else order.id,
                 "lab_order_id": order.lab_order_id or order.id,

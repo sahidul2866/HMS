@@ -122,7 +122,7 @@ class OPDRepository:
             stmt = stmt.where(OPDVisit.branch_id == branch_id)
         return list(self.db.scalars(stmt).unique())
 
-    def list_investigation_orders(self, service_area: str, branch_id=None) -> list[OPDVisitOrder]:
+    def list_investigation_orders(self, service_area: str, branch_id=None, *, unlinked_only: bool = False) -> list[OPDVisitOrder]:
         stmt = (
             select(OPDVisitOrder)
             .join(OPDVisitOrder.visit)
@@ -132,6 +132,9 @@ class OPDRepository:
         )
         if branch_id:
             stmt = stmt.where(OPDVisit.branch_id == branch_id)
+        if unlinked_only:
+            link = OPDVisitOrder.lab_order_id if service_area == "laboratory" else OPDVisitOrder.radiology_order_id
+            stmt = stmt.where(link.is_(None))
         return list(self.db.scalars(stmt).unique())
 
     def get_summary(self, branch_id=None, visit_date: date | None = None, doctor_user_id=None) -> tuple[int, int, int, int]:
