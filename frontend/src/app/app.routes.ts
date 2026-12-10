@@ -2,7 +2,7 @@ import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
 import { SessionService } from './core/services/session.service';
 
-import { authGuard } from './core/guards/auth.guard';
+import { authGuard, loginGuard } from './core/guards/auth.guard';
 import { permissionGuard } from './core/guards/permission.guard';
 import { unsavedChangesGuard } from './core/guards/unsaved-changes.guard';
 import { AuthLayoutComponent } from './layouts/auth-layout/auth-layout.component';
@@ -74,7 +74,7 @@ export const appRoutes: Routes = [
     path: 'auth',
     component: AuthLayoutComponent,
     children: [
-      { path: 'login', loadComponent: () => import('./features/auth/pages/login/login.component').then(module => module.LoginComponent), data: { tabLabel: 'Login' } },
+      { path: 'login', loadComponent: () => import('./features/auth/pages/login/login.component').then(module => module.LoginComponent), canActivate: [loginGuard], data: { tabLabel: 'Login' } },
       { path: 'patient-register', loadComponent: () => import('./features/auth/pages/patient-register/patient-register.component').then(module => module.PatientRegisterComponent), data: { tabLabel: 'Patient Register' } },
     ],
   },

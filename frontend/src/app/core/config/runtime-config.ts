@@ -1,5 +1,7 @@
+import { environment } from '../../../environments/environment';
+
 export const runtimeConfig = {
-  apiBaseUrl: 'https://localhost:8000/api/v1',
+  apiBaseUrl: environment.apiBaseUrl,
 };
 
 export async function loadRuntimeConfig(): Promise<void> {

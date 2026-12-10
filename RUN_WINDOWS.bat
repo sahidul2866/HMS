@@ -39,16 +39,16 @@ if not exist "backend\.env" (
 
 rem 4. Auto-launch browser when the frontend is ready (background watcher)
 start "" powershell -NoProfile -WindowStyle Hidden -Command ^
-  "$url='https://localhost:4200'; for($i=0;$i -lt 90;$i++){ & curl.exe -k -s -o NUL $url; if($LASTEXITCODE -eq 0){Start-Process $url; exit 0}; Start-Sleep -Seconds 1 }; exit 0"
+  "$url='http://localhost:4200'; for($i=0;$i -lt 90;$i++){ & curl.exe -fsS -o NUL $url 2>$null; if($LASTEXITCODE -eq 0){Start-Process $url; exit 0}; Start-Sleep -Seconds 1 }; exit 0"
 
 set "FLAGS=-SkipPacs -NoViewer"
 if /I "%~1"=="--full" set "FLAGS="
 if /I "%~1"=="--pacs" set "FLAGS="
 
 echo Starting HMS application...
-echo   - Frontend: https://localhost:4200
-echo   - Backend:  https://127.0.0.1:8000
-echo   - Swagger:  https://127.0.0.1:8000/docs
+echo   - Frontend: http://localhost:4200
+echo   - Backend:  http://127.0.0.1:8000
+echo   - Swagger:  http://127.0.0.1:8000/docs
 echo.
 echo Keep this window open while using the application.
 echo (Press Ctrl+C to stop)

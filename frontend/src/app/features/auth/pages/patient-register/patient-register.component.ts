@@ -4,6 +4,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../../core/services/auth.service';
 import { NotificationService } from '../../../../core/services/notification.service';
+import { SessionService } from '../../../../core/services/session.service';
 import { calculateAgeFromDob, normalizePatientAge, todayInDhaka } from '../../../../shared/utils/patient-age';
 
 @Component({
@@ -17,6 +18,7 @@ export class PatientRegisterComponent {
   private readonly fb = inject(FormBuilder);
   private readonly authService = inject(AuthService);
   private readonly notificationService = inject(NotificationService);
+  private readonly sessionService = inject(SessionService);
   private readonly router = inject(Router);
 
   loading = false;
@@ -74,10 +76,10 @@ export class PatientRegisterComponent {
       reported_age_value: raw.date_of_birth ? null : raw.reported_age_value,
       reported_age_unit: raw.date_of_birth ? null : raw.reported_age_unit,
     } as never).subscribe({
-      next: (user) => {
+      next: () => {
         this.loading = false;
         this.notificationService.success('Patient account created.');
-        void this.router.navigate([this.authService.getLandingRoute(user)]);
+        void this.router.navigateByUrl(this.sessionService.getLandingRoute(), { replaceUrl: true });
       },
       error: (error) => {
         this.loading = false;

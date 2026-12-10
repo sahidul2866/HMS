@@ -73,7 +73,7 @@ export class SessionService {
 
   getLandingRoute(): string {
     const user = this.snapshot.user;
-    if (!user) {
+    if (!user || user.must_reset_password) {
       return '/auth/login';
     }
     if (user.effective_permissions.includes('patient.portal.view') && !!user.patient_id) {

@@ -104,6 +104,13 @@ class ModuleRegistryService:
             module_code=definition.code,
             module_name=definition.name,
             phase=definition.phase,
+            # Catalog entries can be read before an INSERT applies column defaults.
+            version="1.0.0",
+            tenant_scope="branch",
+            branch_scope="assigned",
+            data_classification="operational",
+            compatibility_range=">=1.0.0",
+            owner="DDT IHMS",
             enabled=False,
             activation_status="disabled",
             route_manifest={"prefix": f"/{definition.code.lower()}"},

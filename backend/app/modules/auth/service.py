@@ -11,6 +11,7 @@ from app.core.security import (
     create_refresh_token,
     decode_token_safe,
     generate_session_id,
+    get_password_hash,
     hash_token,
     verify_password,
 )

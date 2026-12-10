@@ -34,7 +34,6 @@ export class AuthService {
 
     if (!accessToken && !refreshToken) {
       this.sessionService.setAnonymous();
-      await this.redirectToLoginIfNeeded();
       return;
     }
 
@@ -46,7 +45,6 @@ export class AuthService {
     } catch {
       if (!refreshToken) {
         this.clearSession();
-        await this.redirectToLoginIfNeeded();
         return;
       }
 
@@ -58,7 +56,6 @@ export class AuthService {
         this.sessionService.initialize(result.user);
       } catch {
         this.clearSession();
-        await this.redirectToLoginIfNeeded();
       }
     }
   }
@@ -261,22 +258,7 @@ export class AuthService {
     }
   }
 
-  private async redirectToLoginIfNeeded(): Promise<void> {
-    if (this.router.url.startsWith('/auth/login')) {
-      return;
-    }
-    await this.router.navigate(['/auth/login']);
-  }
-
   private persistTokens(tokens: TokenPair): void {
     this.tokenStorage.setTokens(tokens.access_token, tokens.refresh_token);
-  }
-
-  getLandingRoute(user: User): string {
-    if (user.effective_permissions.includes('patient.portal.view') && !!user.patient_id) {
-      return '/portal';
-    }
-    this.sessionService.setUser(user);
-    return this.sessionService.getLandingRoute();
   }
 }
