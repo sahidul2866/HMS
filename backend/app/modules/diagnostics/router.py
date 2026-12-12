@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.dependencies.auth import get_current_user, get_request_context
 from app.dependencies.permissions import require_any_permissions
-from app.modules.pharmacy.service import PharmacyService
+from app.modules.diagnostics.service import DiagnosticsService
 from app.schemas.pharmacy import (
     PaginatedResponse,
     PharmacyInvestigationCreate,
@@ -38,7 +38,7 @@ def list_diagnostic_settings(
     user=Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    return PharmacyService(db).list_investigation_settings(user, page=page, page_size=page_size, q=q, service_area=service_area, is_active=is_active)
+    return DiagnosticsService(db).list_investigation_settings(user, page=page, page_size=page_size, q=q, service_area=service_area, is_active=is_active)
 
 
 @router.post(
@@ -52,7 +52,7 @@ def create_diagnostic_setting(
     user=Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    return PharmacyService(db).create_investigation_setting(payload, user, context)
+    return DiagnosticsService(db).create_investigation_setting(payload, user, context)
 
 
 @router.get(
@@ -61,7 +61,7 @@ def create_diagnostic_setting(
     dependencies=[Depends(require_any_permissions("laboratory.view", "radiology.view"))],
 )
 def get_diagnostic_setting(entity_id: UUID, user=Depends(get_current_user), db: Session = Depends(get_db)):
-    return PharmacyService(db).get_investigation_setting(entity_id, user)
+    return DiagnosticsService(db).get_investigation_setting(entity_id, user)
 
 
 @router.put(
@@ -76,7 +76,7 @@ def update_diagnostic_setting(
     user=Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    return PharmacyService(db).update_investigation_setting(entity_id, payload, user, context)
+    return DiagnosticsService(db).update_investigation_setting(entity_id, payload, user, context)
 
 
 @router.delete(
@@ -89,7 +89,7 @@ def delete_diagnostic_setting(
     user=Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    PharmacyService(db).delete_investigation_setting(entity_id, user, context)
+    DiagnosticsService(db).delete_investigation_setting(entity_id, user, context)
     return {"success": True}
 
 
@@ -110,7 +110,7 @@ def list_diagnostic_orders(
     user=Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    return PharmacyService(db).list_investigations(
+    return DiagnosticsService(db).list_investigations(
         user,
         page=page,
         page_size=page_size,
@@ -134,7 +134,7 @@ def create_diagnostic_order(
     user=Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    return PharmacyService(db).create_investigation(payload, user, context)
+    return DiagnosticsService(db).create_investigation(payload, user, context)
 
 
 @router.get(
@@ -143,7 +143,7 @@ def create_diagnostic_order(
     dependencies=[Depends(require_any_permissions("laboratory.view", "radiology.view"))],
 )
 def get_diagnostic_order(entity_id: UUID, user=Depends(get_current_user), db: Session = Depends(get_db)):
-    return PharmacyService(db).get_investigation(entity_id, user)
+    return DiagnosticsService(db).get_investigation(entity_id, user)
 
 
 @router.put(
@@ -158,7 +158,7 @@ def update_diagnostic_order(
     user=Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    return PharmacyService(db).update_investigation(entity_id, payload, user, context)
+    return DiagnosticsService(db).update_investigation(entity_id, payload, user, context)
 
 
 @router.delete(
@@ -171,7 +171,7 @@ def delete_diagnostic_order(
     user=Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    PharmacyService(db).delete_investigation(entity_id, user, context)
+    DiagnosticsService(db).delete_investigation(entity_id, user, context)
     return {"success": True}
 
 
@@ -181,4 +181,4 @@ def delete_diagnostic_order(
     dependencies=[Depends(require_any_permissions("laboratory.view", "radiology.view"))],
 )
 def get_diagnostic_draft_for_visit(visit_id: UUID, user=Depends(get_current_user), db: Session = Depends(get_db)):
-    return PharmacyService(db).build_investigation_draft_from_visit(visit_id, user)
+    return DiagnosticsService(db).build_investigation_draft_from_visit(visit_id, user)

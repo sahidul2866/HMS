@@ -1,6 +1,8 @@
+import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
+import { SessionService } from './core/services/session.service';
 
-import { authGuard } from './core/guards/auth.guard';
+import { authGuard, loginGuard } from './core/guards/auth.guard';
 import { permissionGuard } from './core/guards/permission.guard';
 import { unsavedChangesGuard } from './core/guards/unsaved-changes.guard';
 import { AuthLayoutComponent } from './layouts/auth-layout/auth-layout.component';
@@ -66,20 +68,13 @@ const telemedicineRoutes: Routes = [
   { path: 'telemedicine/settings', loadComponent: () => import('./features/telemedicine/pages/telemedicine-workspace/telemedicine-workspace.component').then(module => module.TelemedicineWorkspaceComponent), canActivate: [permissionGuard], data: { permissions: ['telemedicine.settings.manage'], tabLabel: 'Telemedicine Settings', telemedicineTab: 'settings' } },
 ];
 
-const outpatientRoutes: Routes = [
-  { path: 'outpatient', redirectTo: 'outpatient/dashboard', pathMatch: 'full' },
-  { path: 'outpatient/dashboard', loadComponent: () => import('./features/outpatient/pages/outpatient-workspace/outpatient-workspace.component').then(module => module.OutpatientWorkspaceComponent), canActivate: [permissionGuard], data: { permissions: ['outpatient.report.view'], tabLabel: 'Outpatient Dashboard', outpatientTab: 'dashboard' } },
-  { path: 'outpatient/queue', loadComponent: () => import('./features/outpatient/pages/outpatient-workspace/outpatient-workspace.component').then(module => module.OutpatientWorkspaceComponent), canActivate: [permissionGuard], data: { permissions: ['opd.queue.manage'], tabLabel: 'Unified Outpatient Queue', outpatientTab: 'queue' } },
-  { path: 'outpatient/consultation', loadComponent: () => import('./features/outpatient/pages/outpatient-workspace/outpatient-workspace.component').then(module => module.OutpatientWorkspaceComponent), canActivate: [permissionGuard], data: { permissions: ['opd.consultation.start'], tabLabel: 'Outpatient Consultation', outpatientTab: 'consultation' } },
-  { path: 'outpatient/reports', loadComponent: () => import('./features/outpatient/pages/outpatient-workspace/outpatient-workspace.component').then(module => module.OutpatientWorkspaceComponent), canActivate: [permissionGuard], data: { permissions: ['outpatient.report.view'], tabLabel: 'Outpatient Reports', outpatientTab: 'reports' } },
-];
 
 export const appRoutes: Routes = [
   {
     path: 'auth',
     component: AuthLayoutComponent,
     children: [
-      { path: 'login', loadComponent: () => import('./features/auth/pages/login/login.component').then(module => module.LoginComponent), data: { tabLabel: 'Login' } },
+      { path: 'login', loadComponent: () => import('./features/auth/pages/login/login.component').then(module => module.LoginComponent), canActivate: [loginGuard], data: { tabLabel: 'Login' } },
       { path: 'patient-register', loadComponent: () => import('./features/auth/pages/patient-register/patient-register.component').then(module => module.PatientRegisterComponent), data: { tabLabel: 'Patient Register' } },
     ],
   },
@@ -88,7 +83,7 @@ export const appRoutes: Routes = [
     component: AppLayoutComponent,
     canActivate: [authGuard],
     children: [
-      { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
+      { path: '', redirectTo: () => inject(SessionService).getLandingRoute(), pathMatch: 'full' },
       {
         path: 'profile',
         loadComponent: () => import('./features/profile/pages/account-profile/account-profile.component').then(module => module.AccountProfileComponent),
@@ -186,7 +181,6 @@ export const appRoutes: Routes = [
       ...cateringRoutes,
       ...transportRoutes,
       ...telemedicineRoutes,
-      ...outpatientRoutes,
       {
         path: 'scanner/settings',
         loadComponent: () => import('./features/scanner/pages/scanner-settings/scanner-settings.component').then(module => module.ScannerSettingsComponent),
@@ -229,6 +223,12 @@ export const appRoutes: Routes = [
         loadComponent: () => import('./features/opd/pages/opd-overview/opd-overview.component').then(module => module.OPDOverviewComponent),
         canActivate: [permissionGuard],
         data: { permissions: ['opd.view'], tabLabel: 'OPD Dashboard' },
+      },
+      {
+        path: 'opd/nursing',
+        loadComponent: () => import('./features/appointments/pages/nursing-queue.component').then(module => module.NursingQueueComponent),
+        canActivate: [permissionGuard],
+        data: { permissions: ['opd.nursing.assess'], tabLabel: 'Nursing Assessment' },
       },
       {
         path: 'opd/queue',
@@ -336,6 +336,24 @@ export const appRoutes: Routes = [
         canActivate: [permissionGuard],
         data: { permissions: [permission], tabLabel, otTab },
       })),
+      {
+        path: 'information-desk',
+        loadComponent: () => import('./features/information-desk/pages/information-desk.component').then(module => module.InformationDeskComponent),
+        canActivate: [permissionGuard],
+        data: { permissions: ['information.view'], tabLabel: 'Information Desk' },
+      },
+      {
+        path: 'sample-collection',
+        loadComponent: () => import('./features/diagnostic-workflow/pages/diagnostic-workflow.component').then(module => module.DiagnosticWorkflowComponent),
+        canActivate: [permissionGuard],
+        data: { permissions: ['laboratory.view'], tabLabel: 'Sample Collection', workflowTab: 'samples' },
+      },
+      {
+        path: 'report-delivery',
+        loadComponent: () => import('./features/diagnostic-workflow/pages/diagnostic-workflow.component').then(module => module.DiagnosticWorkflowComponent),
+        canActivate: [permissionGuard],
+        data: { permissions: ['report_delivery.lookup', 'billing.view'], permissionMode: 'any', tabLabel: 'Report Delivery', workflowTab: 'delivery' },
+      },
       {
         path: 'laboratory',
         loadComponent: () => import('./features/laboratory/pages/laboratory-overview/laboratory-overview.component').then(module => module.LaboratoryOverviewComponent),

@@ -58,6 +58,26 @@
   color: #64748b;
 }
 
+:host-context(.shell.chrome-compact) .doctor-settings-actions {
+  display: flex;
+}
+
+.inline-master-create {
+  display: grid;
+  gap: 0.8rem;
+  padding: 1rem;
+  border: 1px solid rgba(15, 118, 110, 0.28);
+  border-radius: 1rem;
+  background: rgba(240, 253, 250, 0.72);
+}
+
+.inline-master-create__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
 .modal-backdrop {
   z-index: 2000;
 }

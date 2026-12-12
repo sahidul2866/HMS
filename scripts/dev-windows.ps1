@@ -8,14 +8,17 @@ $ErrorActionPreference = "Stop"
 $RepoRoot = Resolve-Path (Join-Path $PSScriptRoot "..")
 $BootstrapScript = Join-Path $RepoRoot "backend\scripts\dev-bootstrap.ps1"
 $KillPortsScript = Join-Path $RepoRoot "scripts\kill-ports.ps1"
-$BackendCommand = ".\scripts\run-backend.cmd"
-$FrontendCommand = ".\scripts\run-frontend.cmd"
+$BackendCommand = "powershell -NoProfile -ExecutionPolicy Bypass -File `"$RepoRoot\scripts\run-backend.ps1`""
+$FrontendCommand = "powershell -NoProfile -ExecutionPolicy Bypass -File `"$RepoRoot\scripts\run-frontend.ps1`""
 $ViewerCommand = ".\scripts\run-viewer.cmd"
 
 Set-Location $RepoRoot
 
-& powershell -NoProfile -ExecutionPolicy Bypass -File $BootstrapScript
 & powershell -NoProfile -ExecutionPolicy Bypass -File $KillPortsScript
+if ($LASTEXITCODE -ne 0) {
+    throw "HMS startup stopped before launching services because an existing process still owns a required development port."
+}
+& powershell -NoProfile -ExecutionPolicy Bypass -File $BootstrapScript
 
 if (-not $SkipPacs) {
     $Docker = Get-Command docker -ErrorAction SilentlyContinue
@@ -35,7 +38,7 @@ if (-not $SkipPacs) {
 }
 
 if ($NoViewer) {
-    & npx concurrently -k -n backend,frontend -c blue,green $BackendCommand $FrontendCommand
+    & npx concurrently --kill-others-on-fail -n backend,frontend -c blue,green $BackendCommand $FrontendCommand
 } else {
-    & npx concurrently -k -n viewer,backend,frontend -c magenta,blue,green $ViewerCommand $BackendCommand $FrontendCommand
+    & npx concurrently --kill-others-on-fail -n viewer,backend,frontend -c magenta,blue,green $ViewerCommand $BackendCommand $FrontendCommand
 }

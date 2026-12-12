@@ -17,6 +17,7 @@ from app.schemas.appointment import (
     DoctorOPDScheduleRead,
     DoctorOPDScheduleUpsert,
     DoctorSlotsResponse,
+    VitalReportRequest,
 )
 from app.schemas.encounter import OPDVisitRead
 
@@ -37,7 +38,7 @@ def create_appointment(
     return AppointmentsService(db).create_appointment(payload, user)
 
 
-@router.get("/doctor-schedules", response_model=list[DoctorOPDScheduleRead], dependencies=[Depends(require_permissions("opd.view"))])
+@router.get("/doctor-schedules", response_model=list[DoctorOPDScheduleRead], dependencies=[Depends(require_any_permissions("opd.view", "information.view"))])
 def list_doctor_schedules(
     doctor_user_id: UUID | None = None,
     user=Depends(get_current_user),
@@ -58,7 +59,7 @@ def upsert_doctor_schedule(
 @router.get(
     "/doctor-slots",
     response_model=DoctorSlotsResponse,
-    dependencies=[Depends(require_any_permissions("opd.view", "appointment.book", "telemedicine.view", "telemedicine.appointment.create"))],
+    dependencies=[Depends(require_any_permissions("opd.view", "information.view", "appointment.book", "telemedicine.view", "telemedicine.appointment.create"))],
 )
 def get_doctor_slots(
     doctor_user_id: UUID,
@@ -99,3 +100,39 @@ def check_in_appointment(
 ) -> OPDVisitRead:
     visit = AppointmentsService(db).check_in_to_opd(appointment_id, payload, user, context)
     return OPDVisitRead.model_validate(visit, from_attributes=True)
+from pydantic import BaseModel, Field, model_validator
+from app.modules.appointments.journey import AppointmentJourney
+
+class NursingAssessmentRequest(BaseModel):
+    vital_signs: str | None = Field(default=None, min_length=3, max_length=4000)
+    vital_report: VitalReportRequest | None = None
+    current_problem: str | None = Field(default=None, max_length=4000)
+    history: str | None = Field(default=None, max_length=4000)
+    allergy: str | None = Field(default=None, max_length=2000)
+
+    @model_validator(mode="after")
+    def require_vitals(self):
+        if self.vital_report is None and not self.vital_signs:
+            raise ValueError("A structured vital report or legacy vital signs text is required")
+        return self
+
+@router.get("/handover-search", dependencies=[Depends(require_permissions("billing.view"))])
+def handover_search(q: str, user=Depends(get_current_user), db: Session = Depends(get_db)):
+    return AppointmentJourney(db).lookup(q,user)
+
+@router.get("/nursing-queue", dependencies=[Depends(require_permissions("opd.nursing.assess"))])
+def nursing_queue(user=Depends(get_current_user), db: Session = Depends(get_db)):
+    return AppointmentJourney(db).nursing_queue(user)
+
+@router.get("/{appointment_id}/confirmation", dependencies=[Depends(require_any_permissions("appointment.view","appointment.book","billing.view","opd.nursing.assess"))])
+def appointment_confirmation(appointment_id: UUID, user=Depends(get_current_user), db: Session = Depends(get_db)):
+    return AppointmentJourney(db).confirmation(appointment_id,user)
+
+@router.post("/{appointment_id}/billing-handover", dependencies=[Depends(require_permissions("billing.invoice.create"))])
+def appointment_handover(appointment_id: UUID, user=Depends(get_current_user), db: Session = Depends(get_db)):
+    return AppointmentJourney(db).handover(appointment_id,user)
+
+@router.post("/{appointment_id}/nursing-assessment", dependencies=[Depends(require_permissions("opd.nursing.assess"))])
+def nursing_assessment(appointment_id: UUID, payload: NursingAssessmentRequest, user=Depends(get_current_user), db: Session = Depends(get_db)):
+    vital_signs = payload.vital_report.as_text() if payload.vital_report else payload.vital_signs
+    return AppointmentJourney(db).assess(appointment_id,vital_signs,user,payload.current_problem,payload.history,payload.allergy)

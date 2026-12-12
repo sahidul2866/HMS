@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 import { ApiBaseService } from './api-base.service';
 
 export interface StaffBotResponse {
+  appointment_id?: string | null;
   conversation_id: string;
   message: string;
   intent?: string;

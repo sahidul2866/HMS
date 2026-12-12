@@ -85,11 +85,16 @@ def seed(db):
     return admin, doctors, patient, datetime.combine(tomorrow, time(10), tzinfo=UTC)
 
 
-def visit(db, actor, doctor, patient, slot):
-    return OPDService(db).create_visit(OPDVisitCreate(patient_id=patient.id, doctor_user_id=doctor.id, consulting_doctor_name=doctor.full_name, department_name='Medicine', visit_date=slot.date(), slot_start_at=slot), actor, {})
+def visit(db, actor, doctor, patient, slot, *, paid=True):
+    current = OPDService(db).create_visit(OPDVisitCreate(patient_id=patient.id, doctor_user_id=doctor.id, consulting_doctor_name=doctor.full_name, department_name='Medicine', visit_date=slot.date(), slot_start_at=slot), actor, {})
+    if paid:
+        current.consultation_payment_status = 'paid'
+        current.consultation_paid_at = datetime.now(UTC)
+        OPDService(db).sync_walk_in_queue(current, actor, commit=False)
+    return current
 
 
-def test_appointment_to_prescription_billing_and_ipd(db):
+def test_appointment_to_prescription_billing_and_ipd(db, monkeypatch):
     actor, doctors, patient, slot = seed(db)
     appointments = AppointmentsService(db)
     booked = appointments.create_appointment(AppointmentCreate(patient_id=patient.id, doctor_user_id=doctors[0].id, appointment_at=slot, slot_start_at=slot, reason='Test complaint'), actor)
@@ -97,6 +102,18 @@ def test_appointment_to_prescription_billing_and_ipd(db):
     assert db.get(Appointment, booked.id).status == 'checked_in'
     booking = db.scalar(select(DoctorSlotBooking).where(DoctorSlotBooking.appointment_id == booked.id))
     assert booking.opd_visit_id == current.id
+    assert current.queue_number is None
+    billing = BillingServiceManager(db)
+    billing.list_services(actor)  # Synchronize the doctor consultation catalog.
+    config = db.scalar(select(BillingItemConfig).where(BillingItemConfig.source_module == 'opd', BillingItemConfig.unit_price == 500))
+    assert config
+    invoice = billing.create_invoice(BillingInvoiceCreate(patient_id=patient.id, source_opd_visit_id=current.id, source_module='opd', billing_stage='opd', items=[BillingInvoiceItemCreate(billing_service_id=config.id, quantity=1)]), actor, {})
+    invoice = billing.create_payment(invoice.id, BillingPaymentCreate(amount=invoice.total_amount, payment_method='cash'), actor, {})
+    assert invoice.payment_status == 'paid'
+    assert db.get(OPDVisit, current.id).consultation_payment_status == 'paid'
+    from app.modules.appointments.journey import AppointmentJourney
+    AppointmentJourney(db).assess(booked.id, 'Test vitals', actor)
+    set_queue_day(monkeypatch, current.visit_date)
     serial = current.queue_number
     assert serial and current.consultation_fee == Decimal('500')
     queue = QueueService(db)
@@ -112,14 +129,6 @@ def test_appointment_to_prescription_billing_and_ipd(db):
     token = db.scalar(select(QueueToken).where(QueueToken.queue_scope == 'opd', QueueToken.visit_id == current.id))
     assert token.status == 'completed'
     assert db.scalar(select(QueueToken).where(QueueToken.queue_scope == 'pharmacy', QueueToken.visit_id == current.id))
-    billing = BillingServiceManager(db)
-    billing.list_services(actor)  # Synchronize the doctor consultation catalog.
-    config = db.scalar(select(BillingItemConfig).where(BillingItemConfig.source_module == 'opd', BillingItemConfig.unit_price == 500))
-    assert config
-    invoice = billing.create_invoice(BillingInvoiceCreate(patient_id=patient.id, source_opd_visit_id=current.id, source_module='opd', billing_stage='opd', items=[BillingInvoiceItemCreate(billing_service_id=config.id, quantity=1)]), actor, {})
-    invoice = billing.create_payment(invoice.id, BillingPaymentCreate(amount=invoice.total_amount, payment_method='cash'), actor, {})
-    assert invoice.payment_status == 'paid'
-    assert db.get(OPDVisit, current.id).consultation_payment_status == 'paid'
     assert db.get(OPDVisit, current.id).status == 'prescribed'
     admission = OPDService(db).convert_to_ipd(current.id, OPDConvertToIPD(admitted_at=datetime.now(UTC), admission_type='General', ward_name='Test Ward', bed_number='B1', attending_doctor_name=doctors[0].full_name), actor, {})
     assert admission.attending_doctor_user_id == doctors[0].id
@@ -201,7 +210,7 @@ def test_simultaneous_calls_have_one_winner(database):
             connection.execute(text(f'DROP SCHEMA {schema} CASCADE'))
 
 
-def test_http_appointment_to_prescription_payment_and_admission(db):
+def test_http_appointment_to_prescription_payment_and_admission(db, monkeypatch):
     from fastapi.testclient import TestClient
     from app.main import app
     from app.core.database import get_db
@@ -219,6 +228,14 @@ def test_http_appointment_to_prescription_payment_and_admission(db):
     try:
         booked = request('POST', '/appointments', json={'patient_id': str(patient.id), 'doctor_user_id': str(doctors[0].id), 'slot_start_at': slot.isoformat()})
         current = request('POST', f'/appointments/{booked["id"]}/check-in', json={'department_name': 'Medicine'})
+        BillingServiceManager(db).list_services(actor)
+        config = db.scalar(select(BillingItemConfig).where(BillingItemConfig.source_module == 'opd', BillingItemConfig.unit_price == 500))
+        invoice = request('POST', '/billing/invoices', json={'patient_id': str(patient.id), 'source_opd_visit_id': current['id'], 'source_module': 'opd', 'billing_stage': 'opd', 'items': [{'billing_service_id': str(config.id), 'quantity': 1}]})
+        invoice = request('POST', f'/billing/invoices/{invoice["id"]}/payments', json={'amount': invoice['total_amount'], 'payment_method': 'cash'})
+        assert invoice['payment_status'] == 'paid'
+        request('POST', f'/appointments/{booked["id"]}/nursing-assessment', json={'vital_signs': 'Test vitals'})
+        from datetime import date
+        set_queue_day(monkeypatch, date.fromisoformat(current['visit_date']))
         acting[0] = doctors[0]
         called = request('POST', '/queue/call-next', params={'queue_scope': 'opd', 'doctor_user_id': str(doctors[0].id)})
         assert called['visit_id'] == current['id']
@@ -229,11 +246,6 @@ def test_http_appointment_to_prescription_payment_and_admission(db):
         assert current['queue_status'] == 'completed'
         assert len(current['orders']) == 1
         acting[0] = actor
-        BillingServiceManager(db).list_services(actor)
-        config = db.scalar(select(BillingItemConfig).where(BillingItemConfig.source_module == 'opd', BillingItemConfig.unit_price == 500))
-        invoice = request('POST', '/billing/invoices', json={'patient_id': str(patient.id), 'source_opd_visit_id': current['id'], 'source_module': 'opd', 'billing_stage': 'opd', 'items': [{'billing_service_id': str(config.id), 'quantity': 1}]})
-        invoice = request('POST', f'/billing/invoices/{invoice["id"]}/payments', json={'amount': invoice['total_amount'], 'payment_method': 'cash'})
-        assert invoice['payment_status'] == 'paid'
         current = request('GET', f'/opd/visits/{current["id"]}')
         assert current['consultation_payment_status'] == 'paid'
         admission = request('POST', f'/opd/visits/{current["id"]}/convert-to-ipd', json={'admitted_at': datetime.now(UTC).isoformat(), 'admission_type': 'General', 'ward_name': 'Test Ward', 'bed_number': 'B1', 'attending_doctor_name': doctors[0].full_name})
@@ -267,16 +279,20 @@ def test_admission_failure_rolls_back_the_entire_opd_handoff(db, monkeypatch):
 def test_payment_before_consultation_partial_receipts_and_refund(db):
     from app.schemas.billing import BillingRefundCreate
     actor, doctors, patient, slot = seed(db)
-    current = visit(db, actor, doctors[0], patient, slot)
+    current = visit(db, actor, doctors[0], patient, slot, paid=False)
+    assert current.status == 'awaiting_billing'
+    assert current.queue_number is None
     billing = BillingServiceManager(db)
     billing.list_services(actor)
     config = db.scalar(select(BillingItemConfig).where(BillingItemConfig.source_module == 'opd', BillingItemConfig.unit_price == 500))
     invoice = billing.create_invoice(BillingInvoiceCreate(patient_id=patient.id, source_opd_visit_id=current.id, source_module='opd', billing_stage='opd', items=[BillingInvoiceItemCreate(billing_service_id=config.id, quantity=1)]), actor, {})
     billing.create_payment(invoice.id, BillingPaymentCreate(amount=200, payment_method='cash'), actor, {})
     assert db.get(OPDVisit, current.id).consultation_payment_status == 'partial'
+    assert db.get(OPDVisit, current.id).queue_number is None
     billing.create_payment(invoice.id, BillingPaymentCreate(amount=300, payment_method='cash'), actor, {})
     assert db.get(OPDVisit, current.id).status == 'waiting'
     assert db.get(OPDVisit, current.id).consultation_payment_status == 'paid'
+    assert db.get(OPDVisit, current.id).queue_number is not None
     OPDService(db).update_status(current.id, 'in_consultation', doctors[0], {})
     billing.create_refund(invoice.id, BillingRefundCreate(amount=100, reason='Test refund'), actor, {})
     assert db.get(OPDVisit, current.id).consultation_payment_status == 'partial'
@@ -381,3 +397,12 @@ def test_follow_up_requires_a_finished_consultation_with_the_same_doctor(db):
     OPDService(db).finalize_prescription(current.id, OPDVisitConsultationUpdate(final_diagnosis='Test diagnosis'), doctors[0], {})
     result = OPDService(db).create_visit(follow_up, actor, {})
     assert result.consultation_fee == doctors[0].opd_follow_up_fee
+
+
+def set_queue_day(monkeypatch, day):
+    """Advance the queue clock to the booked visit date for consultation."""
+    from datetime import date
+    class VisitDay(date):
+        @classmethod
+        def today(cls): return day
+    monkeypatch.setattr('app.modules.queue.service.date', VisitDay)

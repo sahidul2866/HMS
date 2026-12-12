@@ -48,31 +48,45 @@
             <h3>Patient Basics</h3>
           </div>
           <div class="form-grid patient-grid">
-            <label class="field" [class.field--invalid]="validation.isInvalid(form.controls.first_name, submitted)">
+            <label class="field field-wide" [class.field--invalid]="validation.isInvalid(form.controls.full_name, submitted)">
               <div class="field-label-row">
-                <span>First Name</span>
+                <span>Full Name</span>
                 <span class="field-label-meta">
-                  <span class="field-badge" [class.field-badge--required]="validation.isRequired(form.controls.first_name)" [class.field-badge--optional]="!validation.isRequired(form.controls.first_name)">{{ validation.fieldStateLabel(form.controls.first_name) }}</span>
-                  <span class="field-tooltip" title="Use the official first name from patient identity records.">i</span>
+                  <span class="field-badge" [class.field-badge--required]="validation.isRequired(form.controls.full_name)" [class.field-badge--optional]="!validation.isRequired(form.controls.full_name)">{{ validation.fieldStateLabel(form.controls.full_name) }}</span>
+                  <span class="field-tooltip" title="Use the patient's complete name as it should appear on hospital records.">i</span>
                 </span>
               </div>
-              <input type="text" formControlName="first_name" placeholder="Given name" />
-              @if (validation.isInvalid(form.controls.first_name, submitted)) {
-                <div class="field-error">{{ validation.errorMessage(form.controls.first_name, 'First name') }}</div>
+              <input type="text" formControlName="full_name" placeholder="Patient's full name" autocomplete="name" />
+              @if (validation.isInvalid(form.controls.full_name, submitted)) {
+                <div class="field-error">{{ validation.errorMessage(form.controls.full_name, 'Full name') }}</div>
               }
             </label>
-            <label class="field" [class.field--invalid]="validation.isInvalid(form.controls.last_name, submitted)">
+            <label class="field">
               <div class="field-label-row">
-                <span>Last Name</span>
+                <span>Age</span>
                 <span class="field-label-meta">
-                  <span class="field-badge" [class.field-badge--required]="validation.isRequired(form.controls.last_name)" [class.field-badge--optional]="!validation.isRequired(form.controls.last_name)">{{ validation.fieldStateLabel(form.controls.last_name) }}</span>
-                  <span class="field-tooltip" title="Use the family or surname used on hospital records.">i</span>
+                  <span class="field-badge" [class.field-badge--required]="validation.isRequired(form.controls.reported_age_value)" [class.field-badge--optional]="!validation.isRequired(form.controls.reported_age_value)">{{ validation.fieldStateLabel(form.controls.reported_age_value) }}</span>
                 </span>
               </div>
-              <input type="text" formControlName="last_name" placeholder="Family name" />
-              @if (validation.isInvalid(form.controls.last_name, submitted)) {
-                <div class="field-error">{{ validation.errorMessage(form.controls.last_name, 'Last name') }}</div>
+              <div class="age-input">
+                <input type="number" formControlName="reported_age_value" min="0" step="1" placeholder="Age" inputmode="numeric" />
+                <select formControlName="reported_age_unit" aria-label="Age unit">
+                  <option value="years">Years</option>
+                  <option value="months">Months</option>
+                  <option value="days">Days</option>
+                </select>
+              </div>
+              @if (validation.isInvalid(form.controls.reported_age_value, submitted)) {
+                <div class="field-error">{{ validation.errorMessage(form.controls.reported_age_value, 'Age') }}</div>
               }
+            </label>
+            <div class="age-or" aria-hidden="true">or</div>
+            <label class="field">
+              <div class="field-label-row">
+                <span>Date Of Birth</span>
+                <span class="field-label-meta"><span class="field-badge field-badge--optional">Auto-calculates age</span></span>
+              </div>
+              <input type="date" formControlName="date_of_birth" [max]="today" />
             </label>
             <label class="field">
               <div class="field-label-row">
@@ -88,7 +102,7 @@
               <div class="field-label-row">
                 <span>Gender</span>
                 <span class="field-label-meta">
-                  <span class="field-badge field-badge--optional">Optional</span>
+                  <span class="field-badge" [class.field-badge--required]="validation.isRequired(form.controls.gender)" [class.field-badge--optional]="!validation.isRequired(form.controls.gender)">{{ validation.fieldStateLabel(form.controls.gender) }}</span>
                 </span>
               </div>
               <select formControlName="gender">
@@ -97,15 +111,9 @@
                 <option value="female">Female</option>
                 <option value="other">Other</option>
               </select>
-            </label>
-            <label class="field">
-              <div class="field-label-row">
-                <span>Date Of Birth</span>
-                <span class="field-label-meta">
-                  <span class="field-badge field-badge--optional">Optional</span>
-                </span>
-              </div>
-              <input type="date" formControlName="date_of_birth" />
+              @if (validation.isInvalid(form.controls.gender, submitted)) {
+                <div class="field-error">{{ validation.errorMessage(form.controls.gender, 'Gender') }}</div>
+              }
             </label>
             <div class="metric-tile">
               <div class="metric-label">Profile Preview</div>

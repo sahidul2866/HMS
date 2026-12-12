@@ -1,9 +1,7 @@
-import { HttpContext } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, tap } from 'rxjs';
 
 import { ApiCacheService } from '../../../core/services/api-cache.service';
-import { SKIP_GLOBAL_LOADER, SKIP_ERROR_NOTIFICATION } from '../../../core/http/http-context.tokens';
 import { ApiBaseService } from '../../../core/services/api-base.service';
 import { DataSyncService } from '../../../core/services/data-sync.service';
 import { IPDAdmission } from '../../ipd/models/ipd.models';
@@ -12,7 +10,10 @@ import {
   CreateOPDVisitOrderPayload,
   CreateOPDVisitPayload,
   OPDSummary,
+  OPDPrescriptionHistory,
   OPDVisit,
+  OPDVisitPage,
+  OPDVisitPageQuery,
   UpdateOPDConsultationPayload,
   UpdateOPDPaymentPayload,
   UpdateOPDVisitPayload,
@@ -24,12 +25,32 @@ export class OPDService extends ApiBaseService {
   private readonly cache = inject(ApiCacheService);
   private readonly dataSync = inject(DataSyncService);
 
-  clinicalGet<T>(path:string):Observable<T>{return this.http.get<T>(this.url('/opd/'+path));}
-  clinicalPost<T>(path:string,payload:unknown):Observable<T>{return this.http.post<T>(this.url('/opd/'+path),payload).pipe(tap(()=>this.clearCache()));}
-
-  listVisits(doctorUserId?: string | null): Observable<OPDVisit[]> {
-    const params = doctorUserId ? `?doctor_user_id=${encodeURIComponent(doctorUserId)}` : '';
+  /** Pass a date range: without one the backend returns every visit ever recorded (tens of MB on a busy hospital). */
+  listVisits(doctorUserId?: string | null, range?: { from?: string; to?: string }): Observable<OPDVisit[]> {
+    const query = new URLSearchParams();
+    if (doctorUserId) query.set('doctor_user_id', doctorUserId);
+    if (range?.from) query.set('visit_date_from', range.from);
+    if (range?.to) query.set('visit_date_to', range.to);
+    const params = query.toString() ? `?${query}` : '';
     return this.cache.get(`opd:visits:${params}`, () => this.http.get<OPDVisit[]>(this.url(`/opd/visits${params}`)));
+  }
+
+  /** Server-side page of visits (filter + sort + slice in SQL). page_size 0 = every matching visit. Not cached: lists must stay live. */
+  pageVisits(query: OPDVisitPageQuery): Observable<OPDVisitPage> {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(query)) {
+      if (value !== null && value !== undefined && value !== '') params.set(key, String(value));
+    }
+    return this.http.get<OPDVisitPage>(this.url(`/opd/visits/page?${params}`));
+  }
+
+  /** Re-open a finalized prescription (reason required); finalize again to sign the next version. */
+  amendPrescription(visitId: string, reason: string): Observable<OPDVisit> {
+    return this.http.post<OPDVisit>(this.url(`/opd/visits/${visitId}/amend`), { reason }).pipe(tap((visit) => this.publishVisitEvent('data.updated', visit, 'Prescription amendment started.')));
+  }
+
+  getPrescriptionHistory(visitId: string): Observable<OPDPrescriptionHistory> {
+    return this.http.get<OPDPrescriptionHistory>(this.url(`/opd/visits/${visitId}/prescription-history`));
   }
 
   getVisit(visitId: string): Observable<OPDVisit> {
@@ -40,13 +61,9 @@ export class OPDService extends ApiBaseService {
     return this.cache.get(`opd:patient:${patientId}`, () => this.http.get<OPDVisit[]>(this.url(`/patients/${patientId}/opd-visits`)));
   }
 
-  /** Live dashboard figures for one hospital day (default today). Never cached: the numbers must match the visit list. */
-  getSummary(doctorUserId?: string | null, visitDate?: string | null, background = false): Observable<OPDSummary> {
-    const params: Record<string, string> = {};
-    if (doctorUserId) params['doctor_user_id'] = doctorUserId;
-    if (visitDate) params['visit_date'] = visitDate;
-    const context = background ? new HttpContext().set(SKIP_GLOBAL_LOADER, true) : undefined;
-    return this.http.get<OPDSummary>(this.url('/opd/summary'), { params, context });
+  getSummary(doctorUserId?: string | null): Observable<OPDSummary> {
+    const params = doctorUserId ? `?doctor_user_id=${encodeURIComponent(doctorUserId)}` : '';
+    return this.cache.get(`opd:summary:${params}`, () => this.http.get<OPDSummary>(this.url(`/opd/summary${params}`)));
   }
 
   createVisit(payload: CreateOPDVisitPayload): Observable<OPDVisit> {
@@ -65,8 +82,8 @@ export class OPDService extends ApiBaseService {
     return this.http.put<OPDVisit>(this.url(`/opd/visits/${visitId}/payment`), payload).pipe(tap((visit) => this.publishVisitEvent('billing.payment.received', visit, 'OPD payment status updated.')));
   }
 
-  updateConsultation(visitId: string, payload: UpdateOPDConsultationPayload, background = false): Observable<OPDVisit> {
-    return this.http.put<OPDVisit>(this.url(`/opd/visits/${visitId}/consultation`), payload, {context: background ? new HttpContext().set(SKIP_GLOBAL_LOADER,true).set(SKIP_ERROR_NOTIFICATION,true) : undefined}).pipe(tap((visit) => background ? this.clearCache() : this.publishVisitEvent('prescription.updated', visit, 'Prescription/consultation updated.')));
+  updateConsultation(visitId: string, payload: UpdateOPDConsultationPayload): Observable<OPDVisit> {
+    return this.http.put<OPDVisit>(this.url(`/opd/visits/${visitId}/consultation`), payload).pipe(tap((visit) => this.publishVisitEvent('prescription.updated', visit, 'Prescription/consultation updated.')));
   }
 
   finalizePrescription(visitId: string, payload: UpdateOPDConsultationPayload): Observable<OPDVisit> {

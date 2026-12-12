@@ -1,5 +1,5 @@
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.models.encounter import (
     IPDAdmission,
@@ -20,23 +20,27 @@ class IPDRepository:
     def __init__(self, db: Session) -> None:
         self.db = db
 
-    def list_admissions(self, branch_id=None) -> list[IPDAdmission]:
+    def list_admissions(self, branch_id=None, *, active_only: bool = False) -> list[IPDAdmission]:
+        # Collections use selectinload (one query each). Joining six collections into one query
+        # multiplies rows (orders x doses x tasks x ...) and blew up to gigabytes on real volumes.
         stmt = (
             select(IPDAdmission)
             .options(
                 joinedload(IPDAdmission.patient),
                 joinedload(IPDAdmission.bed),
-                joinedload(IPDAdmission.movements),
-                joinedload(IPDAdmission.orders),
-                joinedload(IPDAdmission.handovers),
-                joinedload(IPDAdmission.medication_administrations),
-                joinedload(IPDAdmission.nursing_tasks),
+                selectinload(IPDAdmission.movements),
+                selectinload(IPDAdmission.orders),
+                selectinload(IPDAdmission.handovers),
+                selectinload(IPDAdmission.medication_administrations),
+                selectinload(IPDAdmission.nursing_tasks),
             )
             .order_by(IPDAdmission.admitted_at.desc())
         )
         if branch_id:
             stmt = stmt.where(IPDAdmission.branch_id == branch_id)
-        return list(self.db.scalars(stmt).unique())
+        if active_only:
+            stmt = stmt.where(IPDAdmission.status != "discharged")
+        return list(self.db.scalars(stmt))
 
     def get_admission(self, admission_id) -> IPDAdmission | None:
         stmt = (
@@ -44,15 +48,15 @@ class IPDRepository:
             .options(
                 joinedload(IPDAdmission.patient),
                 joinedload(IPDAdmission.bed),
-                joinedload(IPDAdmission.movements),
-                joinedload(IPDAdmission.staff_assignments),
-                joinedload(IPDAdmission.clinical_notes),
-                joinedload(IPDAdmission.nursing_notes),
-                joinedload(IPDAdmission.orders),
-                joinedload(IPDAdmission.medication_administrations),
-                joinedload(IPDAdmission.nursing_tasks),
-                joinedload(IPDAdmission.handovers),
-                joinedload(IPDAdmission.timeline_events),
+                selectinload(IPDAdmission.movements),
+                selectinload(IPDAdmission.staff_assignments),
+                selectinload(IPDAdmission.clinical_notes),
+                selectinload(IPDAdmission.nursing_notes),
+                selectinload(IPDAdmission.orders),
+                selectinload(IPDAdmission.medication_administrations),
+                selectinload(IPDAdmission.nursing_tasks),
+                selectinload(IPDAdmission.handovers),
+                selectinload(IPDAdmission.timeline_events),
             )
             .where(IPDAdmission.id == admission_id)
         )

@@ -1,9 +1,10 @@
-import { BillingPatientSummaryComponent } from '../../components/billing-patient-summary.component';
+import { SplitPaymentComponent } from '../../components/split-payment.component';
+import { PatientIntakeComponent } from '../../../patients/components/patient-intake/patient-intake.component';
 import { CommonModule } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, ViewChild, inject } from '@angular/core';
 import { FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { debounceTime, distinctUntilChanged, Subscription } from 'rxjs';
+import { debounceTime, distinctUntilChanged } from 'rxjs';
 
 import { User } from '../../../../core/models/auth.models';
 import { PERMISSIONS } from '../../../../core/constants/permissions';
@@ -11,6 +12,7 @@ import { DoctorDirectoryService } from '../../../../core/services/doctor-directo
 import { NotificationService } from '../../../../core/services/notification.service';
 import { SessionService } from '../../../../core/services/session.service';
 import { UiStateService } from '../../../../core/services/ui-state.service';
+import { PatientContextPanelComponent } from '../../../../shared/components/patient-context-panel/patient-context-panel.component';
 import { FormValidationUi } from '../../../../shared/utils/form-validation';
 import { printInvestigationStickers } from '../../../../shared/utils/investigation-sticker-printer';
 import { IPDAdmission } from '../../../ipd/models/ipd.models';
@@ -23,6 +25,7 @@ import { PharmacyInvestigationSetting, PharmacyMedicine } from '../../../pharmac
 import { PharmacyService } from '../../../pharmacy/services/pharmacy.service';
 import {
   BillingDraft,
+  BillingDraftItem,
   BillingInvoice,
   BillingInvoiceItemPayload,
   BillingInvoicePreview,
@@ -54,12 +57,17 @@ interface BillingCatalogOption {
 @Component({
   selector: 'app-billing-create',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, BillingPatientSummaryComponent],
+  imports: [SplitPaymentComponent, PatientIntakeComponent, CommonModule, ReactiveFormsModule, PatientContextPanelComponent],
   templateUrl: './billing-create.component.html',
   styleUrls: ['./billing-create.component.scss'],
 })
 export class BillingCreateComponent {
+  @ViewChild(SplitPaymentComponent) splitPayment?: SplitPaymentComponent;
+  private invoiceRequestId = sessionStorage.getItem("billing.invoice.request") || crypto.randomUUID();
+  catalogActive = 0;
+  private discountModes = new WeakMap<object, "percentage" | "amount">();
   private static readonly STATE_KEY = 'ui-state:billing:create';
+  @ViewChild(PatientIntakeComponent) intake?: PatientIntakeComponent;
   private readonly fb = inject(FormBuilder);
   private readonly patientService = inject(PatientService);
   private readonly billingService = inject(BillingServiceApi);
@@ -70,7 +78,7 @@ export class BillingCreateComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly notificationService = inject(NotificationService);
-  readonly sessionService = inject(SessionService);
+  private readonly sessionService = inject(SessionService);
   private readonly uiStateService = inject(UiStateService);
   readonly validation = FormValidationUi;
 
@@ -83,7 +91,7 @@ export class BillingCreateComponent {
   billingStep:'patient'|'items'|'payment'='patient';
   changeBillingStep(step:'patient'|'items'|'payment'):void {
     const patient=this.form.getRawValue();
-    if(step!=='patient'&&!(patient.patient_id||(patient.first_name?.trim()&&patient.last_name?.trim()))){this.notificationService.warning('Select a patient or enter their first and last names.');return;}
+    if(step!=='patient'&&!patient.patient_id){this.notificationService.warning('Select or register a patient using Continue to items.');return;}
     if(step==='payment'&&!this.selectedItemCount){this.notificationService.warning('Select at least one billable item before reviewing payment.');return;}
     if(step==='payment'){this.activeItemSearchIndex=null;this.recalculatePreview();}
     this.billingStep=step;
@@ -95,6 +103,10 @@ export class BillingCreateComponent {
   billingSettings: BillingSettings | null = null;
   preview: BillingInvoicePreview | null = null;
   draft: BillingDraft | null = null;
+  rxCode = '';
+  rxLoading = false;
+  rxError = '';
+  rxDraft: BillingDraft | null = null;
   previewMessage = '';
   prefillMessage = '';
   selectedPatient: Patient | null = null;
@@ -111,7 +123,7 @@ export class BillingCreateComponent {
   readonly form = this.fb.group({
     patient_id: [''],
     first_name: ['', Validators.required],
-    last_name: ['', Validators.required],
+    last_name: [''],
     phone: [''],
     email: ['', Validators.email],
     gender: [''],
@@ -120,7 +132,6 @@ export class BillingCreateComponent {
     billing_type_id: [''],
     discount_reason: [''],
     internal_referral_user_id: [''],
-    referred_doctor_id: [''],
     discount_percentage: [0, [Validators.min(0), Validators.max(100)]],
     discount_amount: [0, [Validators.min(0)]],
     payment_amount: [0, [Validators.min(0)]],
@@ -132,10 +143,7 @@ export class BillingCreateComponent {
     items: this.fb.array([]),
   });
 
-  externalReferrers: {id: string; full_name: string; referrer_type: string}[] = [];
-
   constructor() {
-    this.billingService.operations<typeof this.externalReferrers>('referrers').subscribe(rows => this.externalReferrers = rows);
     this.billingService.listTypes().subscribe(types => this.billingTypes = types);
     this.restoreState();
     if (!this.items.length) {
@@ -303,7 +311,10 @@ export class BillingCreateComponent {
     this.recalculatePreview();
   }
 
-  addItem(): void {
+  addItem(focus = false): void {
+    const empty=this.items.controls.findIndex(row=>!row.get('billing_service_id')?.value&&!row.get('source_item_id')?.value);
+    if(empty>=0){if(focus)this.focusCatalog(empty);return;}
+
     this.items.push(
       this.fb.group({
         billing_service_id: [''],
@@ -313,8 +324,6 @@ export class BillingCreateComponent {
         quantity: [1, [Validators.required, Validators.min(0.01)]],
         discount_percentage: [0, [Validators.min(0), Validators.max(100)]],
         discount_amount: [0, [Validators.min(0)]],
-        unit_price_override: [null as number | null, [Validators.min(0)]],
-        override_reason: [''],
         source_opd_visit_order_id: [''],
         source_label: [''],
         source_module: [''],
@@ -325,6 +334,7 @@ export class BillingCreateComponent {
       })
     );
     this.persistState();
+    if(focus)this.focusCatalog(this.items.length-1);
   }
 
   removeItem(index: number): void {
@@ -524,8 +534,7 @@ export class BillingCreateComponent {
     );
     this.patientLookupControl.setValue(`${result.patient_number} - ${result.full_name}`, { emitEvent: false });
     this.closePatientSearch();
-    this.patientLookupControl.markAsPristine();
-    this.billingStep='patient';
+    this.billingStep='items';
     this.persistState();
   }
 
@@ -655,14 +664,17 @@ export class BillingCreateComponent {
     this.activeItemSearchIndex = this.items.length - 1;
   }
 
-  onCatalogTab(index: number, event: KeyboardEvent): void {
-    const options = this.filteredCatalogOptions(index);
-    if (!options.length) {
-      return;
-    }
-    event.preventDefault();
-    this.selectCatalogOptionAndAddNext(index, options[0]);
+  focusCatalog(index:number):void {this.activeItemSearchIndex=index;this.catalogActive=0;setTimeout(()=>document.querySelectorAll<HTMLInputElement>('[aria-label="Billing item"]')[index]?.focus());}
+  protectItemEnter(event:KeyboardEvent):void {if(event.key==="Enter" && (event.target as HTMLElement).tagName==="INPUT")event.preventDefault();}
+  onCatalogInput(index:number):void {this.items.at(index).patchValue({billing_service_id:"",source_item_id:"",source_label:""},{emitEvent:false});this.activeItemSearchIndex=index;this.catalogActive=0;this.recalculatePreview();}
+  onCatalogKey(index:number,event:KeyboardEvent):void {
+    const options=this.filteredCatalogOptions(index);
+    if(event.key==='Escape'){event.preventDefault();this.activeItemSearchIndex=null;return;}
+    if(event.key==='ArrowDown'||event.key==='ArrowUp'){event.preventDefault();this.activeItemSearchIndex=index;this.catalogActive=Math.max(0,Math.min(options.length-1,this.catalogActive+(event.key==='ArrowDown'?1:-1)));return;}
+    if(event.key==='Enter'){event.preventDefault();event.stopPropagation();if(this.activeItemSearchIndex===index&&options.length){this.selectCatalogOption(index,options[Math.min(this.catalogActive,options.length-1)]);setTimeout(()=>document.querySelectorAll<HTMLInputElement>('.invoice-row [formcontrolname="quantity"]')[index]?.focus());}}
   }
+  nextItem(index:number,event:KeyboardEvent):void {if(event.key!=='Enter')return;event.preventDefault();event.stopPropagation();if(!this.getSelectedCatalogOption(index)||Number(this.items.at(index).get('quantity')?.value)<=0)return;if(index+1<this.items.length)this.focusCatalog(index+1);else this.addItem(true);}
+  onCatalogTab(index:number,event:KeyboardEvent):void {if(event.shiftKey)return;const options=this.filteredCatalogOptions(index);if(this.activeItemSearchIndex===index&&options.length){event.preventDefault();this.selectCatalogOptionAndAddNext(index,options[Math.min(this.catalogActive,options.length-1)]);this.focusCatalog(this.items.length-1);}}
 
   get maxItemDiscountPercentage(): number {
     return Number(this.billingSettings?.max_item_discount_percentage ?? 100);
@@ -690,22 +702,59 @@ export class BillingCreateComponent {
     }
   }
 
-  private previewRequest?: Subscription;
   recalculatePreview(): void {
-    this.previewRequest?.unsubscribe();
-    const items = this.getInvoiceItemsPayload();
-    if (!items.length) { this.preview = null; this.previewMessage = ''; return; }
-    const value = this.form.getRawValue();
-    this.previewMessage = 'Calculating invoice…';
-    this.previewRequest = this.billingService.previewInvoice(Number(value.discount_percentage || 0), items, {
-      discount_amount: Number(value.discount_amount || 0) > 0 ? String(value.discount_amount) : null,
-      billing_type_id: value.billing_type_id || null, patient_id: value.patient_id || null,
-      source_opd_visit_id: this.draft?.source_opd_visit_id || this.sourceVisit?.id || null,
-      internal_referral_user_id: value.internal_referral_user_id || null,
-      referred_doctor_id: value.referred_doctor_id || null
-    }).subscribe({next: result => { this.preview = result; this.previewMessage = ''; }, error: () => {
-      this.preview = null; this.previewMessage = 'Invoice could not be calculated. Check service restrictions, discounts and approval permissions.';
-    }});
+    this.syncDiscounts();
+    const discountViolation = this.getDiscountLimitViolation();
+    if (discountViolation) {
+      this.preview = null;
+      this.previewMessage = discountViolation;
+      return;
+    }
+
+    let subTotal = 0;
+    let itemDiscountAmount = 0;
+    let referredDoctorAmount = 0;
+    let selectedLineCount = 0;
+
+    this.items.controls.forEach((_, index) => {
+      const option = this.getSelectedCatalogOption(index);
+      if (!option) {
+        return;
+      }
+      const raw = this.items.at(index).getRawValue() as { quantity?: number; discount_percentage?: number; discount_amount?: number };
+      const quantity = Number(raw.quantity || 0);
+      if (quantity <= 0) {
+        return;
+      }
+      selectedLineCount += 1;
+      const lineGross = Number(option.unitPrice || 0) * quantity;
+      const lineDiscount = this.discountOf(lineGross, raw.discount_percentage, raw.discount_amount);
+      const lineNet = Math.max(0, lineGross - lineDiscount);
+      subTotal += lineNet;
+      itemDiscountAmount += lineDiscount;
+      referredDoctorAmount += (lineNet * Number(option.doctorSharePercentage || 0)) / 100;
+    });
+
+    if (!selectedLineCount) {
+      this.preview = null;
+      this.previewMessage = '';
+      return;
+    }
+
+    const rawInvoice = this.form.getRawValue();
+    const invoiceDiscountAmount = this.discountOf(subTotal, rawInvoice.discount_percentage, rawInvoice.discount_amount);
+    const discount = subTotal > 0 ? (invoiceDiscountAmount * 100) / subTotal : 0;
+    const totalAmount = Math.max(0, subTotal - invoiceDiscountAmount);
+    this.preview = {
+      sub_total: this.toMoney(subTotal + itemDiscountAmount),
+      item_discount_amount: this.toMoney(itemDiscountAmount),
+      discount_percentage: this.toMoney(discount),
+      invoice_discount_amount: this.toMoney(invoiceDiscountAmount),
+      discount_amount: this.toMoney(itemDiscountAmount + invoiceDiscountAmount),
+      total_amount: this.toMoney(totalAmount),
+      referred_doctor_amount: this.toMoney(referredDoctorAmount),
+    };
+    this.previewMessage = '';
   }
 
   fillFullPayment(): void {
@@ -718,10 +767,11 @@ export class BillingCreateComponent {
   }
 
   hasUnsavedChanges(): boolean {
-    return !this.completed && !this.saving && (this.form.dirty || this.patientLookupControl.dirty || this.items.length > 1 || this.selectedItemCount > 0);
+    return !this.completed && !this.saving && (!!this.intake?.form.dirty || this.form.dirty || this.patientLookupControl.dirty || this.items.length > 1 || this.selectedItemCount > 0);
   }
 
   resetInvoiceDraft(): void {
+    this.invoiceRequestId=crypto.randomUUID();sessionStorage.removeItem("billing.invoice.request");this.splitPayment?.reset();
     this.billingStep='patient';
     this.sourceVisit = null;
     this.sourceAdmission = null;
@@ -796,7 +846,9 @@ export class BillingCreateComponent {
 
     this.saving = true;
     const createInvoice = (patientId: string) => {
+      sessionStorage.setItem("billing.invoice.request",this.invoiceRequestId);
       const payload: CreateBillingInvoicePayload = {
+        request_id:this.invoiceRequestId, initial_payments:(this.splitPayment?.payments || []).map(p=>({...p,note:value.payment_note||undefined})),
         patient_id: patientId,
         billing_type_id: value.billing_type_id || null,
         discount_reason: value.discount_reason || null,
@@ -805,9 +857,8 @@ export class BillingCreateComponent {
         source_module: this.draft?.source_module || (this.sourceVisit ? 'opd' : this.sourceAdmission ? 'ipd' : null),
         billing_stage: this.draft?.billing_stage || (this.sourceVisit ? 'opd' : this.sourceAdmission ? 'ipd_interim' : null),
         internal_referral_user_id: value.internal_referral_user_id || null,
-        referred_doctor_id: value.referred_doctor_id || null,
-        discount_percentage: Number(value.discount_percentage ?? 0),
-        discount_amount: Number(value.discount_amount ?? 0) > 0 ? Number(value.discount_amount) : null,
+        discount_percentage: this.discountModes.get(this.form)==="amount" ? 0 : Number(value.discount_percentage ?? 0),
+        discount_amount: this.discountModes.get(this.form)==="amount" ? Number(value.discount_amount||0) : null,
         note: value.note || null,
         items,
       };
@@ -818,8 +869,10 @@ export class BillingCreateComponent {
             this.saving = false;
             this.submitted = false;
             this.completed = true;
+            sessionStorage.removeItem("billing.invoice.request");
             this.form.markAsPristine();
             this.patientLookupControl.markAsPristine();
+            const appointmentBilling = !!this.route.snapshot.queryParamMap.get("appointmentId");
             const finalAdmissionId = this.draft?.billing_stage === 'ipd_final' ? this.sourceAdmission?.id : null;
             this.clearDraftKeepContext();
             this.printInvestigationStickers(postedInvoice);
@@ -830,38 +883,11 @@ export class BillingCreateComponent {
               return;
             }
             void this.router.navigate([hasDue ? '/billing/due-payments' : '/billing/list'], {
-              queryParams: { invoiceId: postedInvoice.id, printInvoice: '1' },
+              queryParams: { invoiceId: postedInvoice.id, confirmSerial: '1', printInvoice: appointmentBilling ? null : '1' },
             });
           };
 
-          const collectInitialPayment = () => {
-            const paymentAmount = Number(this.form.getRawValue().payment_amount || 0);
-            if (paymentAmount <= 0) {
-              finalizeNavigation(invoice);
-              return;
-            }
-            this.billingService.collectPayment(invoice.id, {
-              amount: paymentAmount,
-              payment_method: (this.form.getRawValue().payment_method || 'cash') as 'cash' | 'card' | 'mobile_banking' | 'bank_transfer',
-              payment_provider: this.form.getRawValue().payment_method === 'mobile_banking' ? this.form.getRawValue().payment_provider || null : null,
-              reference_number: this.form.getRawValue().payment_method === 'cash' ? null : (this.form.getRawValue().payment_reference || '').trim() || null,
-              note: this.form.getRawValue().payment_note || null,
-            }).subscribe({
-              next: (paidInvoice) => finalizeNavigation(paidInvoice),
-              error: () => {
-                this.saving = false;
-                this.completed = true;
-                this.form.markAsPristine();
-                this.patientLookupControl.markAsPristine();
-                this.notificationService.warning(`Invoice ${invoice.invoice_number} posted, but payment collection failed. Collect it from due payments.`);
-                void this.router.navigate(['/billing/due-payments'], { queryParams: { invoiceId: invoice.id } });
-              },
-            });
-          };
-
-          // Billing/payment state is synchronized on the server; clinical status stays independent.
-
-          collectInitialPayment();
+          finalizeNavigation(invoice);
         },
         error: () => {
           this.saving = false;
@@ -936,12 +962,14 @@ export class BillingCreateComponent {
   /** Discount in Taka from either a flat amount or a percentage of the gross; a flat amount wins and never exceeds the gross. */
   private discountOf(gross: number, percentage: unknown, amount: unknown): number {
     const flat = Number(amount || 0);
-    return flat > 0 ? Math.min(flat, gross) : (gross * Number(percentage || 0)) / 100;
+    return flat > 0 ? flat : (gross * Number(percentage || 0)) / 100;
   }
 
   /** Entering one kind of discount clears the other so the two are never combined on one line. */
-  chooseDiscount(group: { get(name: string): { setValue(value: number): void } | null }, kind: 'percentage' | 'amount'): void {
-    group.get(kind === 'percentage' ? 'discount_amount' : 'discount_percentage')?.setValue(0);
+  chooseDiscount(group:any,kind:'percentage'|'amount'):void {this.discountModes.set(group,kind);this.syncDiscounts();this.persistState();}
+  private syncDiscounts():void {
+    const sync=(group:any,gross:number)=>{const mode=this.discountModes.get(group)||'percentage';const percent=Number(group.get('discount_percentage')?.value||0),amount=Number(group.get('discount_amount')?.value||0);group.get(mode==='percentage'?'discount_amount':'discount_percentage')?.setValue(mode==='percentage'?Math.round(gross*percent)/100:gross>0?Math.round(amount*100000000/gross)/1000000:0,{emitEvent:false});};
+    let net=0;this.items.controls.forEach((row,index)=>{const gross=Number(this.getSelectedCatalogOption(index)?.unitPrice||0)*Number(row.get('quantity')?.value||0);sync(row,gross);net+=gross-Number(row.get('discount_amount')?.value||0);});sync(this.form,net);
   }
 
   get showPaymentReference(): boolean {
@@ -1016,8 +1044,6 @@ export class BillingCreateComponent {
       quantity?: number;
       discount_percentage?: number;
       discount_amount?: number;
-      unit_price_override?: number | null;
-      override_reason?: string;
       source_opd_visit_order_id?: string;
       source_label?: string;
       source_module?: string;
@@ -1026,15 +1052,13 @@ export class BillingCreateComponent {
       bed_charge_date?: string;
       carry_forward_item_id?: string;
     }[];
-    return rawItems
+    return rawItems.map((item,index)=>({...item,discountMode:this.discountModes.get(this.items.at(index))||"percentage"}))
       .filter((item) => (item.billing_service_id || item.source_item_id) && Number(item.quantity) > 0)
       .map((item) => ({
-        unit_price_override: item.unit_price_override == null ? null : Number(item.unit_price_override),
-        override_reason: item.override_reason || null,
         billing_service_id: item.billing_service_id || null,
         quantity: Number(item.quantity),
-        discount_percentage: Number(item.discount_percentage ?? 0),
-        discount_amount: Number(item.discount_amount ?? 0) > 0 ? Number(item.discount_amount) : null,
+        discount_percentage: item.discountMode==="amount" ? 0 : Number(item.discount_percentage ?? 0),
+        discount_amount: item.discountMode==="amount" ? Number(item.discount_amount||0) : null,
         source_opd_visit_order_id: item.source_opd_visit_order_id || null,
         source_label: item.source_label || null,
         source_module: item.source_module || null,
@@ -1056,9 +1080,7 @@ export class BillingCreateComponent {
 
   private getDiscountLimitViolation(): string | null {
     const rawInvoice = this.form.getRawValue();
-    if (Number(rawInvoice.discount_percentage ?? 0) > 0 && Number(rawInvoice.discount_amount ?? 0) > 0) {
-      return 'Give the invoice discount as a percentage or as a Taka amount, not both.';
-    }
+    if(Number(rawInvoice.discount_percentage)<0||Number(rawInvoice.discount_percentage)>100||Number(rawInvoice.discount_amount)<0)return "Invalid invoice discount.";
     const subtotal = this.items.controls.reduce((total, item, index) => {
       const option = this.getSelectedCatalogOption(index);
       if (!option) {
@@ -1068,6 +1090,7 @@ export class BillingCreateComponent {
       const gross = Number(option.unitPrice || 0) * quantity;
       return total + Math.max(0, gross - this.discountOf(gross, item.get('discount_percentage')?.value, item.get('discount_amount')?.value));
     }, 0);
+    if(Number(rawInvoice.discount_amount)>subtotal)return "Invoice discount exceeds subtotal.";
     const invoiceDiscountAmount = this.discountOf(subtotal, rawInvoice.discount_percentage, rawInvoice.discount_amount);
     if (subtotal > 0 && invoiceDiscountAmount * 100 / subtotal > this.maxInvoiceDiscountPercentage) {
       return `Invoice discount cannot exceed ${this.maxInvoiceDiscountPercentage}%.`;
@@ -1076,10 +1099,7 @@ export class BillingCreateComponent {
     if (invoiceAmountCap !== null && invoiceAmountCap !== undefined && invoiceAmountCap !== '' && invoiceDiscountAmount > Number(invoiceAmountCap)) {
       return `Invoice discount amount cannot exceed ${this.formatCurrency(invoiceAmountCap)}.`;
     }
-    const itemBothIndex = this.items.controls.findIndex((item) => Number(item.get('discount_percentage')?.value ?? 0) > 0 && Number(item.get('discount_amount')?.value ?? 0) > 0);
-    if (itemBothIndex >= 0) {
-      return 'Give each item discount as a percentage or as a Taka amount, not both.';
-    }
+
     const itemOverLimitIndex = this.items.controls.findIndex((item, index) => {
       const option = this.getSelectedCatalogOption(index);
       const gross = Number(option?.unitPrice || 0) * Number(item.get('quantity')?.value ?? 0);
@@ -1106,18 +1126,7 @@ export class BillingCreateComponent {
   }
 
   private getPaymentLimitViolation(): string | null {
-    const paymentAmount = Number(this.form.getRawValue().payment_amount ?? 0);
-    if (paymentAmount < 0) {
-      return 'Payment amount cannot be negative.';
-    }
-    if (this.preview && paymentAmount > Number(this.preview.total_amount)) {
-      return `Payment amount cannot exceed ${this.formatCurrency(this.preview.total_amount)}.`;
-    }
-    const raw = this.form.getRawValue();
-    if (paymentAmount > 0 && raw.payment_method !== 'cash' && !(raw.payment_reference || '').trim()) {
-      return raw.payment_method === 'mobile_banking' ? 'Enter the mobile banking transaction ID (TrxID).' : raw.payment_method === 'card' ? 'Enter the card approval code.' : 'Enter the transfer or cheque number.';
-    }
-    return null;
+    return this.splitPayment?.validation() || null;
   }
 
   private isInvestigationModule(module?: string | null): boolean {
@@ -1170,6 +1179,7 @@ export class BillingCreateComponent {
       payment_method?: string;
       payment_note?: string;
       note?: string;
+      discount_mode?: "percentage"|"amount";
       items?: BillingInvoiceItemPayload[];
     }>(BillingCreateComponent.STATE_KEY);
 
@@ -1177,6 +1187,7 @@ export class BillingCreateComponent {
       return;
     }
 
+    this.discountModes.set(this.form,state.discount_mode || (state.discount_amount && !state.discount_percentage ? "amount" : "percentage"));
     this.form.patchValue({
       patient_id: state.patient_id ?? '',
       first_name: state.first_name ?? '',
@@ -1208,8 +1219,6 @@ export class BillingCreateComponent {
             quantity: [item.quantity, [Validators.required, Validators.min(0.01)]],
             discount_percentage: [item.discount_percentage ?? 0, [Validators.min(0), Validators.max(100)]],
             discount_amount: [item.discount_amount ?? 0, [Validators.min(0)]],
-            unit_price_override: [null as number | null, [Validators.min(0)]],
-            override_reason: [''],
             source_opd_visit_order_id: [item.source_opd_visit_order_id || ''],
             source_label: [item.source_label || ''],
             source_module: [item.source_module || ''],
@@ -1219,12 +1228,14 @@ export class BillingCreateComponent {
             carry_forward_item_id: [item.carry_forward_item_id || ''],
           })
         );
+        this.discountModes.set(this.items.at(this.items.length-1),item.discount_amount && !item.discount_percentage ? "amount" : "percentage");
     }
   }
 
   private persistState(): void {
     const value = this.form.getRawValue();
     this.uiStateService.save(BillingCreateComponent.STATE_KEY, {
+      discount_mode: this.discountModes.get(this.form)||"percentage",
       patient_id: value.patient_id ?? '',
       first_name: value.first_name ?? '',
       last_name: value.last_name ?? '',
@@ -1295,7 +1306,7 @@ export class BillingCreateComponent {
       },
       { emitEvent: false }
     );
-
+    if(!this.selectedPatient&&this.billingStep==='patient')this.billingStep='items';
     this.selectedPatient = patient;
     this.patientLookupControl.setValue(`${patient.patient_number} - ${patient.first_name} ${patient.last_name}`, {
       emitEvent: false,
@@ -1311,6 +1322,61 @@ export class BillingCreateComponent {
     });
   }
 
+  /** Scanner types the barcode and presses Enter; manual entry works the same way. */
+  lookupPrescription(): void {
+    const code = this.rxCode.trim();
+    if (code.length < 3 || this.rxLoading) return;
+    this.rxLoading = true;
+    this.rxError = '';
+    this.rxDraft = null;
+    this.billingService.getPrescriptionDraft(code).subscribe({
+      next: draft => { this.rxLoading = false; this.rxDraft = draft; },
+      error: error => {
+        this.rxLoading = false;
+        this.rxError = error?.error?.error?.message || error?.message || 'Could not load this prescription. Check the ID and try again.';
+      },
+    });
+  }
+
+  rxItems(kind: 'tests' | 'medicines' | 'consultation'): BillingDraftItem[] {
+    return (this.rxDraft?.items || []).filter(item => this.rxKind(item) === kind);
+  }
+
+  applyPrescription(kind: 'tests' | 'medicines' | 'both'): void {
+    const draft = this.rxDraft;
+    if (!draft) return;
+    const chosen = draft.items.filter(item => {
+      const itemKind = this.rxKind(item);
+      return itemKind === 'consultation' || kind === 'both' || itemKind === kind;
+    });
+    if (!chosen.some(item => this.rxKind(item) !== 'consultation')) {
+      this.notificationService.warning(kind === 'tests' ? 'This prescription has no unbilled tests.' : 'This prescription has no unbilled medicines.');
+      return;
+    }
+    this.sourceVisit = null;
+    this.sourceAdmission = null;
+    this.loadFinancialDraft({ ...draft, items: chosen }, () => {
+      this.billingStep = 'items';
+      const label = kind === 'both' ? 'tests and medicines' : kind;
+      this.prefillMessage = `Loaded ${label} from prescription ${draft.source_reference || ''}. Review and take payment.`;
+      this.notificationService.success(`Prescription ${draft.source_reference || ''} loaded.`, 'Review the items, then continue to payment.');
+      this.rxDraft = null;
+      this.rxCode = '';
+    });
+  }
+
+  clearPrescriptionLookup(): void {
+    this.rxDraft = null;
+    this.rxError = '';
+    this.rxCode = '';
+  }
+
+  private rxKind(item: BillingDraftItem): 'tests' | 'medicines' | 'consultation' {
+    if (item.source_module === 'opd_visit') return 'consultation';
+    if (item.source_item_type === 'medicine' || item.source_module === 'pharmacy') return 'medicines';
+    return 'tests';
+  }
+
   private loadAdmissionPrefill(admissionId: string, stage: 'interim' | 'final'): void {
     this.sourceVisit = null;
     this.sourceAdmission = null;
@@ -1320,11 +1386,14 @@ export class BillingCreateComponent {
     });
   }
 
-  private loadFinancialDraft(draft: BillingDraft): void {
-    this.patientService.list().subscribe(patients => {
-      const patient = patients.find(item => item.id === draft.patient_id);
-      if (patient) this.patchPatientDetails(patient);
-      this.applyDraft(draft);
+  private loadFinancialDraft(draft: BillingDraft, done?: () => void): void {
+    this.patientService.get(draft.patient_id).subscribe({
+      next: patient => {
+        this.patchPatientDetails(patient);
+        this.applyDraft(draft);
+        done?.();
+      },
+      error: () => this.notificationService.error('Could not load the patient for this bill. Refresh and retry.'),
     });
   }
 
@@ -1387,8 +1456,6 @@ export class BillingCreateComponent {
           quantity: [1, [Validators.required, Validators.min(0.01)]],
           discount_percentage: [0, [Validators.min(0), Validators.max(100)]],
           discount_amount: [0, [Validators.min(0)]],
-        unit_price_override: [null as number | null, [Validators.min(0)]],
-        override_reason: [''],
           source_opd_visit_order_id: [''],
           source_label: [`Billing Service · ${matchedService.name}`],
           source_module: ['billing'],
@@ -1414,8 +1481,6 @@ export class BillingCreateComponent {
           quantity: [Number(item.quantity), [Validators.required, Validators.min(0.01)]],
           discount_percentage: [Number(item.discount_percentage || 0), [Validators.min(0), Validators.max(100)]],
           discount_amount: [0, [Validators.min(0)]],
-        unit_price_override: [null as number | null, [Validators.min(0)]],
-        override_reason: [''],
           source_opd_visit_order_id: [item.source_opd_visit_order_id || ''],
           source_label: [item.source_label || ''],
           source_module: [item.source_module || ''],

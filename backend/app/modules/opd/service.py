@@ -2,12 +2,12 @@ from datetime import UTC, datetime, time, timedelta
 from decimal import Decimal
 from uuid import uuid4
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import AppException
-from app.models.encounter import DoctorOPDSchedule, DoctorSlotBooking, OPDVisit, OPDVisitOrder
+from app.models.encounter import DoctorOPDSchedule, DoctorSlotBooking, OPDVisit, OPDVisitOrder, PrescriptionEvent, PrescriptionRevision
 from app.models.laboratory import LabOrder, LabOrderItem
 from app.models.radiology import RadiologyOrder
 from app.models.queue import QueueToken
@@ -45,9 +45,13 @@ class OPDService:
         self.users = UsersRepository(db)
         self.auth = AuthService(db)
 
-    def list_visits(self, actor: User, doctor_user_id=None) -> list[OPDVisit]:
+    def list_visits(self, actor: User, doctor_user_id=None, *, visit_date_from=None, visit_date_to=None) -> list[OPDVisit]:
         doctor_scope = self._resolve_doctor_scope(actor, doctor_user_id)
-        return self.repository.list_visits(actor.branch_id, doctor_scope)
+        return self.repository.list_visits(actor.branch_id, doctor_scope, visit_date_from=visit_date_from, visit_date_to=visit_date_to)
+
+    def page_visits(self, actor: User, doctor_user_id=None, **filters) -> tuple[list[OPDVisit], int]:
+        doctor_scope = self._resolve_doctor_scope(actor, doctor_user_id)
+        return self.repository.page_visits(actor.branch_id, doctor_scope, **filters)
 
     def get_visit(self, visit_id, actor: User) -> OPDVisit:
         visit = self.repository.get_visit(visit_id)
@@ -55,12 +59,28 @@ class OPDService:
             raise AppException(404, "opd_visit_not_found", "OPD visit not found")
         return self._validate_visit_access(visit, actor)
 
-    def get_summary(self, actor: User, doctor_user_id=None, visit_date=None) -> OPDSummary:
-        from app.modules.opd.dashboard import build_summary
+    def get_summary(self, actor: User, doctor_user_id=None) -> OPDSummary:
+        doctor_scope = self._resolve_doctor_scope(actor, doctor_user_id)
+        totals = self.repository.get_summary(actor.branch_id, datetime.now(UTC).date(), doctor_scope)
+        return OPDSummary(
+            total_visits=totals[0],
+            waiting_visits=totals[1],
+            in_consultation_visits=totals[2],
+            completed_visits=totals[3],
+        )
 
-        return build_summary(self.db, actor.branch_id, self._resolve_doctor_scope(actor, doctor_user_id), visit_date)
-
-    def create_visit(self, payload: OPDVisitCreate, actor: User, context: dict[str, str | None], source_appointment_id=None, *, commit: bool = True) -> OPDVisit:
+    def create_visit(
+        self,
+        payload: OPDVisitCreate,
+        actor: User,
+        context: dict[str, str | None],
+        source_appointment_id=None,
+        *,
+        commit: bool = True,
+        defer_arrival: bool = False,
+        validate_slot_schedule: bool = True,
+        create_slot_booking: bool = True,
+    ) -> OPDVisit:
         patient = self.patients.get_patient(payload.patient_id)
         if not patient:
             raise AppException(404, "patient_not_found", "Patient not found")
@@ -95,7 +115,9 @@ class OPDService:
         if slot_start_at and not slot_start_at.tzinfo:
             slot_start_at = slot_start_at.replace(tzinfo=UTC)
 
-        if payload.doctor_user_id and slot_start_at:
+        if payload.doctor_user_id and validate_slot_schedule:
+            if not slot_start_at:
+                raise AppException(400, "slot_required", "Slot time is required when doctor is selected")
             self._assert_slot_within_schedule(payload.doctor_user_id, slot_start_at)
 
         consulting_doctor = self._get_doctor(payload.doctor_user_id, actor) if payload.doctor_user_id else None
@@ -104,6 +126,9 @@ class OPDService:
             visit_number=visit_number,
             branch_id=patient.branch_id or actor.branch_id,
             source_appointment_id=source_appointment_id,
+            billing_serial_required=bool(source_appointment_id),
+            attendance_status="not_arrived" if defer_arrival else "present",
+
             consulting_doctor_user_id=consulting_doctor.id if consulting_doctor else None,
             slot_start_at=slot_start_at,
             consultation_fee=consultation_fee,
@@ -113,30 +138,14 @@ class OPDService:
             updated_by=actor.id,
         )
         self.repository.create_visit(visit)
-        from app.modules.opd.prescriptions import audit
-        audit(self.db,visit,actor,'created',{'source':'opd_registration'})
         self.db.flush()
-        QueueService(self.db).ensure_token(
-            QueueTokenCreate(
-                queue_scope="opd",
-                module="opd",
-                service_area="consultation",
-                department_name=visit.department_name,
-                doctor_user_id=visit.consulting_doctor_user_id,
-                patient_id=visit.patient_id,
-                patient_label=patient_label(patient),
-                priority="follow_up" if payload.visit_type.value == "follow_up" else "normal",
-                source_type="opd_visit",
-                source_id=visit.id,
-                visit_id=visit.id,
-                appointment_id=source_appointment_id,
-                due_at=slot_start_at,
-                meta={"visit_type": payload.visit_type.value, "visit_number": visit.visit_number, "entry_type": "appointment" if source_appointment_id else "walk_in"},
-            ),
-            actor,
-            commit=False,
-        )
-        if consulting_doctor and slot_start_at:
+        if source_appointment_id:
+            visit.status = "awaiting_billing"
+            visit.queue_status = "not_assigned"
+        else:
+            visit.status = "awaiting_billing"
+            visit.queue_status = "not_assigned"
+        if consulting_doctor and slot_start_at and create_slot_booking:
             self._create_slot_booking_for_visit(
                 visit=visit,
                 doctor_user_id=consulting_doctor.id,
@@ -159,10 +168,9 @@ class OPDService:
 
     def update_visit(self, visit_id, payload: OPDVisitUpdate, actor: User, context: dict[str, str | None]) -> OPDVisit:
         visit = self.get_visit(visit_id, actor)
-        if visit.prescription_status in {'finalized','voided'} and (payload.chief_complaint!=visit.chief_complaint or payload.doctor_user_id!=visit.consulting_doctor_user_id):
-            raise AppException(409,'prescription_signed','Signed clinical identity and complaints require a controlled prescription amendment or a new consultation')
-
-        if visit.status not in {"waiting", "billed"}:
+        if visit.billing_serial_required:
+            raise AppException(409, "appointment_billing_started", "Do not change a billed appointment through the visit editor")
+        if visit.status not in {"awaiting_billing", "waiting", "billed"}:
             raise AppException(409, "opd_visit_active", "Only a waiting visit can be reassigned or rescheduled")
         previous_doctor_id = visit.consulting_doctor_user_id
         consulting_doctor = self._get_doctor(payload.doctor_user_id, actor) if payload.doctor_user_id else None
@@ -219,27 +227,85 @@ class OPDService:
         return visit
 
     def update_payment(self, visit_id, payload: OPDVisitPaymentUpdate, actor: User, context: dict[str, str | None]) -> OPDVisit:
-        # Hospital collections must use the same receipt/ledger path as the billing desk.
-        from app.modules.billing.service import BillingServiceManager
-        from app.schemas.billing import BillingInvoiceCreate, BillingInvoiceItemCreate, BillingPaymentCreate
-        billing=BillingServiceManager(self.db)
-        visit=self.get_visit(visit_id,actor)
-        billing.list_services(actor)
-        invoice=billing.repository.get_invoice_by_source(source_opd_visit_id=visit.id,billing_stage='opd')
-        if not invoice:
-            config=billing._consultation_service_for_visit(visit,actor)
-            if not config:raise AppException(422,'consultation_catalog','Configure the doctor consultation fee first')
-            if payload.amount!=config.unit_price:raise AppException(422,'consultation_fee_mismatch','Use an approved billing fee override to change the consultation fee')
-            invoice=billing.create_invoice(BillingInvoiceCreate(patient_id=visit.patient_id,source_opd_visit_id=visit.id,source_module='opd',billing_stage='opd',discount_reason='Authorized OPD consultation concession' if payload.discount else None,items=[BillingInvoiceItemCreate(billing_service_id=config.id,quantity=1,discount_amount=payload.discount)]),actor,context,commit=False)
-        if invoice.paid_amount>0:raise AppException(409,'consultation_collection_exists','Use the billing desk to collect the remaining balance without duplicating receipts')
-        if invoice.total_amount != payload.amount-payload.discount:raise AppException(422,'consultation_invoice_mismatch','The consultation invoice changed; collect its recorded balance from billing')
-        if invoice.due_amount>0:billing.create_payment(invoice.id,BillingPaymentCreate(amount=invoice.due_amount,payment_method='cash'),actor,context)
-        visit=self.get_visit(visit_id,actor);visit.consultation_payment_source='hospital';self.db.commit()
+        visit = self.get_visit(visit_id, actor)
+        if visit.billing_serial_required:
+            raise AppException(409, "appointment_billing_required", "Collect appointment payments through the consultation invoice")
+        visit.consultation_fee = self._money(payload.amount)
+        visit.consultation_discount = self._money(payload.discount)
+        visit.consultation_total = self._money(payload.amount - payload.discount)
+        visit.consultation_payment_status = "paid"
+        visit.consultation_paid_at = datetime.now(UTC)
+        visit.updated_by = actor.id
+        self.sync_walk_in_queue(visit, actor, commit=False)
+        AuditService(self.db).log(
+            user_id=actor.id,
+            action=AuditAction.BILLING_PAYMENT_CREATE,
+            module="opd",
+            entity_type="opd_visit",
+            entity_id=str(visit.id),
+            detail={
+                "visit_number": visit.visit_number,
+                "amount": str(visit.consultation_fee),
+                "discount": str(visit.consultation_discount),
+                "total": str(visit.consultation_total),
+            },
+            context=context,
+        )
+        self.db.commit()
+        self.db.refresh(visit)
+        return visit
+
+    def sync_walk_in_queue(self, visit: OPDVisit, actor: User, *, commit: bool = True) -> OPDVisit:
+        if visit.billing_serial_required or visit.consultation_payment_status != "paid":
+            return visit
+        patient = self.patients.get_patient(visit.patient_id)
+        if not patient:
+            raise AppException(404, "patient_not_found", "Patient not found")
+        token = self.db.scalar(select(QueueToken).where(QueueToken.visit_id == visit.id, QueueToken.queue_scope == "opd"))
+        if token:
+            if token.status not in {"called", "recalled", "in_progress", "completed", "cancelled", "no_show"}:
+                token.status = "waiting"
+                visit.queue_status = "waiting"
+                visit.status = "waiting"
+            visit.queue_number = token.token_number
+        else:
+            token = QueueService(self.db).ensure_token(
+                QueueTokenCreate(
+                    queue_scope="opd",
+                    module="opd",
+                    service_area="consultation",
+                    department_name=visit.department_name,
+                    doctor_user_id=visit.consulting_doctor_user_id,
+                    patient_id=visit.patient_id,
+                    patient_label=patient_label(patient),
+                    priority="normal",
+                    source_type="opd_visit",
+                    source_id=visit.id,
+                    visit_id=visit.id,
+                    due_at=visit.slot_start_at,
+                    meta={"visit_number": visit.visit_number, "entry_type": "walk_in"},
+                ),
+                actor,
+                commit=False,
+            )
+            visit.queue_number = token.token_number
+            visit.queue_status = token.status
+            visit.status = token.status
+        visit.updated_by = actor.id
+        if commit:
+            self.db.commit()
+            self.db.refresh(visit)
         return visit
 
     def update_status(self, visit_id, status: str, actor: User, context: dict[str, str | None]) -> OPDVisit:
         visit = self.get_visit(visit_id, actor)
+        if visit.billing_serial_required and status in {"in_consultation", "prescribed", "completed"}:
+            if visit.consultation_payment_status != "paid" or not visit.nursing_assessed_at:
+                raise AppException(409, "consultation_not_ready", "Complete consultation billing and nursing assessment first")
         transitions = {
+            "awaiting_billing": {"cancelled"},
+            "awaiting_arrival": {"cancelled"},
+            "waiting_nursing": {"cancelled"},
             "waiting": {"in_consultation", "cancelled"},
             "billed": {"in_consultation", "cancelled"},
             "in_consultation": {"prescribed", "completed", "waiting", "cancelled"},
@@ -247,7 +313,10 @@ class OPDService:
             "completed": set(), "cancelled": set(),
         }
         if status != visit.status and status not in transitions.get(visit.status, set()):
-            raise AppException(409, "opd_invalid_transition", f"Cannot change visit from {visit.status} to {status}")
+            if visit.status == "awaiting_billing" and not visit.billing_serial_required and visit.consultation_payment_status == "paid":
+                visit.status = "waiting"
+            else:
+                raise AppException(409, "opd_invalid_transition", f"Cannot change visit from {visit.status} to {status}")
         visit.status = status
         visit.updated_by = actor.id
         queue_token = self.db.scalar(select(QueueToken).where(QueueToken.visit_id == visit.id, QueueToken.queue_scope == "opd", QueueToken.is_active.is_(True)))
@@ -256,24 +325,7 @@ class OPDService:
             if target_queue_status != queue_token.status:
                 QueueService(self.db).update_status(queue_token.id, target_queue_status, actor, notes=f"Synchronized from OPD visit {visit.visit_number}", commit=False, internal=True)
         if status == "prescribed":
-            prescription_orders = [order for order in visit.orders if order.order_type == "prescription" and order.status != "cancelled"]
-            if prescription_orders:
-                QueueService(self.db).ensure_token(
-                    QueueTokenCreate(
-                        queue_scope="pharmacy",
-                        module="pharmacy",
-                        service_area="dispense",
-                        department_name=visit.department_name,
-                        patient_id=visit.patient_id,
-                        patient_label=patient_label(visit.patient),
-                        source_type="opd_prescription",
-                        source_id=visit.id,
-                        visit_id=visit.id,
-                        meta={"visit_number": visit.visit_number, "items": len(prescription_orders)},
-                    ),
-                    actor,
-                    commit=False,
-                )
+            self._ensure_pharmacy_token(visit, actor)
         AuditService(self.db).log(
             user_id=actor.id,
             action=AuditAction.OPD_VISIT_STATUS_UPDATE,
@@ -289,25 +341,8 @@ class OPDService:
 
     def update_consultation(self, visit_id, payload: OPDVisitConsultationUpdate, actor: User, context: dict[str, str | None], *, commit: bool = True) -> OPDVisit:
         visit = self.get_visit(visit_id, actor)
-        from app.modules.opd.prescriptions import lock_visit, assert_draft, audit
-        lock_visit(self.db,visit);assert_draft(visit)
-        if payload.expected_version is not None and payload.expected_version != visit.clinical_version:
-            raise AppException(409,'prescription_conflict','The draft changed in another session; reload before saving')
-        before={key:getattr(visit,key) for key in ['chief_complaint','history_of_present_illness','past_history','vital_signs','examination_note','provisional_diagnosis','final_diagnosis','follow_up_note']}
-        before['prescription_data']=visit.prescription_data
-        values=payload.model_dump(exclude_unset=True,exclude={'expected_version'})
-        if payload.prescription_data is not None:
-            import json
-            try:encoded=json.dumps(payload.prescription_data,allow_nan=False)
-            except (ValueError,TypeError):raise AppException(422,'prescription_data','Clinical data must contain finite, JSON-compatible values')
-            if len(encoded)>500000:raise AppException(422,'prescription_content_size','Prescription exceeds the supported draft size')
-            from app.modules.opd.prescriptions import CLINICAL_FIELDS
-            canonical={key:value for key,value in payload.prescription_data.items() if key in CLINICAL_FIELDS}
-            if canonical:
-                try:validated=OPDVisitConsultationUpdate.model_validate(canonical)
-                except ValueError:raise AppException(422,'prescription_data','A configured field contains invalid clinical data')
-                values.update(validated.model_dump(exclude_unset=True))
-        for field, value in values.items():
+        self._ensure_prescription_editable(visit)
+        for field, value in payload.model_dump(exclude_unset=True).items():
             setattr(visit, field, value)
         visit.updated_by = actor.id
         AuditService(self.db).log(
@@ -319,8 +354,6 @@ class OPDService:
             detail={"visit_number": visit.visit_number, "consultation_updated": True},
             context=context,
         )
-        visit.clinical_version += 1
-        audit(self.db,visit,actor,'draft_saved',{'clinical_version':visit.clinical_version,'before':before})
         if commit:
             self.db.commit()
             self.db.refresh(visit)
@@ -332,45 +365,154 @@ class OPDService:
         if token:
             QueueService(self.db)._lock_queue(token.branch_id, "opd", token.token_date, token.doctor_user_id)
         self.db.refresh(visit, with_for_update={"of": OPDVisit})
-        from app.modules.opd.prescriptions import assert_signer, sign
-        assert_signer(visit,actor)
-        if visit.prescription_status == "voided":raise AppException(409,"prescription_voided","A voided prescription cannot be signed again")
-        if visit.prescription_status == "finalized":
-            return visit  # A retried finalization must not call another serial.
-        if visit.status != "in_consultation" and visit.prescription_status != "amended":
+        if visit.status in self.PRESCRIPTION_LOCKED_STATUSES:
+            started = self._open_amendment(visit)
+            if not started:
+                return visit  # A retried finalization must not call another serial.
+            # Re-finalizing an amendment: new signed version, visit status and queue stay as they are.
+            self.update_consultation(visit.id, payload, actor, context, commit=False)
+            self.db.flush()
+            self._record_revision(visit, actor, status="amended", reason=(started.detail or {}).get("reason"))
+            self._ensure_pharmacy_token(visit, actor)
+            AuditService(self.db).log(
+                user_id=actor.id,
+                action=AuditAction.OPD_VISIT_STATUS_UPDATE,
+                module="opd",
+                entity_type="opd_visit",
+                entity_id=str(visit.id),
+                detail={"visit_number": visit.visit_number, "prescription_amended": True, "reason": (started.detail or {}).get("reason")},
+                context=context,
+            )
+            self.db.commit()
+            self.db.refresh(visit)
+            return visit
+        if visit.status != "in_consultation":
             raise AppException(409, "opd_consultation_required", "Start the consultation before finalizing a prescription")
         self.update_consultation(visit.id, payload, actor, context, commit=False)
-        self.db.expire(visit,["orders"])
-        sign(self.db,visit,actor)
-        if visit.status in {"prescribed","completed"}:
-            self.db.commit();self.db.refresh(visit);return visit
+        self.db.flush()
+        self._record_revision(visit, actor, status="finalized", reason=None)
         return self.update_status(visit.id, "prescribed", actor, context)
 
-    def create_order(self, visit_id, payload: OPDVisitOrderCreate, actor: User, context: dict[str, str | None], *, commit: bool = True) -> OPDVisit:
+    def start_amendment(self, visit_id, reason: str, actor: User, context: dict[str, str | None]) -> OPDVisit:
+        """Re-open a finalized prescription for editing. Re-finalizing it records the next signed version."""
         visit = self.get_visit(visit_id, actor)
-
-        from app.modules.opd.prescriptions import assert_draft, lock_visit
-        lock_visit(self.db,visit);assert_draft(visit)
-        if payload.request_key:
-            prior = self.db.scalar(select(OPDVisitOrder).where(OPDVisitOrder.visit_id==visit.id,OPDVisitOrder.request_key==payload.request_key))
-            if prior:
-                if prior.order_type != payload.order_type or prior.item_name != payload.item_name or prior.instructions != payload.instructions or prior.quantity != payload.quantity:
-                    raise AppException(409,'prescription_order_conflict','Order request key was used with different content')
-                return visit
-        if payload.order_type=='investigation' and any(o.order_type=='investigation' and o.service_area==payload.service_area and o.item_name.casefold().strip()==payload.item_name.casefold().strip() and o.status!='cancelled' for o in visit.orders):
+        self.db.refresh(visit, with_for_update={"of": OPDVisit})
+        if visit.status not in self.PRESCRIPTION_LOCKED_STATUSES:
+            raise AppException(409, "prescription_not_finalized", "Only a finalized prescription can be amended; edit the draft directly")
+        if not self._can_amend(visit, actor):
+            raise AppException(403, "forbidden", "Only the consulting doctor or an administrator can amend this prescription")
+        if self._open_amendment(visit):
             return visit
-        if payload.order_type=='prescription' and (payload.prescription_detail or {}).get('catalog_id'):
-            from app.models.pharmacy import PharmacyMedicine
-            from uuid import UUID
-            try:catalog_id=UUID(payload.prescription_detail['catalog_id'])
-            except (ValueError,TypeError):raise AppException(422,'prescription_catalog','Invalid catalog medicine')
-            medicine=self.db.get(PharmacyMedicine,catalog_id)
-            if not medicine or not medicine.is_active or medicine.branch_id not in {None,visit.branch_id}:
-                raise AppException(422,'prescription_catalog','Medicine is not available in this approved catalog')
-            expected=' '.join(value for value in [medicine.name,medicine.strength] if value)
-            if payload.item_name!=expected or not payload.prescription_detail.get('confirmed_by_doctor'):
-                raise AppException(422,'prescription_selection','Explicitly confirm the selected brand and strength; substitutions are not automatic')
-            payload.prescription_detail={**payload.prescription_detail,'catalog_snapshot':{'name':medicine.name,'generic':medicine.generic.name,'strength':medicine.strength,'dosage_form':medicine.dosage_form,'manufacturer':medicine.company.name}}
+        if not self.db.scalar(select(func.count(PrescriptionRevision.id)).where(PrescriptionRevision.visit_id == visit.id)):
+            # Finalized before revisions were recorded: keep the original as version 1 so the change stays traceable.
+            self._record_revision(visit, actor, status="finalized", reason=None, event=False, signed_at=visit.updated_at)
+        self.db.add(PrescriptionEvent(visit_id=visit.id, actor_id=actor.id, kind="amendment_started", detail={"reason": reason}, created_by=actor.id, updated_by=actor.id))
+        AuditService(self.db).log(
+            user_id=actor.id,
+            action=AuditAction.OPD_VISIT_STATUS_UPDATE,
+            module="opd",
+            entity_type="opd_visit",
+            entity_id=str(visit.id),
+            detail={"visit_number": visit.visit_number, "prescription_amendment_started": True, "reason": reason},
+            context=context,
+        )
+        self.db.commit()
+        self.db.refresh(visit)
+        return visit
+
+    def prescription_history(self, visit_id, actor: User) -> dict:
+        visit = self.get_visit(visit_id, actor)
+        revisions = list(self.db.scalars(select(PrescriptionRevision).where(PrescriptionRevision.visit_id == visit.id).order_by(PrescriptionRevision.version)))
+        doctor_ids = {r.doctor_id for r in revisions if r.doctor_id}
+        names = {u.id: u.full_name for u in self.db.scalars(select(User).where(User.id.in_(doctor_ids)))} if doctor_ids else {}
+        started = self._open_amendment(visit)
+        return {
+            "finalized": visit.status in self.PRESCRIPTION_LOCKED_STATUSES,
+            "amendment_open": bool(started),
+            "amendment_reason": (started.detail or {}).get("reason") if started else None,
+            "can_amend": visit.status in self.PRESCRIPTION_LOCKED_STATUSES and self._can_amend(visit, actor),
+            "current_version": revisions[-1].version if revisions else (1 if visit.status in self.PRESCRIPTION_LOCKED_STATUSES else 0),
+            "revisions": [
+                {"version": r.version, "status": r.status, "reason": r.reason, "doctor_name": names.get(r.doctor_id), "signed_at": r.signed_at or r.created_at}
+                for r in revisions
+            ],
+        }
+
+    # --- prescription lock / amendment helpers -------------------------------------------------
+    PRESCRIPTION_LOCKED_STATUSES = {"prescribed", "completed"}
+    AMEND_ADMIN_ROLES = {"SUPER_ADMIN", "ADMIN"}
+    ORDER_CONTENT_FIELDS = ("item_name", "instructions", "quantity")
+
+    def _open_amendment(self, visit: OPDVisit) -> PrescriptionEvent | None:
+        """The amendment_started event if the latest lifecycle event re-opened the prescription."""
+        last = self.db.scalar(
+            select(PrescriptionEvent)
+            .where(PrescriptionEvent.visit_id == visit.id, PrescriptionEvent.kind.in_(["finalized", "amendment_started", "amended"]))
+            .order_by(PrescriptionEvent.created_at.desc())
+            .limit(1)
+        )
+        return last if last and last.kind == "amendment_started" else None
+
+    def _ensure_prescription_editable(self, visit: OPDVisit) -> None:
+        if visit.status in self.PRESCRIPTION_LOCKED_STATUSES and not self._open_amendment(visit):
+            raise AppException(409, "prescription_finalized", "This prescription is finalized. Use Amend Prescription to change it.")
+
+    def _can_amend(self, visit: OPDVisit, actor: User) -> bool:
+        return visit.consulting_doctor_user_id == actor.id or any(role.code in self.AMEND_ADMIN_ROLES for role in actor.roles)
+
+    def _record_revision(self, visit: OPDVisit, actor: User, *, status: str, reason: str | None, event: bool = True, signed_at=None) -> PrescriptionRevision:
+        version = (self.db.scalar(select(func.max(PrescriptionRevision.version)).where(PrescriptionRevision.visit_id == visit.id)) or 0) + 1
+        now = datetime.now(UTC)
+        revision = PrescriptionRevision(
+            visit_id=visit.id, version=version, status=status, doctor_id=actor.id if event else visit.consulting_doctor_user_id,  # baseline v1 belongs to the original signer
+            reason=reason, snapshot=self._prescription_snapshot(visit), signed_at=signed_at or now, created_by=actor.id, updated_by=actor.id,
+        )
+        self.db.add(revision)
+        if event:
+            self.db.add(PrescriptionEvent(visit_id=visit.id, actor_id=actor.id, kind=status, detail={"version": version, "reason": reason}, created_by=actor.id, updated_by=actor.id))
+        return revision
+
+    @staticmethod
+    def _prescription_snapshot(visit: OPDVisit) -> dict:
+        def plain(value):
+            return value.isoformat() if hasattr(value, "isoformat") else (str(value) if isinstance(value, Decimal) else value)
+
+        fields = OPDVisitConsultationUpdate.model_fields.keys()
+        return {
+            "visit_number": visit.visit_number,
+            "doctor": visit.consulting_doctor_name,
+            "consultation": {field: plain(getattr(visit, field, None)) for field in fields},
+            "orders": [
+                {"id": str(o.id), "order_type": o.order_type, "item_name": o.item_name, "instructions": o.instructions, "quantity": plain(o.quantity), "status": o.status}
+                for o in visit.orders
+                if o.status != "cancelled"
+            ],
+        }
+
+    def _ensure_pharmacy_token(self, visit: OPDVisit, actor: User) -> None:
+        prescription_orders = [order for order in visit.orders if order.order_type == "prescription" and order.status != "cancelled"]
+        if prescription_orders:
+            QueueService(self.db).ensure_token(
+                QueueTokenCreate(
+                    queue_scope="pharmacy",
+                    module="pharmacy",
+                    service_area="dispense",
+                    department_name=visit.department_name,
+                    patient_id=visit.patient_id,
+                    patient_label=patient_label(visit.patient),
+                    source_type="opd_prescription",
+                    source_id=visit.id,
+                    visit_id=visit.id,
+                    meta={"visit_number": visit.visit_number, "items": len(prescription_orders)},
+                ),
+                actor,
+                commit=False,
+            )
+
+    def create_order(self, visit_id, payload: OPDVisitOrderCreate, actor: User, context: dict[str, str | None]) -> OPDVisit:
+        visit = self.get_visit(visit_id, actor)
+        self._ensure_prescription_editable(visit)
+
         order = OPDVisitOrder(
             visit_id=visit.id,
             **payload.model_dump(),
@@ -460,24 +602,23 @@ class OPDService:
             detail={"visit_number": visit.visit_number, "order_type": order.order_type, "item_name": order.item_name},
             context=context,
         )
-        if commit:self.db.commit()
-        else:self.db.flush()
+        self.db.commit()
         return self.repository.get_visit(visit.id) or visit
 
     def update_order(self, visit_id, order_id, payload: OPDVisitOrderUpdate, actor: User, context: dict[str, str | None]) -> OPDVisit:
         visit = self.get_visit(visit_id, actor)
-        from app.modules.opd.prescriptions import assert_draft, lock_visit
-        lock_visit(self.db,visit)
-        if payload.model_fields_set.intersection({'item_name','instructions','quantity','service_area'}):assert_draft(visit)
 
         order = self.repository.get_order(order_id)
         if not order or order.visit_id != visit.id:
             raise AppException(404, "opd_order_not_found", "OPD order not found")
-        self.db.refresh(order,with_for_update={'of':OPDVisitOrder})
-        if payload.expected_version is not None and payload.expected_version!=order.version:raise AppException(409,'prescription_order_conflict','This order changed in another session; reload it before editing')
-        if order.status in {'completed','verified'} and payload.model_fields_set.intersection({'item_name','instructions','quantity','service_area'}):raise AppException(409,'prescription_order_fulfilled','Completed clinical orders cannot have their original intent rewritten')
-        order.version+=1
-
+        # Status/result updates (lab, pharmacy) stay open; changing what was prescribed needs an open amendment.
+        changes_content = any(
+            getattr(payload, field) is not None and getattr(payload, field) != getattr(order, field) for field in self.ORDER_CONTENT_FIELDS
+        )
+        if changes_content:
+            self._ensure_prescription_editable(visit)
+            if order.status in {"completed", "verified"}:
+                raise AppException(409, "opd_order_locked", "Dispensed or completed items cannot be changed; add a new item instead")
 
         if payload.item_name is not None:
             order.item_name = payload.item_name
@@ -521,19 +662,12 @@ class OPDService:
 
     def delete_order(self, visit_id, order_id, actor: User, context: dict[str, str | None]) -> OPDVisit:
         visit = self.get_visit(visit_id, actor)
-        from app.modules.opd.prescriptions import assert_draft, lock_visit
-        lock_visit(self.db,visit);assert_draft(visit)
         order = self.repository.get_order(order_id)
         if not order or order.visit_id != visit.id:
             raise AppException(404, "opd_order_not_found", "OPD order not found")
         if order.status in {"completed", "verified"}:
-            if visit.prescription_status!='amended':raise AppException(400,"opd_order_locked","Completed orders require a prescription amendment for logical withdrawal")
-            from app.modules.opd.prescriptions import assert_signer,audit
-            assert_signer(visit,actor)
-            order.prescription_detail={**(order.prescription_detail or {}),'_withdrawn_from_rx':True,'withdrawn_at':datetime.now(UTC).isoformat(),'withdrawal_reason':(visit.prescription_data or {}).get('_amendment_reason'),'withdrawn_by':str(actor.id)}
-            order.version+=1
-            audit(self.db,visit,actor,'order_withdrawn',{'order_id':str(order.id),'completed_care_preserved':True})
-            self.db.commit();return self.get_visit(visit.id,actor)
+            raise AppException(400, "opd_order_locked", "Completed or verified orders cannot be removed from the prescription")
+        self._ensure_prescription_editable(visit)
 
         order.status = "cancelled"
         order.updated_by = actor.id

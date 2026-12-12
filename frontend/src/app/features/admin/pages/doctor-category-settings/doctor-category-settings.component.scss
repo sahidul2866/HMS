@@ -1,0 +1,19 @@
+.category-settings-page,
+.category-card,
+.category-form {
+  display: grid;
+  gap: 1rem;
+}
+
+.category-form {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+}
+
+.field { display: grid; gap: 0.45rem; }
+.field span { font-weight: 700; }
+.field input { width: 100%; padding: 0.85rem 0.95rem; border-radius: 14px; border: 1px solid rgba(148, 163, 184, 0.34); background: #f8fafc; font: inherit; }
+.settings-table { width: 100%; border-collapse: collapse; }
+.settings-table th, .settings-table td { padding: 0.85rem; text-align: left; border-bottom: 1px solid rgba(148, 163, 184, 0.2); }
+.empty-state { color: #64748b; }
+@media (max-width: 720px) { .category-form { grid-template-columns: 1fr; } }

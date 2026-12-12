@@ -1,15 +1,16 @@
 from datetime import date
-from decimal import Decimal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.exceptions import AppException
 from app.dependencies.auth import get_current_user, get_request_context
-from app.dependencies.permissions import require_permissions
+from app.dependencies.permissions import require_any_permissions, require_permissions
 from app.modules.billing.service import BillingServiceManager
+from app.modules.appointments.journey import AppointmentJourney
+from app.models.encounter import OPDVisit
 from app.schemas.billing import (
     BillingDraftRead,
     BillingInvoiceCreate,
@@ -30,6 +31,8 @@ from app.schemas.billing import (
     BillingSummaryRead,
     BillingServiceCreate,
     BillingServiceRead,
+    ReferredDoctorCreate,
+    ReferredDoctorRead,
 )
 
 router = APIRouter(prefix="/billing", tags=["Billing"])
@@ -50,7 +53,7 @@ def update_billing_settings(
     return BillingServiceManager(db).update_settings(payload, user, context)
 
 
-@router.get("/services", response_model=list[BillingServiceRead], dependencies=[Depends(require_permissions("billing.view"))])
+@router.get("/services", response_model=list[BillingServiceRead], dependencies=[Depends(require_any_permissions("billing.view", "information.view"))])
 def list_billing_services(user=Depends(get_current_user), db: Session = Depends(get_db)) -> list[BillingServiceRead]:
     return [BillingServiceRead.model_validate(item) for item in BillingServiceManager(db).list_services(user)]
 
@@ -86,8 +89,32 @@ def update_billing_service_controls(
     return BillingServiceRead.model_validate(service)
 
 
+@router.get("/doctors", response_model=list[ReferredDoctorRead], dependencies=[Depends(require_permissions("billing.view"))])
+def list_billing_doctors(user=Depends(get_current_user), db: Session = Depends(get_db)) -> list[ReferredDoctorRead]:
+    doctors = BillingServiceManager(db).list_doctors(user)
+    return [ReferredDoctorRead.model_validate(doctor) for doctor in doctors]
+
+
+@router.post(
+    "/doctors",
+    response_model=ReferredDoctorRead,
+    dependencies=[Depends(require_permissions("billing.doctor.manage"))],
+)
+def create_billing_doctor(
+    payload: ReferredDoctorCreate,
+    context=Depends(get_request_context),
+    user=Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> ReferredDoctorRead:
+    doctor = BillingServiceManager(db).create_doctor(payload, user, context)
+    return ReferredDoctorRead.model_validate(doctor)
+
+
 @router.get("/invoices", response_model=list[BillingInvoiceListItem], dependencies=[Depends(require_permissions("billing.view"))])
 def list_billing_invoices(
+    referral_name: str | None = None,
+    limit: int | None = Query(default=None, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
     q: str | None = None,
     internal_referral_user_id: UUID | None = None,
     status: str | None = None,
@@ -99,7 +126,7 @@ def list_billing_invoices(
     db: Session = Depends(get_db),
 ) -> list[BillingInvoiceListItem]:
     filters = BillingInvoiceFilterParams(
-        q=q,
+        q=q, referral_name=referral_name, limit=limit, offset=offset,
         internal_referral_user_id=internal_referral_user_id,
         status=status,
         payment_status=payment_status,
@@ -114,6 +141,17 @@ def list_billing_invoices(
 def get_billing_invoice(invoice_id: UUID, user=Depends(get_current_user), db: Session = Depends(get_db)) -> BillingInvoiceRead:
     invoice = BillingServiceManager(db).get_invoice(invoice_id, user)
     return BillingInvoiceRead.model_validate(invoice, from_attributes=True)
+
+
+@router.get("/invoices/{invoice_id}/appointment-confirmation", dependencies=[Depends(require_permissions("billing.view"))])
+def get_appointment_confirmation(invoice_id: UUID, user=Depends(get_current_user), db: Session = Depends(get_db)):
+    invoice = BillingServiceManager(db).get_invoice(invoice_id, user)
+    visit = db.scalar(select(OPDVisit).where(OPDVisit.id == invoice.source_opd_visit_id)) if invoice.source_opd_visit_id else None
+    if not visit or not visit.source_appointment_id:
+        from app.core.exceptions import AppException
+
+        raise AppException(404, "appointment_confirmation_not_found", "This invoice is not linked to an appointment")
+    return AppointmentJourney(db).confirmation(visit.source_appointment_id, user)
 
 
 @router.get(
@@ -139,13 +177,17 @@ def get_billing_summary(
 
 @router.get("/reports/referrals", response_model=list[BillingReferralSummaryRead], dependencies=[Depends(require_permissions("reporting.financial.view"))])
 def get_billing_referral_summary(
+    q: str | None = None,
+    limit: int | None = Query(default=None, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    doctors_only: bool = False,
     date_from: date | None = None,
     date_to: date | None = None,
     user=Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> list[BillingReferralSummaryRead]:
     filters = BillingInvoiceFilterParams(date_from=date_from, date_to=date_to)
-    return BillingServiceManager(db).get_referral_summary(user, filters)
+    return BillingServiceManager(db).get_referral_summary(user, filters, q=q, limit=limit, offset=offset, doctors_only=doctors_only)
 
 
 @router.post("/invoices/preview", response_model=BillingInvoicePreview, dependencies=[Depends(require_permissions("billing.view"))])
@@ -155,6 +197,12 @@ def preview_billing_invoice(
     db: Session = Depends(get_db),
 ) -> BillingInvoicePreview:
     return BillingServiceManager(db).preview_invoice(payload, user)
+
+
+@router.get("/drafts/opd-prescription", response_model=BillingDraftRead, dependencies=[Depends(require_permissions("billing.view"))])
+def get_opd_prescription_billing_draft(code: str = Query(min_length=3, max_length=80), user=Depends(get_current_user), db: Session = Depends(get_db)) -> BillingDraftRead:
+    """Scan a prescription barcode (prescription ID) or patient MRN to bill its tests and medicines."""
+    return BillingServiceManager(db).build_opd_prescription_draft(code, user)
 
 
 @router.get("/drafts/opd-visit/{visit_id}", response_model=BillingDraftRead, dependencies=[Depends(require_permissions("billing.view"))])
@@ -183,7 +231,19 @@ def create_billing_invoice(
     user=Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> BillingInvoiceRead:
-    invoice = BillingServiceManager(db).create_invoice(payload, user, context)
+    from app.modules.billing.split_payments import batch
+    from app.schemas.billing import BillingPaymentBatch
+    if payload.initial_payments:
+        require_permissions("billing.payment.collect")(user,db)
+        if not payload.request_id:
+            from app.core.exceptions import AppException
+            raise AppException(422,"request_id_required","A request ID is required for invoice payment batches")
+    manager=BillingServiceManager(db)
+    invoice = manager.create_invoice(payload,user,context,commit=False)
+    if payload.initial_payments:
+        invoice=batch(manager,invoice.id,BillingPaymentBatch(request_id=payload.request_id,payments=payload.initial_payments),user,context,commit=False)
+    db.commit()
+    invoice=manager.get_invoice(invoice.id,user)
     return BillingInvoiceRead.model_validate(invoice, from_attributes=True)
 
 
@@ -259,7 +319,7 @@ from app.schemas.billing import BillingTypeCreate, BillingInvoiceAmend, BillingH
 def operation_payload(value):
     # SQLAlchemy public columns only; never serialize internal session state.
     if isinstance(value,list):return [operation_payload(v) for v in value]
-    return jsonable_encoder({column.name:getattr(value,column.name) for column in value.__table__.columns}, custom_encoder={Decimal: str})
+    return jsonable_encoder({column.name:getattr(value,column.name) for column in value.__table__.columns})
 
 
 @router.get('/types', dependencies=[Depends(require_permissions('billing.view'))])
@@ -324,55 +384,31 @@ def saved_billing_reports(user=Depends(get_current_user),db: Session=Depends(get
     stmt=BillingOperations(db).scoped(select(BillingReportSnapshot),BillingReportSnapshot,user).order_by(BillingReportSnapshot.created_at.desc()).limit(100)
     return operation_payload(list(db.scalars(stmt)))
 
-# Versioned rules and participant accounts share the existing billing administration permission.
-from app.modules.billing.policies import FinancialPolicies
-from app.schemas.billing_policy import PolicyCreate, SettlementCreate
+
+@router.get("/invoices/{invoice_id}/appointment-confirmation", dependencies=[Depends(require_permissions("billing.view"))])
+def invoice_appointment_confirmation(invoice_id: UUID,user=Depends(get_current_user),db: Session=Depends(get_db)):
+    from app.modules.appointments.journey import AppointmentJourney
+    invoice=BillingServiceManager(db).get_invoice(invoice_id,user)
+    visit=invoice.source_opd_visit
+    if not visit or not visit.source_appointment_id: return None
+    return AppointmentJourney(db).confirmation(visit.source_appointment_id,user)
 
 
-@router.get('/policies', dependencies=[Depends(require_permissions('billing.view'))])
-def financial_policies(user=Depends(get_current_user), db: Session=Depends(get_db)):
-    return operation_payload(FinancialPolicies(db).list(user))
+from app.schemas.billing import BillingPaymentBatch, BillingPaymentStatusUpdate
+@router.post("/invoices/{invoice_id}/payment-batches",response_model=BillingInvoiceRead,dependencies=[Depends(require_permissions("billing.payment.collect"))])
+def collect_payment_batch(invoice_id:UUID,payload:BillingPaymentBatch,user=Depends(get_current_user),context=Depends(get_request_context),db:Session=Depends(get_db)):
+    from app.modules.billing.split_payments import batch
+    return batch(BillingServiceManager(db),invoice_id,payload,user,context)
 
+@router.put("/invoices/{invoice_id}/payments/{payment_id}/status",response_model=BillingInvoiceRead,dependencies=[Depends(require_permissions("billing.payment.collect"))])
+def confirm_pending_payment(invoice_id:UUID,payment_id:UUID,payload:BillingPaymentStatusUpdate,user=Depends(get_current_user),context=Depends(get_request_context),db:Session=Depends(get_db)):
+    from app.modules.billing.split_payments import resolve
+    return resolve(BillingServiceManager(db),invoice_id,payment_id,payload,user,context)
 
-@router.post('/policies', dependencies=[Depends(require_permissions('billing.service.manage'))])
-def create_financial_policy(payload: PolicyCreate, user=Depends(get_current_user), db: Session=Depends(get_db)):
-    return operation_payload(FinancialPolicies(db).create(payload, user))
-
-
-@router.get('/allocations', dependencies=[Depends(require_permissions('reporting.financial.view'))])
-def financial_allocations(user=Depends(get_current_user), db: Session=Depends(get_db)):
-    return operation_payload(FinancialPolicies(db).entries(user))
-
-
-@router.post('/settlements', dependencies=[Depends(require_permissions('billing.service.manage'))])
-def settle_financial_account(payload: SettlementCreate, user=Depends(get_current_user), db: Session=Depends(get_db)):
-    return operation_payload(FinancialPolicies(db).settle(payload, user))
-
-from app.schemas.billing import BillingInvoiceCancelRequest
-
-
-@router.post('/invoices/{invoice_id}/cancel', response_model=BillingInvoiceRead, dependencies=[Depends(require_permissions('billing.invoice.void', 'billing.payment.refund'))])
-def cancel_financial_invoice(invoice_id: UUID, payload: BillingInvoiceCancelRequest, context=Depends(get_request_context), user=Depends(get_current_user), db: Session=Depends(get_db)):
-    return BillingServiceManager(db).cancel_invoice(invoice_id, payload, user, context)
-
-from app.schemas.billing import ReferredDoctorCreate, ReferredDoctorRead
-
-
-@router.get('/referrers', response_model=list[ReferredDoctorRead], dependencies=[Depends(require_permissions('billing.view'))])
-def registered_referrers(user=Depends(get_current_user), db: Session=Depends(get_db)):
-    return BillingServiceManager(db).list_doctors(user)
-
-
-@router.post('/referrers', response_model=ReferredDoctorRead, dependencies=[Depends(require_permissions('billing.service.manage'))])
-def register_referrer(payload: ReferredDoctorCreate, context=Depends(get_request_context), user=Depends(get_current_user), db: Session=Depends(get_db)):
-    return BillingServiceManager(db).create_doctor(payload, user, context)
-
-
-@router.get('/patient-advances/{patient_id}',dependencies=[Depends(require_permissions('billing.payment.collect'))])
-def patient_advances(patient_id:UUID,user=Depends(get_current_user),db:Session=Depends(get_db)):
-    from app.models.accounting import AdvancePayment
-    from app.models.patient import Patient
+@router.get("/payment-options",dependencies=[Depends(require_permissions("billing.view"))])
+def payment_options(user=Depends(get_current_user),db:Session=Depends(get_db)):
     from sqlalchemy import select
-    patient=db.scalar(select(Patient).where(Patient.id==patient_id,Patient.branch_id==user.branch_id))
-    if not patient:raise AppException(404,'patient_not_found','Patient not found in active branch')
-    return [{'id':row.id,'receipt_number':row.receipt_number,'balance_amount':str(row.balance_amount)} for row in db.scalars(select(AdvancePayment).where(AdvancePayment.patient_id==patient_id,AdvancePayment.branch_id==user.branch_id,AdvancePayment.status=='active',AdvancePayment.balance_amount>0))]
+    from app.models.accounting import BankAccount
+    stmt=select(BankAccount).where(BankAccount.is_active.is_(True))
+    if user.branch_id: stmt=stmt.where(BankAccount.branch_id==user.branch_id)
+    return {"mobile_providers":["bkash","nagad","rocket","upay","other"],"bank_accounts":[{"id":str(b.id),"name":b.account_name} for b in db.scalars(stmt)],"manual_recording":True}

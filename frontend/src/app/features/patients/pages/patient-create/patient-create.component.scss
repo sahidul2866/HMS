@@ -15,11 +15,6 @@
   color: #f8fbff;
 }
 
-.intake-hero .page-title,
-.intake-hero .page-subtitle {
-  color: inherit;
-}
-
 .hero-pills {
   display: flex;
   gap: 0.6rem;
@@ -165,6 +160,22 @@
 
 .patient-grid {
   margin-top: 0.65rem;
+}
+
+.age-input {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(110px, 0.75fr);
+  gap: 0.45rem;
+}
+
+.age-or {
+  display: grid;
+  place-items: end center;
+  padding-bottom: 0.7rem;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  font-weight: 800;
+  text-transform: lowercase;
 }
 
 .field-wide {

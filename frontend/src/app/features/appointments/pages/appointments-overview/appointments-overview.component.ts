@@ -1,3 +1,4 @@
+import { AppointmentConfirmationComponent } from '../../components/appointment-confirmation/appointment-confirmation.component';
 import { CommonModule } from '@angular/common';
 import { Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -11,16 +12,20 @@ import { NotificationService } from '../../../../core/services/notification.serv
 import { SessionService } from '../../../../core/services/session.service';
 import { Appointment } from '../../models/appointment.models';
 import { AppointmentsService } from '../../services/appointments.service';
+import { AppointmentJourneyService } from '../../services/appointment-journey.service';
 
 @Component({
   selector: 'app-appointments-overview',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule],
+  imports: [AppointmentConfirmationComponent, CommonModule, FormsModule, ReactiveFormsModule],
   templateUrl: './appointments-overview.component.html',
   styleUrls: ['./appointments-overview.component.scss'],
 })
 export class AppointmentsOverviewComponent {
+  journeyAppointmentId = "";
+
   private readonly appointmentsService = inject(AppointmentsService);
+  private readonly appointmentJourneyService = inject(AppointmentJourneyService);
   private readonly doctorDirectoryService = inject(DoctorDirectoryService);
   private readonly notificationService = inject(NotificationService);
   private readonly confirmationService = inject(ActionConfirmationService);
@@ -37,6 +42,7 @@ export class AppointmentsOverviewComponent {
   selectedDate = '';
   searchText = '';
   selectedAppointment: Appointment | null = null;
+  billingAppointmentId = '';
   page = 1;
   pageSize = 12;
   sortField: 'number' | 'patient' | 'doctor' | 'time' | 'status' | 'reason' = 'time';
@@ -52,6 +58,7 @@ export class AppointmentsOverviewComponent {
   constructor() {
     this.doctorDirectoryService.listDoctors().subscribe((doctors) => (this.doctors = doctors));
     this.route.queryParamMap.subscribe(params => {
+      this.journeyAppointmentId = params.get('confirmation') || '';
       this.requestedAppointmentId = params.get('appointmentId') || '';
       const selected = this.appointments.find(item => item.id === this.requestedAppointmentId);
       if (selected) this.selectAppointment(selected);
@@ -97,6 +104,25 @@ export class AppointmentsOverviewComponent {
     this.appointmentsService.checkIn(this.selectedAppointment.id, this.checkInForm.getRawValue() as never).subscribe((visit) => {
       this.notificationService.success(`Checked in to OPD visit ${visit.visit_number}.`);
       this.loadAppointments();
+    });
+  }
+
+  proceedToBilling(appointment: Appointment): void {
+    if (this.billingAppointmentId) return;
+    this.billingAppointmentId = appointment.id;
+    this.appointmentJourneyService.handover(appointment.id).subscribe({
+      next: target => {
+        this.billingAppointmentId = '';
+        void this.router.navigate([target.invoice_id ? '/billing/list' : '/billing/create'], {
+          queryParams: target.invoice_id
+            ? { invoiceId: target.invoice_id }
+            : { patientId: target.patient_id, opdVisitId: target.visit_id, appointmentId: appointment.id },
+        });
+      },
+      error: error => {
+        this.billingAppointmentId = '';
+        this.notificationService.error(error.error?.error?.message || 'Could not open billing for this appointment.');
+      },
     });
   }
 

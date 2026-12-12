@@ -74,8 +74,15 @@
         </label>
 
         <label class="field">
+          <span>Age</span>
+          <div class="age"><input type="number" min="0" formControlName="reported_age_value" placeholder="Age" [readonly]="!!form.controls.date_of_birth.value" (input)="onAgeChanged()" /><select formControlName="reported_age_unit" aria-label="Age unit" [attr.disabled]="form.controls.date_of_birth.value ? '' : null" (change)="onAgeUnitChanged()"><option value="years">Years</option><option value="months">Months</option><option value="days">Days</option></select></div>
+        </label>
+
+        <div class="field age-or-divider" aria-hidden="true">or</div>
+
+        <label class="field">
           <span>Date of Birth</span>
-          <input type="date" formControlName="date_of_birth" />
+          <input type="date" formControlName="date_of_birth" [max]="today" (change)="onDobChanged()" />
         </label>
 
         <label class="field field-full">

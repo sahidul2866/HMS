@@ -7,16 +7,8 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.models.base import Base, BaseModelMixin
 
 
-class PrescriptionRevision(Base, BaseModelMixin):
-    __tablename__ = 'prescription_revisions'
-    __table_args__ = (UniqueConstraint('visit_id','version',name='uq_prescription_visit_version'),)
-    visit_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True),ForeignKey('opd_visits.id'),index=True)
-    version: Mapped[int] = mapped_column(Integer,nullable=False)
-    status: Mapped[str] = mapped_column(String(20),nullable=False)
-    doctor_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True),ForeignKey('users.id'))
-    reason: Mapped[str | None] = mapped_column(Text)
-    snapshot: Mapped[dict] = mapped_column(JSON,nullable=False)
-    signed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+# Share the canonical prescription history models used by the OPD workflow.
+from app.models.encounter import PrescriptionRevision, PrescriptionEvent
 
 
 class ConfigurationProfileVersion(Base, BaseModelMixin):
@@ -45,11 +37,3 @@ class PrescriptionShortcut(Base, BaseModelMixin):
     kind: Mapped[str] = mapped_column(String(30),nullable=False)
     name: Mapped[str] = mapped_column(String(150),nullable=False)
     content: Mapped[dict] = mapped_column(JSON,nullable=False)
-
-
-class PrescriptionEvent(Base, BaseModelMixin):
-    __tablename__ = 'prescription_events'
-    visit_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True),ForeignKey('opd_visits.id'),index=True)
-    actor_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True),ForeignKey('users.id'))
-    kind: Mapped[str] = mapped_column(String(40),nullable=False)
-    detail: Mapped[dict] = mapped_column(JSON,nullable=False)

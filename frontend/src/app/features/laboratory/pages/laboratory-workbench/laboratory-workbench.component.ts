@@ -103,7 +103,7 @@ export class LaboratoryWorkbenchComponent {
     if (!this.selectedItem) {
       return false;
     }
-    return ['verified', 'completed'].includes(this.selectedItem.status) && Boolean(this.selectedItem.result_text?.trim());
+    return this.selectedItem.report_release_allowed === true && ['verified', 'completed'].includes(this.selectedItem.status) && Boolean(this.selectedItem.result_text?.trim());
   }
 
   formatStatus(status: string): string {
@@ -112,9 +112,9 @@ export class LaboratoryWorkbenchComponent {
 
   private loadItem(orderId: string): void {
     this.loading = true;
-    this.laboratoryService.listWorklist().subscribe({
-      next: (items) => {
-        const item = items.find((entry) => entry.order_id === orderId) ?? null;
+    this.laboratoryService.getWorklistItem(orderId).subscribe({
+      next: (found) => {
+        const item = found ?? null;
         this.selectedItem = item;
         this.loading = false;
         if (!item) {

@@ -27,7 +27,8 @@ export class KeyboardWorkflowService {
   private readonly handleSubmit = (event: Event): void => {
     const form = event.target instanceof HTMLFormElement ? event.target : null;
     if (!form) return;
-    if (form.hasAttribute('data-navigation-only')) return;
+    // Request-managed forms (such as chat) already guard against in-flight submissions.
+    if (form.hasAttribute('data-navigation-only') || form.hasAttribute('data-submit-managed')) return;
     if (this.pendingSubmit.has(form)) {
       event.preventDefault();
       event.stopImmediatePropagation();
@@ -45,6 +46,7 @@ export class KeyboardWorkflowService {
   private readonly handleKeydown = (event: KeyboardEvent): void => {
     const target = event.target instanceof HTMLElement ? event.target : null;
     if (!target) return;
+    if (target.closest("[data-patient-intake], [data-journey-dialog], [data-payment-entry], [data-invoice-items]")) return;
     if (event.key === 'Enter' && target.closest('[data-native-enter]')) return;
 
     if (event.key === 'Escape') {

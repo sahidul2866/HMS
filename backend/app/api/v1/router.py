@@ -12,6 +12,7 @@ from app.modules.blood_bank.router import router as blood_bank_router
 from app.modules.configuration.router import router as configuration_router
 from app.modules.departments.router import router as departments_router
 from app.modules.diagnostics.router import router as diagnostics_router
+from app.modules.diagnostic_workflow.router import router as diagnostic_workflow_router
 from app.modules.hr.router import router as hr_router
 from app.modules.ipd.router import router as ipd_router
 from app.modules.laboratory.router import router as laboratory_router
@@ -19,7 +20,7 @@ from app.modules.lis.router import router as lis_router
 from app.modules.opd.router import router as opd_router
 from app.modules.notifications.router import router as notifications_router
 from app.modules.ot.router import router as ot_router
-from app.modules.outpatient.router import router as outpatient_router
+from app.modules.partner_programs.router import router as partner_programs_router
 from app.modules.er.router import router as er_router
 from app.modules.patients.router import router as patients_router
 from app.modules.permissions.router import router as permissions_router
@@ -61,11 +62,12 @@ api_router.include_router(catering_router)
 api_router.include_router(configuration_router)
 api_router.include_router(opd_router)
 api_router.include_router(ot_router)
-api_router.include_router(outpatient_router)
+api_router.include_router(partner_programs_router)
 api_router.include_router(er_router)
 api_router.include_router(hr_router)
 api_router.include_router(ipd_router)
 api_router.include_router(diagnostics_router)
+api_router.include_router(diagnostic_workflow_router)
 api_router.include_router(laboratory_router)
 api_router.include_router(lis_router)
 api_router.include_router(radiology_router)

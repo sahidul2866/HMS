@@ -1,0 +1,48 @@
+<section class="page-card">
+  <h1 class="page-title">Discount Management</h1>
+  <p class="hint">One policy workspace for Staff, Corporate/Partner and Campaign discounts. Fixed-price services are protected by the Billing Services discount rule.</p>
+
+  <form class="fields" (ngSubmit)="save()">
+    <label>Policy name<input name="title" [(ngModel)]="form['title']" required placeholder="ABC Corporate 10%" /></label>
+    <label>Policy type<select name="type" [(ngModel)]="form['partner_type']">
+      <option value="staff">Staff</option><option value="corporate">Corporate</option><option value="government">Government</option><option value="local">Community</option><option value="campaign">Campaign</option>
+    </select></label>
+    <label>Organization / committee<input name="org" [(ngModel)]="form['organization_name']" /></label>
+    @if (form['partner_type'] === 'staff') {
+      <label>Employee / staff<select name="staff" [(ngModel)]="form['staff_user_id']"><option value="">Select staff</option>@for (person of staff; track person.id) {<option [value]="person.id">{{person.full_name}} · {{person.username}}</option>}</select></label>
+    }
+    <label>Default discount type<select name="discountType" [(ngModel)]="form['discount_type']"><option value="percentage">Percentage</option><option value="fixed">Fixed BDT</option></select></label>
+    <label>Default discount value<input name="discount" type="number" min="0" [(ngModel)]="form['discount_value']" required /></label>
+    <label>Valid from<input name="validFrom" type="date" [(ngModel)]="form['valid_from']" /></label>
+    <label>Valid until<input name="validUntil" type="date" [(ngModel)]="form['valid_until']" /></label>
+    <label class="wide">Optional contract copy reference<input name="contract" [(ngModel)]="form['contract_attachment_reference']" placeholder="File name or approved document reference" /></label>
+    <label class="wide"><input type="checkbox" name="approval" [(ngModel)]="form['approval_required']" /> Require Administration verification</label>
+
+    <div class="wide">
+      <h2>Eligible services</h2>
+      <p class="hint">Fixed-price services cannot receive this policy. Configure that rule in Billing Services.</p>
+      @for (groupName of groups(); track groupName) {
+        <h3>{{groupName}}</h3>
+        <div class="table-wrap"><table><thead><tr><th>Apply</th><th>Service</th><th>General charge</th><th>Policy discount</th></tr></thead><tbody>
+          @for (service of inGroup(groupName); track service.id) {
+            <tr><td><input type="checkbox" [checked]="isSelected(service)" [disabled]="service.discount_allowed === false" (change)="toggle(service)" /></td><td>{{service.name}}<small>{{service.service_code}}</small></td><td>৳ {{service.unit_price}}</td><td>
+              @if (service.discount_allowed === false) { Fixed price } @else if (isSelected(service)) { <input type="number" min="0" [max]="form['discount_type'] === 'percentage' ? 100 : null" [value]="selected[service.id].discount_value" (input)="selected[service.id].discount_value = +$any($event.target).value" /> {{form['discount_type'] === 'percentage' ? '%' : '৳'}} } @else { General charge }
+            </td></tr>
+          }
+        </tbody></table></div>
+      } @empty {<p class="hint">No active billing services exist yet. Create services first; they will appear here automatically.</p>}
+    </div>
+    <button class="primary-btn" [disabled]="busy" type="submit">{{busy ? 'Saving...' : 'Save discount policy'}}</button>
+  </form>
+
+  @if (message) {<p class="hint">{{message}}</p>}
+  <h2>Configured policies</h2>
+  <div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th><th>Discount services</th><th>Status</th></tr></thead><tbody>
+    @for (item of programs; track item.id) {<tr><td>{{item.title}}<small>{{item.organization_name || ''}}</small></td><td>{{item.partner_type}}</td><td>{{item.service_policies?.length || 0}}</td><td>{{item.is_active ? 'Active' : 'Inactive'}}</td></tr>}
+  </tbody></table></div>
+
+  <h2>Pending patient approvals</h2>
+  <div class="table-wrap"><table><thead><tr><th>Policy</th><th>Proof</th><th>Action</th></tr></thead><tbody>
+    @for (item of enrollments; track item.id) {<tr><td>{{item.partner_title}}</td><td>{{item.evidence_type || 'Not provided'}} · {{item.evidence_reference || 'Optional'}}</td><td><button class="secondary-btn" (click)="decide(item, 'verified')">Verify</button> <button class="ghost-btn" (click)="decide(item, 'rejected')">Reject</button></td></tr>} @empty {<tr><td colspan="3">No pending approvals.</td></tr>}
+  </tbody></table></div>
+</section>

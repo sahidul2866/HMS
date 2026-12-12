@@ -21,6 +21,8 @@ import {
   BillingInvoiceItemPayload,
   BillingSettings,
   BillingService,
+  ReferredDoctor,
+  CreateReferredDoctorPayload,
   CreateBillingInvoicePayload,
   CreateBillingServicePayload,
   UpdateBillingServiceControlsPayload,
@@ -35,6 +37,10 @@ export class BillingServiceApi extends ApiBaseService {
 
   listTypes(): Observable<BillingType[]> { return this.http.get<BillingType[]>(this.url('/billing/types')); }
   createType(payload: {code:string;name:string;department:string}): Observable<BillingType> { return this.http.post<BillingType>(this.url('/billing/types'),payload); }
+  listDoctors(): Observable<ReferredDoctor[]> { return this.http.get<ReferredDoctor[]>(this.url('/billing/doctors')); }
+  createDoctor(payload: CreateReferredDoctorPayload): Observable<ReferredDoctor> {
+    return this.http.post<ReferredDoctor>(this.url('/billing/doctors'), payload);
+  }
   operations<T>(path:string): Observable<T> { return this.http.get<T>(this.url('/billing/'+path)); }
   postOperation<T>(path:string,payload:unknown): Observable<T> { return this.http.post<T>(this.url('/billing/'+path),payload); }
   amendInvoice(id:string,payload:unknown): Observable<BillingInvoice> { return this.http.patch<BillingInvoice>(this.url('/billing/invoices/'+id),payload); }
@@ -84,6 +90,9 @@ export class BillingServiceApi extends ApiBaseService {
 
   listInvoices(filters: BillingInvoiceFilters = {}): Observable<BillingInvoiceListItem[]> {
     const params = new URLSearchParams();
+    if (filters.referral_name) params.set('referral_name', filters.referral_name);
+    if (filters.limit != null) params.set('limit', String(filters.limit));
+    if (filters.offset != null) params.set('offset', String(filters.offset));
     if (filters.q) params.set('q', filters.q);
     if (filters.internal_referral_user_id) params.set('internal_referral_user_id', filters.internal_referral_user_id);
     if (filters.status) params.set('status', filters.status);
@@ -111,6 +120,11 @@ export class BillingServiceApi extends ApiBaseService {
     return this.cache.get(`billing:draft:opd:${visitId}`, () => this.http.get<BillingDraft>(this.url(`/billing/drafts/opd-visit/${visitId}`)));
   }
 
+  /** Prescription ID (barcode), patient ID or visit id -> unbilled tests and medicines of the latest finalized prescription. Never cached. */
+  getPrescriptionDraft(code: string): Observable<BillingDraft> {
+    return this.http.get<BillingDraft>(this.url(`/billing/drafts/opd-prescription?code=${encodeURIComponent(code)}`));
+  }
+
   getIpdDraft(admissionId: string, stage: 'interim' | 'final'): Observable<BillingDraft> {
     return this.cache.get(`billing:draft:ipd:${admissionId}:${stage}`, () => this.http.get<BillingDraft>(this.url(`/billing/drafts/ipd-admission/${admissionId}?stage=${encodeURIComponent(stage)}`)));
   }
@@ -133,6 +147,13 @@ export class BillingServiceApi extends ApiBaseService {
     );
   }
 
+  paymentOptions() { return this.http.get<{mobile_providers:string[];bank_accounts:Array<{id:string;name:string}>}>(this.url('/billing/payment-options')); }
+  collectBatch(invoiceId:string,request_id:string,payments:import('../components/split-payment.component').PaymentEntry[]) {
+    return this.http.post<BillingInvoice>(this.url(`/billing/invoices/${invoiceId}/payment-batches`),{request_id,payments}).pipe(tap(invoice=>{this.clearInvoiceCache(invoice.id);this.publishInvoiceEvent('billing.payment.received',invoice,'Payment status updated.');}));
+  }
+  resolvePayment(invoiceId:string,paymentId:string,status:string,reason:string) {
+    return this.http.put<BillingInvoice>(this.url(`/billing/invoices/${invoiceId}/payments/${paymentId}/status`),{status,reason}).pipe(tap(invoice=>this.clearInvoiceCache(invoice.id)));
+  }
   collectPayment(invoiceId: string, payload: BillingPaymentPayload): Observable<BillingInvoice> {
     payload = { ...payload, request_key: payload.request_key ?? crypto.randomUUID() };
     return this.http.post<BillingInvoice>(this.url(`/billing/invoices/${invoiceId}/payments`), payload).pipe(
@@ -173,8 +194,12 @@ export class BillingServiceApi extends ApiBaseService {
     return this.cache.get(`billing:summary:${query}`, () => this.http.get<BillingSummary>(this.url(`/billing/reports/summary${query ? `?${query}` : ''}`)));
   }
 
-  getReferralSummary(filters: BillingInvoiceFilters = {}): Observable<BillingReferralSummary[]> {
+  getReferralSummary(filters: BillingInvoiceFilters & { doctors_only?: boolean } = {}): Observable<BillingReferralSummary[]> {
     const params = new URLSearchParams();
+    if (filters.q) params.set('q', filters.q);
+    if (filters.limit != null) params.set('limit', String(filters.limit));
+    if (filters.offset != null) params.set('offset', String(filters.offset));
+    if (filters.doctors_only) params.set('doctors_only', 'true');
     if (filters.date_from) params.set('date_from', filters.date_from);
     if (filters.date_to) params.set('date_to', filters.date_to);
     const query = params.toString();
@@ -213,7 +238,7 @@ export class BillingServiceApi extends ApiBaseService {
       patientId: invoice.patient_id,
       visitId: invoice.source_opd_visit_id,
       modules: ['billing', 'patients', 'opd', 'ipd', 'pharmacy', 'laboratory', 'radiology', 'dashboard'],
-      cachePrefixes: ['billing:', 'patients:', 'opd:', 'ipd:', 'pharmacy:', 'laboratory:', 'radiology:', 'dashboard:'],
+      cachePrefixes: ['billing:', 'appointments:', 'patients:', 'opd:', 'ipd:', 'pharmacy:', 'laboratory:', 'radiology:', 'dashboard:'],
       message,
     });
   }

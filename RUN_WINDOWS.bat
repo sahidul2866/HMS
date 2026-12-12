@@ -39,7 +39,7 @@ if not exist "backend\.env" (
 
 rem 4. Auto-launch browser when the frontend is ready (background watcher)
 start "" powershell -NoProfile -WindowStyle Hidden -Command ^
-  "$url='http://localhost:4200'; for($i=0;$i -lt 90;$i++){ try { $r=Invoke-WebRequest -UseBasicParsing $url -TimeoutSec 2; if($r.StatusCode -eq 200){Start-Process $url; exit 0} } catch {}; Start-Sleep -Seconds 1 }; exit 0"
+  "$url='http://localhost:4200'; for($i=0;$i -lt 90;$i++){ & curl.exe -fsS -o NUL $url 2>$null; if($LASTEXITCODE -eq 0){Start-Process $url; exit 0}; Start-Sleep -Seconds 1 }; exit 0"
 
 set "FLAGS=-SkipPacs -NoViewer"
 if /I "%~1"=="--full" set "FLAGS="
@@ -55,13 +55,18 @@ echo (Press Ctrl+C to stop)
 echo.
 
 powershell -NoProfile -ExecutionPolicy Bypass -File "scripts\dev-windows.ps1" %FLAGS%
+set "EXIT_CODE=%ERRORLEVEL%"
 
-if errorlevel 1 (
+if not "%EXIT_CODE%"=="0" (
     echo.
     echo [ERROR] Application stopped or encountered an error.
-    pause
-    exit /b 1
+) else (
+    echo.
+    echo [INFO] Application stopped.
 )
 
-exit /b 0
+echo.
+echo Press any key to close this console window.
+pause >nul
+exit /b %EXIT_CODE%
 

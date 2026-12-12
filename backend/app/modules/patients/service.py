@@ -1,12 +1,15 @@
 from datetime import UTC, date, datetime
 from secrets import token_hex
 
-from sqlalchemy import select
+from sqlalchemy import select, text
+from zoneinfo import ZoneInfo
+import re
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.exceptions import AppException
 from app.models.patient import Patient
+from app.models.partner_program import PatientPartnerEnrollment, PartnerProgram
 from app.models.scanner import ScanCode, ScanSetting
 from app.models.user import User
 from app.modules.audit.service import AuditService
@@ -22,6 +25,7 @@ from app.schemas.patient import (
     PatientIdCardTemplateRead,
     PatientIdCardTemplateWrite,
     PatientMobileLookupRead,
+    PatientMobileMatch,
     PatientHistoryAppointmentRead,
     PatientLookupResult,
     PatientHistoryOPDVisitRead,
@@ -53,23 +57,23 @@ class PatientsService:
             for item in patients
         ]
 
-    def lookup_patients_by_mobile(self, mobile: str, actor: User, *, limit: int = 25) -> PatientMobileLookupRead:
+    def lookup_patients_by_mobile(self, mobile: str, actor: User) -> PatientMobileLookupRead:
         normalized_mobile = normalize_phone(mobile)
-        if not normalized_mobile:
+        if not re.fullmatch(r"01[0-9]{9}", mobile):
             raise AppException(400, "invalid_mobile", "A valid mobile number is required")
 
         branch_scope = actor.branch_id
-        patients = self.repository.list_patients_by_phone(normalized_mobile, branch_scope, limit=limit)
-        max_allowed = get_settings().max_patients_per_mobile
+        patients = self.repository.list_patients_by_phone(normalized_mobile, branch_scope)
+        max_allowed = None
         return PatientMobileLookupRead(
             mobile=mobile,
             normalized_mobile=normalized_mobile,
             max_patients_allowed=max_allowed,
             current_patient_count=len(patients),
-            can_add_more=len(patients) < max_allowed,
+            can_add_more=True,
             patients=[
-                PatientLookupResult(
-                    **PatientRead.model_validate(item, from_attributes=True).model_dump(),
+                PatientMobileMatch(
+                    **PatientRead.model_validate(item, from_attributes=True).model_dump(include={"id", "patient_number", "first_name", "last_name", "phone", "email", "gender", "date_of_birth", "address", "reported_age_value", "reported_age_unit", "age_reference_date"}),
                     full_name=f"{item.first_name} {item.last_name}".strip(),
                 )
                 for item in patients
@@ -91,6 +95,7 @@ class PatientsService:
         ipd_admissions = self.repository.list_ipd_admissions(patient.id)
         billing_invoices = self.repository.list_billing_invoices(patient.id)
         pharmacy_dispenses = self.repository.list_pharmacy_dispenses(patient.id)
+        reports_release_allowed = not any(invoice.due_amount > 0 for invoice in billing_invoices if invoice.status != "void")
         return PatientClinicalHistoryRead(
             patient=PatientRead.model_validate(patient, from_attributes=True),
             opd_visits=[
@@ -122,6 +127,7 @@ class PatientsService:
                             instructions=order.instructions,
                             result_text=order.result_text,
                             completed_at=order.completed_at,
+                            report_release_allowed=reports_release_allowed if order.service_area in {"laboratory", "radiology"} else False,
                         )
                         for order in visit.orders
                     ],
@@ -198,7 +204,7 @@ class PatientsService:
                     note=payment.note,
                 )
                 for invoice in billing_invoices
-                for payment in invoice.payments
+                for payment in invoice.payments if payment.status == "settled"
             ],
             pharmacy_dispenses=[
                 PatientHistoryPharmacyDispenseRead(
@@ -223,22 +229,26 @@ class PatientsService:
         raise AppException(403,'forbidden','Clinical history access must be assigned')
 
     def create_patient(self, payload: PatientCreate, actor: User, context: dict[str, str | None]) -> Patient:
-        normalized_phone = normalize_phone(payload.phone)
-        if not normalized_phone or len(normalized_phone) < 6:
-            raise AppException(400, "invalid_mobile", "A valid mobile number is required")
+        normalized_phone = payload.phone
         branch_scope = payload.branch_id or actor.branch_id
-        existing_count = self.repository.count_patients_by_phone(normalized_phone, branch_scope)
-        max_allowed = get_settings().max_patients_per_mobile
-        if existing_count >= max_allowed:
-            raise AppException(
-                400,
-                "mobile_patient_limit_reached",
-                f"This mobile number already has the maximum allowed {max_allowed} patient records",
-            )
+        if actor.branch_id and branch_scope != actor.branch_id:
+            raise AppException(403, "forbidden", "Patient belongs to a different branch")
+        partner_values = payload.model_dump(include={"partner_program_id", "partner_member_identifier", "partner_relationship_type", "partner_evidence_type", "partner_evidence_reference", "partner_issuer_or_committee"})
+        values = payload.model_dump(exclude={"phone", "branch_id", "full_name", *partner_values.keys()})
+        if payload.registration_request_id:
+            # Serialize retries across workers without locking unrelated family members.
+            lock = payload.registration_request_id.int % (2**63 - 1)
+            self.db.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": lock})
+            previous = self.db.scalar(select(Patient).where(Patient.registration_request_id == payload.registration_request_id))
+            if previous:
+                if previous.created_by != actor.id or previous.branch_id != branch_scope or previous.phone != payload.phone or any(getattr(previous, k) != v for k, v in values.items()):
+                    raise AppException(409, "registration_conflict", "Registration request already used; review the saved patient")
+                return previous
+        values["age_reference_date"] = datetime.now(ZoneInfo("Asia/Dhaka")).date() if payload.reported_age_value is not None else None
 
         sequence = datetime.now(UTC).strftime("%Y%m%d%H%M%S")
         patient = Patient(
-            **payload.model_dump(exclude={"phone", "branch_id"}),
+            **values,
             phone=normalized_phone,
             patient_number=f"PAT-{sequence}-{token_hex(2).upper()}",
             branch_id=branch_scope,
@@ -246,6 +256,22 @@ class PatientsService:
             updated_by=actor.id,
         )
         self.repository.create_patient(patient)
+        if partner_values["partner_program_id"]:
+            program = self.db.scalar(select(PartnerProgram).where(PartnerProgram.id == partner_values["partner_program_id"], PartnerProgram.is_active.is_(True)))
+            if not program or (program.branch_id and program.branch_id != branch_scope):
+                raise AppException(422, "partner_program_invalid", "Selected corporate or community program is not available")
+            self.db.add(PatientPartnerEnrollment(
+                branch_id=branch_scope,
+                patient_id=patient.id,
+                partner_program_id=program.id,
+                member_identifier=partner_values["partner_member_identifier"],
+                relationship_type=partner_values["partner_relationship_type"],
+                evidence_type=partner_values["partner_evidence_type"],
+                evidence_reference=partner_values["partner_evidence_reference"],
+                issuer_or_committee=partner_values["partner_issuer_or_committee"],
+                status="pending" if program.approval_required else "verified",
+                verified_by=actor.id if not program.approval_required else None,
+            ))
         self._ensure_patient_id_card_code(patient, actor)
         AuditService(self.db).log(
             user_id=actor.id,
@@ -253,7 +279,7 @@ class PatientsService:
             module="patients",
             entity_type="patient",
             entity_id=str(patient.id),
-            detail={"patient_number": patient.patient_number, "name": f"{patient.first_name} {patient.last_name}"},
+            detail={"patient_number": patient.patient_number},
             context=context,
         )
         self.db.commit()

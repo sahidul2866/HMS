@@ -2,7 +2,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import Date, DateTime, ForeignKey, JSON, Numeric, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, JSON, Numeric, String, Text, UniqueConstraint
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -40,6 +40,7 @@ class BillingItemConfig(Base, BaseModelMixin):
     doctor_share_percentage: Mapped[Decimal] = mapped_column(Numeric(5, 2), nullable=False, default=0)
     max_discount_percentage: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
     max_discount_amount: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
+    discount_allowed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="true")
     billing_instruction: Mapped[str | None] = mapped_column(Text)
 
     branch = relationship("Branch")
@@ -49,7 +50,6 @@ class ReferredDoctor(Base, BaseModelMixin):
     __tablename__ = "referred_doctors"
 
     branch_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True), ForeignKey("branches.id"))
-    referrer_type: Mapped[str] = mapped_column(String(30), nullable=False, default='external_doctor', server_default='external_doctor')
     doctor_code: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
     full_name: Mapped[str] = mapped_column(String(150), nullable=False)
     specialty: Mapped[str | None] = mapped_column(String(120))
@@ -62,6 +62,8 @@ class ReferredDoctor(Base, BaseModelMixin):
 
 class BillingInvoice(Base, BaseModelMixin):
     __tablename__ = "billing_invoices"
+    request_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True), unique=True)
+    request_hash: Mapped[str | None] = mapped_column(String(64))
 
     branch_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True), ForeignKey("branches.id"))
     patient_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), ForeignKey("patients.id"), nullable=False)
@@ -142,7 +144,6 @@ class BillingInvoiceItem(Base, BaseModelMixin):
     __tablename__ = "billing_invoice_items"
 
     invoice_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), ForeignKey("billing_invoices.id"), nullable=False)
-    financial_snapshot: Mapped[dict | None] = mapped_column(JSON)
     bed_charge_date: Mapped[date | None] = mapped_column(Date())
     source_entity_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True))
     billing_instruction: Mapped[str | None] = mapped_column(Text)
@@ -182,7 +183,11 @@ class BillingInvoiceItem(Base, BaseModelMixin):
 
 class BillingPayment(Base, BaseModelMixin):
     __tablename__ = "billing_payments"
-    advance_payment_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True),ForeignKey("advance_payments.id"))
+    request_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True), unique=True)
+    request_hash: Mapped[str | None] = mapped_column(String(64))
+    status: Mapped[str] = mapped_column(String(20), default="settled", server_default="settled", nullable=False)
+    payment_details: Mapped[dict | None] = mapped_column(JSON)
+    settled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     invoice_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), ForeignKey("billing_invoices.id"), nullable=False)
     patient_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), ForeignKey("patients.id"), nullable=False)

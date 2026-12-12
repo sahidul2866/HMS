@@ -1,0 +1,19 @@
+.room-settings-page {
+  .room-card {
+    display: grid;
+    gap: 0.75rem;
+  }
+
+  .room-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    gap: 1rem;
+    align-items: end;
+  }
+
+  @media (max-width: 900px) {
+    .room-form {
+      grid-template-columns: 1fr;
+    }
+  }
+}

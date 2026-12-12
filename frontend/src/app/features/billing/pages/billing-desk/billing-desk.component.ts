@@ -1,3 +1,7 @@
+import { SplitPaymentComponent } from '../../components/split-payment.component';
+import { AppointmentHandoverComponent } from '../../../appointments/components/appointment-handover.component';
+import { AppointmentJourneyService } from '../../../appointments/services/appointment-journey.service';
+import { AppointmentConfirmationComponent } from '../../../appointments/components/appointment-confirmation/appointment-confirmation.component';
 import { CommonModule } from '@angular/common';
 import { Component, ElementRef, ViewChild, inject } from '@angular/core';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
@@ -24,11 +28,19 @@ import { BillingServiceApi } from '../../services/billing.service';
 @Component({
   selector: 'app-billing-desk',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, FormsModule],
+  imports: [SplitPaymentComponent, AppointmentHandoverComponent, AppointmentConfirmationComponent, CommonModule, ReactiveFormsModule, FormsModule],
   templateUrl: './billing-desk.component.html',
   styleUrls: ['./billing-desk.component.scss'],
 })
 export class BillingDeskComponent {
+  @ViewChild(SplitPaymentComponent) splitPayment?: SplitPaymentComponent;
+  private paymentRequestId:string=crypto.randomUUID();
+  get pendingAmount():number{return (this.latestInvoice?.payments || []).filter(p=>p.status==='pending').reduce((sum,p)=>sum+Number(p.amount),0);}
+  resolvePayment(paymentId:string,status:string):void{if(!this.latestInvoice)return;const reason=window.prompt(status==='settled'?'Confirm funds received / cheque cleared. Enter verification reason:':'Enter reason for failed payment:');if(!reason||reason.trim().length<3)return;this.billingService.resolvePayment(this.latestInvoice.id,paymentId,status,reason).subscribe(invoice=>{this.latestInvoice=invoice;this.loadInvoices();this.journey.invoiceConfirmation(invoice.id).subscribe(data=>{if(data?.serial_confirmed)this.journeyAppointmentId=data.appointment_id;});});}
+
+  journeyAppointmentId = "";
+  private readonly journey = inject(AppointmentJourneyService);
+
   private static readonly STATE_KEY = 'ui-state:billing:desk';
   private readonly fb = inject(FormBuilder);
   private readonly billingService = inject(BillingServiceApi);
@@ -76,8 +88,7 @@ export class BillingDeskComponent {
 
   readonly paymentForm = this.fb.group({
     amount: [0, [Validators.required, Validators.min(0.01)]],
-    payment_method: ['cash' as 'cash' | 'card' | 'mobile_banking' | 'bank_transfer' | 'patient_advance', Validators.required],
-    advance_payment_id: [''],
+    payment_method: ['cash' as 'cash' | 'card' | 'mobile_banking' | 'bank_transfer', Validators.required],
     payment_provider: ['bkash'],
     reference_number: [''],
     note: [''],
@@ -109,6 +120,7 @@ export class BillingDeskComponent {
       const shouldPrint = params.get('printInvoice') === '1';
       if (invoiceId) {
         this.loadInvoiceDetail(invoiceId, shouldPrint);
+        if (params.get("confirmSerial") === "1") this.journey.invoiceConfirmation(invoiceId).subscribe(data => { if (data?.serial_confirmed) this.journeyAppointmentId = data.appointment_id; });
       }
     });
     this.invoiceFilterForm.valueChanges.subscribe(() => this.persistState());
@@ -236,7 +248,7 @@ export class BillingDeskComponent {
 
   get paymentMethodSummary(): Array<{ label: string; value: string }> {
     const map = new Map<string, number>();
-    for (const payment of this.latestInvoice?.payments || []) {
+    for (const payment of (this.latestInvoice?.payments || []).filter(p=>!p.status || p.status==="settled")) {
       map.set(payment.payment_method, (map.get(payment.payment_method) || 0) + Number(payment.amount || 0));
     }
     return [...map.entries()].map(([label, value]) => ({ label: this.formatStatus(label), value: this.formatCurrency(value) }));
@@ -294,26 +306,24 @@ export class BillingDeskComponent {
     const grossAmount = Number(invoice.sub_total ?? 0) + itemDiscountAmount;
     const dueAmount = Number(invoice.due_amount ?? 0);
     const paidAmount = Number(invoice.paid_amount ?? 0);
-    const branding = invoice.items.find(item => item.financial_snapshot?.rules?.hospital_name)?.financial_snapshot?.rules;
     const preparedBy = invoice.billed_by_name || 'Billing Desk';
-    const showItemDiscounts = invoice.items.every(item => item.financial_snapshot?.rules?.show_item_discounts !== false);
     const rows = invoice.items
       .map(
         (item, index) => `
           <tr>
             <td>${index + 1}</td>
             <td>
-              <div>${escapePrintHtml(item.service_name)} × ${escapePrintHtml(item.quantity)}</div>
+              <div>${escapePrintHtml(item.service_name)}</div>
               ${item.source_label ? `<small style="color:#475569;">${escapePrintHtml(item.source_label)}</small>` : ''}
             </td>
             <td>${this.formatCurrency(item.unit_price)}</td>
-            <td>${showItemDiscounts ? escapePrintHtml(item.discount_percentage) : '—'}</td>
+            <td>${escapePrintHtml(item.discount_percentage)}</td>
             <td>${this.formatCurrency(item.line_total)}</td>
           </tr>`
       )
       .join('');
     const paymentProofRows = (invoice.payments ?? []).length
-      ? `<tr><td colspan="5"><b>Received :</b> ${(invoice.payments ?? []).map((payment) => escapePrintHtml(`${this.formatStatus(payment.payment_method)}${payment.payment_provider ? ' ' + this.paymentProviderLabel(payment.payment_provider) : ''}${payment.reference_number ? ' ref ' + payment.reference_number : ''} ${this.formatCurrency(payment.amount)}`)).join('; ')}</td></tr>`
+      ? `<tr><td colspan="5"><b>Payment records :</b> ${(invoice.payments ?? []).map((payment) => escapePrintHtml(`${payment.status || 'settled'}: ${payment.receipt_number} ${this.formatStatus(payment.payment_method)}${payment.payment_provider ? ' ' + this.paymentProviderLabel(payment.payment_provider) : ''}${payment.reference_number ? ' ref ' + payment.reference_number : ''} ${this.formatCurrency(payment.amount)}`)).join('; ')}</td></tr>`
       : '';
     const summaryDiscountRows = `
       ${itemDiscountAmount > 0 ? `<tr><td colspan="4" style="text-align:right;"><b>Item Discount</b></td><td>${this.formatCurrency(itemDiscountAmount)}</td></tr>` : ''}
@@ -325,9 +335,9 @@ export class BillingDeskComponent {
           <div class="brand-block">
             <div class="brand-mark">MP</div>
             <div class="brand-copy">
-              <p class="clinic-name">${escapePrintHtml(branding?.hospital_name || 'MediProfit')}</p>
-              <p>Address : ${escapePrintHtml(branding?.hospital_address || '461, Firmview Super Market, Firmgate, Dhaka-1205')}</p>
-              <p>Contact : ${escapePrintHtml(branding?.hospital_contact || '+8801720981682')}</p>
+              <p class="clinic-name">MediProfit</p>
+              <p>Address : 461, Firmview Super Market, Firmgate, Dhaka-1205</p>
+              <p>Contact : +8801720981682</p>
             </div>
           </div>
           <div class="copy-tag">${escapePrintHtml(copyLabel)}</div>
@@ -374,8 +384,6 @@ export class BillingDeskComponent {
                 <td>${this.formatCurrency(grossAmount)}</td>
               </tr>
               ${summaryDiscountRows}
-              <tr><td colspan="4" style="text-align:right;"><b>Net payable after credits</b></td><td>${this.formatCurrency(invoice.net_payable_amount ?? invoice.total_amount)}</td></tr>
-              <tr><td colspan="4" style="text-align:right;"><b>Refunded</b></td><td>${this.formatCurrency(invoice.refunded_amount)}</td></tr>
               <tr>
                 <td colspan="4" style="text-align:right;"><b>Payment Amount</b></td>
                 <td>${this.formatCurrency(paidAmount)}</td>
@@ -413,63 +421,56 @@ export class BillingDeskComponent {
           <meta name="viewport" content="width=device-width, initial-scale=1" />
           <title>${escapePrintHtml(invoice.invoice_number)}</title>
           <style>
-            :root { --ink:#17304a; --muted:#65758a; --line:#d7dee7; --panel:#f6f8fb; --brand:#0d5c63; --brand-deep:#123b56; }
+            :root { --ink:#17304a; --muted:#65758a; --line:#d7dee7; --panel:#f6f8fb; }
             * { box-sizing:border-box; }
-            body { font-family: Arial, sans-serif; margin: 0; padding: 18px; color: var(--ink); background: #eff4f8; }
-            h1, h2, h3, p { margin: 0; }
-            .preview-shell { max-width: 1020px; margin: 0 auto; display: grid; gap: 20px; }
-            .invoice-copy { display:grid; gap:16px; padding: 24px 26px 28px; background:white; border:1px solid var(--line); border-radius: 24px; box-shadow: 0 18px 42px rgba(15, 23, 42, 0.08); }
-            .copy-header, .footer-row { display:flex; justify-content:space-between; gap:16px; flex-wrap:wrap; align-items:flex-start; }
-            .brand-block { display:flex; gap:14px; align-items:center; }
-            .brand-mark { width:72px; height:72px; border-radius:18px; display:grid; place-items:center; background:linear-gradient(135deg, var(--brand-deep), var(--brand)); color:white; font-size:24px; font-weight:800; letter-spacing:.08em; }
-            .brand-copy { display:grid; gap:4px; }
-            .clinic-name { font-size:23px; font-weight:800; }
-            .copy-tag { padding:10px 14px; border-radius:999px; border:1px solid var(--line); background:#f8fafc; font-size:12px; font-weight:800; text-transform:uppercase; letter-spacing:.1em; }
-            .title-band { padding: 12px 16px; text-align:center; border:1px solid var(--line); border-radius:18px; background:linear-gradient(180deg, #f7fafc, #eef4f8); font-size:30px; }
-            .detail-grid { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:16px; }
-            .barcode-card, .info-card, .table-card { padding:16px; border:1px solid var(--line); border-radius:18px; background:var(--panel); }
-            .id-barcode-svg { width:100%; height:92px; display:block; }
-            .meta-list { display:grid; gap:10px; margin-top: 10px; }
-            .meta-list div { display:flex; justify-content:space-between; gap:12px; padding-bottom:8px; border-bottom:1px dashed #ccd7e2; }
-            .meta-list div:last-child { border-bottom:0; padding-bottom:0; }
-            .meta-list span { color: var(--muted); }
-            .compact-list { margin-top: 14px; }
-            table { width:100%; border-collapse:collapse; table-layout:fixed; background:white; }
-            th, td { border-bottom:1px solid #d9e3ee; padding:10px; text-align:left; overflow-wrap:anywhere; }
+            body { font:12px/1.35 Arial,sans-serif; margin:0; padding:12px; color:var(--ink); background:#eff4f8; }
+            h1, h2, h3, p { margin:0; }
+            .preview-shell { max-width:760px; margin:auto; display:grid; gap:16px; }
+            .invoice-copy { display:grid; gap:10px; padding:18px; background:white; border:1px solid var(--line); border-radius:8px; }
+            .copy-header, .footer-row { display:flex; justify-content:space-between; gap:12px; align-items:flex-start; }
+            .brand-block { display:flex; gap:10px; align-items:center; min-width:0; }
+            .brand-mark { flex-shrink:0; width:42px; height:42px; border-radius:8px; display:grid; place-items:center; background:#0d5c63; color:white; font-size:18px; font-weight:800; }
+            .brand-copy { display:grid; gap:2px; }
+            .clinic-name { font-size:19px; font-weight:800; }
+            .copy-tag { flex-shrink:0; padding:5px 8px; border:1px solid var(--line); border-radius:4px; font-size:10px; font-weight:700; text-transform:uppercase; }
+            .title-band { padding:5px 10px; text-align:center; border-block:1px solid var(--line); background:var(--panel); font-size:21px; }
+            .detail-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+            .barcode-card, .info-card { padding:8px; border:1px solid var(--line); border-radius:4px; }
+            .table-card { min-width:0; }
+            .id-barcode-svg { max-width:100%; width:100%; height:54px; display:block; }
+            .meta-list { display:grid; gap:4px; margin-top:6px; }
+            .meta-list div { display:flex; justify-content:space-between; gap:8px; padding-bottom:4px; border-bottom:1px dashed var(--line); }
+            .meta-list div:last-child { border:0; padding:0; }
+            .meta-list span { color:var(--muted); flex-shrink:0; }
+            .meta-list strong { text-align:right; overflow-wrap:anywhere; }
+            table { width:100%; border-collapse:collapse; background:white; }
+            th, td { border-bottom:1px solid var(--line); padding:5px 6px; text-align:left; }
+            th:first-child { width:30px; }
+            th:nth-child(2) { width:40%; }
+            td:nth-child(2) { overflow-wrap:anywhere; }
+            td:nth-child(n+3) { white-space:nowrap; }
             th:last-child, td:last-child { text-align:right; }
-            th { color: var(--muted); background:#f8fafc; font-size:12px; text-transform:uppercase; letter-spacing:.08em; }
-            .stamp-wrap { display:flex; align-items:flex-end; }
-            .due-stamp, .paid-stamp { padding: 10px 26px; border: 3px solid currentColor; border-radius: 12px; font-size: 42px; font-weight: 800; text-transform: uppercase; }
-            .due-stamp { color: #b91c1c; }
-            .paid-stamp { color: #166534; }
-            .prepared-by { text-align:right; display:grid; gap:4px; }
-            .page-break { page-break-before: always; }
-            @media (max-width: 920px) {
-              body { padding: 12px; }
-              .detail-grid { grid-template-columns:1fr; }
+            th { color:var(--muted); background:var(--panel); font-size:10px; }
+            tr { break-inside:avoid; }
+            thead { display:table-header-group; }
+            .due-stamp, .paid-stamp { padding:3px 14px; border:2px solid currentColor; border-radius:4px; font-size:23px; font-weight:800; text-transform:uppercase; }
+            .due-stamp { color:#b91c1c; }
+            .paid-stamp { color:#166534; }
+            .prepared-by { text-align:right; display:grid; gap:2px; }
+            .footer-row { break-inside:avoid; }
+            .page-break { display:none; }
+            @media screen and (max-width:560px) {
+              body { padding:6px; }
+              .invoice-copy { padding:10px; }
+              .copy-header { flex-wrap:wrap; }
+              .detail-grid { grid-template-columns:1fr; gap:8px; }
+              th, td { padding:4px 3px; font-size:10px; }
             }
             @media print {
-              body { margin:0; padding:0; background:white; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-              .preview-shell { display:block; max-width:none; padding:0; }
-              .invoice-copy { box-shadow:none; border-radius:0; border:0; padding:0; gap:10px; font-size:12px; }
-              .detail-grid { grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px; }
-              .barcode-card, .info-card, .table-card { padding:10px; border-radius:8px; }
-              .brand-mark { width:48px; height:48px; font-size:18px; border-radius:8px; }
-              .clinic-name { font-size:18px; }
-              .title-band { font-size:22px; padding:8px; border-radius:8px; }
-              .id-barcode-svg { height:64px; }
-              .meta-list { gap:6px; margin-top:8px; }
-              .meta-list div { gap:6px; padding-bottom:5px; }
-              th, td { padding:6px; }
-              th:first-child { width:7%; }
-              th:nth-child(2) { width:35%; }
-              th:nth-child(3) { width:18%; }
-              th:nth-child(4) { width:15%; }
-              th:last-child { width:25%; }
-              tr { break-inside:avoid; }
-              .due-stamp, .paid-stamp { font-size:26px; padding:8px 18px; }
-              .copy-header, .footer-row { break-inside:avoid; }
-              .page-break { page-break-before: always; }
+              body { padding:0; background:white; font-size:11px; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+              .preview-shell { max-width:none; display:block; }
+              .invoice-copy { border:0; border-radius:0; padding:0; }
+              .invoice-copy + .page-break + .invoice-copy { break-before:page; }
               @page { size:A4 portrait; margin:12mm; }
             }
           </style>
@@ -487,6 +488,7 @@ export class BillingDeskComponent {
 
   loadInvoiceDetail(invoiceId: string, openPreview = false): void {
     this.billingService.getInvoice(invoiceId).subscribe((invoice) => {
+      if(this.latestInvoice?.id!==invoice.id){this.splitPayment?.reset();this.paymentRequestId=sessionStorage.getItem("billing.payment.request."+invoice.id)||crypto.randomUUID();}
       this.latestInvoice = invoice;
       this.invoicePanel=this.isDueMode?'transactions':'summary';
       this.editReason='';this.editNote=invoice.note||'';this.editDiscount=Number(invoice.discount_percentage);this.editType=invoice.billing_type_id||'';
@@ -505,36 +507,18 @@ export class BillingDeskComponent {
     this.latestInvoice = null;
   }
 
-  availablePatientAdvances:Array<{id:string;receipt_number:string;balance_amount:string}>=[];
-  loadPatientAdvances():void{if(this.latestInvoice)this.billingService.patientAdvances(this.latestInvoice.patient_id).subscribe(rows=>this.availablePatientAdvances=rows);}
-  private paymentRequestKey='';private paymentRequestFingerprint='';
   collectPayment(): void {
-    if (!this.latestInvoice || this.latestInvoice.status === 'void' || this.collectingPayment || this.paymentForm.invalid) {
-      return;
-    }
-
-    const raw = this.paymentForm.getRawValue();
-    const method = raw.payment_method ?? 'cash';
-    const reference = (raw.reference_number ?? '').trim();
-    if (method !== 'cash' && method !== 'patient_advance' && !reference) {
-      this.notificationService.warning(method === 'mobile_banking' ? 'Enter the mobile banking transaction ID (TrxID).' : method === 'card' ? 'Enter the card approval code.' : 'Enter the transfer or cheque number.');
-      return;
-    }
-    const fingerprint=JSON.stringify(raw);if(fingerprint!==this.paymentRequestFingerprint){this.paymentRequestKey=crypto.randomUUID();this.paymentRequestFingerprint=fingerprint;}
-    this.collectingPayment = true;
-    this.billingService
-      .collectPayment(this.latestInvoice.id, {
-        request_key:this.paymentRequestKey,
-        advance_payment_id:method==='patient_advance'?raw.advance_payment_id||null:null,
-        amount: Number(raw.amount ?? 0),
-        payment_method: method,
-        payment_provider: method === 'mobile_banking' ? raw.payment_provider || null : null,
-        reference_number: method === 'cash' ? null : reference,
-        note: raw.note?.trim() || null,
-      })
+    if(!this.latestInvoice||this.collectingPayment||!this.splitPayment?.payments.length)return;
+    const violation=this.splitPayment.validation();if(violation){this.notificationService.warning(violation);return;}
+    sessionStorage.setItem("billing.payment.request."+this.latestInvoice.id,this.paymentRequestId);
+    this.collectingPayment=true;
+    this.billingService.collectBatch(this.latestInvoice.id,this.paymentRequestId,this.splitPayment.payments)
       .subscribe({
         next: (invoice) => {
           this.collectingPayment = false;
+          sessionStorage.removeItem("billing.payment.request."+invoice.id);
+          this.paymentRequestId=crypto.randomUUID();this.splitPayment?.reset();
+          this.journey.invoiceConfirmation(invoice.id).subscribe(data => { if (data?.serial_confirmed) this.journeyAppointmentId = data.appointment_id; });
           this.latestInvoice = invoice;
           this.syncPaymentForm(invoice);
           this.syncRefundForm(invoice);
@@ -586,16 +570,6 @@ export class BillingDeskComponent {
     anchor.download = this.isDueMode ? 'due-payments.csv' : 'billing-list.csv';
     anchor.click();
     URL.revokeObjectURL(url);
-  }
-
-  cancelLatestInvoice(): void {
-    if (!this.latestInvoice || this.returning) return;
-    const reason = window.prompt('Reason for full cancellation and refund');
-    if (!reason || reason.trim().length < 3) return;
-    this.returning = true;
-    this.billingService.postOperation<BillingInvoice>('invoices/' + this.latestInvoice.id + '/cancel', {
-      reason: reason.trim(), payment_method: this.returnForm.getRawValue().payment_method || 'cash', request_key: crypto.randomUUID()
-    }).subscribe({next: invoice => { this.latestInvoice = invoice; this.returning = false; this.loadInvoices(); this.notificationService.success('Invoice cancelled and eligible payment refunded'); }, error: () => this.returning = false});
   }
 
   voidLatestInvoice(): void {
@@ -738,7 +712,7 @@ export class BillingDeskComponent {
   }
 
   private isDueInvoice(invoice: BillingInvoiceListItem): boolean {
-    return invoice.status !== 'void' && Number(invoice.due_amount) > 0;
+    return invoice.status === 'posted' && Number(invoice.due_amount) > 0;
   }
 
   closeInvoicePreview(): void {
@@ -795,6 +769,10 @@ export class BillingDeskComponent {
   }
 
   private restoreState(): void {
+    if (this.route.snapshot.queryParamMap.get('view') === 'all-pending') {
+      this.persistState();
+      return;
+    }
     const state = this.uiStateService.load<{ filters?: BillingInvoiceFilters }>(BillingDeskComponent.STATE_KEY);
     if (!state?.filters) {
       return;

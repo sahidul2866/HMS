@@ -11,6 +11,12 @@ export const authGuard: CanActivateFn = () => {
     return false;
   }
 
-  return sessionService.snapshot.authenticated ? true : router.createUrlTree(['/auth/login']);
+  const { authenticated, user } = sessionService.snapshot;
+  return authenticated && !user?.must_reset_password ? true : router.createUrlTree(['/auth/login']);
+};
+
+export const loginGuard: CanActivateFn = () => {
+  const landingRoute = inject(SessionService).getLandingRoute();
+  return landingRoute === '/auth/login' ? true : inject(Router).parseUrl(landingRoute);
 };
 

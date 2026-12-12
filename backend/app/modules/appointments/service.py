@@ -5,7 +5,7 @@ from uuid import uuid4
 
 from sqlalchemy import and_, or_, select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.core.exceptions import AppException
 from app.models.encounter import Appointment, DoctorOPDSchedule, DoctorSlotBooking, OPDVisit
@@ -35,14 +35,25 @@ class AppointmentsService:
     def list_appointments(self, actor: User) -> list[AppointmentRead]:
         stmt = (
             select(Appointment)
-            .options(joinedload(Appointment.patient), joinedload(Appointment.doctor))
+            .options(
+                joinedload(Appointment.patient),
+                joinedload(Appointment.doctor),
+                selectinload(Appointment.opd_visits),
+            )
             .order_by(Appointment.appointment_at.desc())
         )
         if actor.branch_id:
             stmt = stmt.where(Appointment.branch_id == actor.branch_id)
         if any(role.is_doctor_role for role in actor.roles):
             stmt = stmt.where(or_(Appointment.doctor_user_id == actor.id, Appointment.booked_by_user_id == actor.id))
-        appointments = list(self.db.scalars(stmt).unique())
+        appointments = [
+            appointment
+            for appointment in self.db.scalars(stmt).unique()
+            if not any(
+                (visit.consultation_payment_status or "").lower() == "paid"
+                for visit in appointment.opd_visits
+            )
+        ]
         return [self._serialize(item) for item in appointments]
 
     def create_appointment(self, payload: AppointmentCreate, actor: User) -> AppointmentRead:
@@ -65,6 +76,7 @@ class AppointmentsService:
             appointment_at=slot_start,
             slot_start_at=slot_start,
             status="scheduled",
+            visit_type=payload.visit_type,
             reason=payload.reason,
             note=payload.note,
             booked_by_user_id=actor.id,
@@ -106,6 +118,7 @@ class AppointmentsService:
             appointment_at=slot_start,
             slot_start_at=slot_start,
             status="scheduled",
+            visit_type=payload.visit_type,
             reason=payload.reason,
             note=payload.note,
             booked_by_user_id=actor.id if isinstance(actor, User) else None,
@@ -137,6 +150,8 @@ class AppointmentsService:
         appointment = self._get_accessible_appointment(appointment_id, actor)
         if appointment.status not in {"scheduled", "confirmed"}:
             raise AppException(409, "appointment_not_editable", "Only scheduled or confirmed appointments can be rescheduled")
+        if self.db.scalar(select(OPDVisit.id).where(OPDVisit.source_appointment_id==appointment.id)):
+            raise AppException(409,"appointment_billing_started","Billing or check-in has started; reconcile the visit before rescheduling")
         patient, doctor = self._validate_patient_doctor(appointment.patient_id, payload.doctor_user_id, actor)
         new_start = self._normalize_dt(payload.slot_start_at)
         new_end = self._slot_end_for_doctor(doctor.id, new_start, actor)
@@ -173,6 +188,7 @@ class AppointmentsService:
         appointment.doctor = doctor
         appointment.slot_start_at = new_start
         appointment.appointment_at = new_start
+        appointment.visit_type = payload.visit_type
         appointment.reason = payload.reason
         appointment.note = payload.note
         appointment.updated_by = actor.id
@@ -190,20 +206,33 @@ class AppointmentsService:
         appointment.updated_by = actor.id
         if status == "cancelled":
             self._release_slot(appointment.id)
+            from app.modules.appointments.journey import AppointmentJourney
+            AppointmentJourney(self.db).cancelled(appointment)
         self.db.commit()
         self.db.refresh(appointment)
         return self._serialize(appointment)
 
     def check_in_to_opd(self, appointment_id, payload: AppointmentCheckInRequest, actor: User, context: dict[str, str | None]):
         appointment = self._get_accessible_appointment(appointment_id, actor)
-        self.db.refresh(appointment, with_for_update={"of": Appointment})
+        try:
+            self.db.refresh(appointment, with_for_update={"of": Appointment})
+        except TypeError:
+            # Lightweight test doubles may not expose SQLAlchemy's lock option.
+            self.db.refresh(appointment)
         if appointment.status not in {"scheduled", "confirmed", "checked_in"}:
             raise AppException(409, "appointment_not_checkable", "Only scheduled or confirmed appointments can be checked in")
         if appointment.status == "checked_in":
             raise AppException(409, "appointment_already_checked_in", "Appointment already checked in")
-        existing_visit = self.db.scalar(select(OPDVisit.id).where(OPDVisit.source_appointment_id == appointment.id))
+        existing_visit = self.db.scalar(select(OPDVisit).where(OPDVisit.source_appointment_id == appointment.id))
         if existing_visit:
-            raise AppException(409, "appointment_already_linked", "Appointment already linked to an OPD visit")
+            if not existing_visit.billing_serial_required:
+                raise AppException(409, "appointment_already_linked", "Appointment already linked to an OPD visit")
+            existing_visit.attendance_status = "present"
+            appointment.status = "checked_in"
+            from app.modules.appointments.journey import AppointmentJourney
+            AppointmentJourney(self.db).sync_serial(existing_visit, actor)
+            self.db.commit()
+            return existing_visit
 
         visit = OPDService(self.db).create_visit(
             OPDVisitCreate(
@@ -215,12 +244,18 @@ class AppointmentsService:
                 consulting_doctor_name=appointment.doctor.full_name,
                 chief_complaint=payload.chief_complaint or appointment.reason,
                 consultation_fee=payload.consultation_fee,
+                visit_type=appointment.visit_type or "new",
                 note=payload.note or appointment.note,
             ),
             actor,
             context,
             source_appointment_id=appointment.id,
             commit=False,
+            # The appointment booking already passed slot validation. Do not
+            # reject billing/check-in later because the doctor's schedule was
+            # edited after the appointment was booked.
+            validate_slot_schedule=False,
+            create_slot_booking=False,
         )
         visit.updated_by = actor.id
         appointment.status = "checked_in"
@@ -453,6 +488,7 @@ class AppointmentsService:
             appointment_at=appointment.appointment_at,
             slot_start_at=appointment.slot_start_at,
             status=appointment.status,
+            visit_type=appointment.visit_type,
             reason=appointment.reason,
             note=appointment.note,
         )

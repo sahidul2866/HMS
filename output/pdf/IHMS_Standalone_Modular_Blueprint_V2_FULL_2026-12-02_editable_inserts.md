@@ -1,0 +1,57 @@
+# Editable inline inserts
+
+These inserts are placed after the preserved source pages for the matching chapter or module. The source PDF remains unchanged.
+
+- After preserved source page 1: cross-cutting tier/contract/control insert.
+- After preserved source page 2: cross-cutting tier/contract/control insert.
+- After preserved source page 3: cross-cutting tier/contract/control insert.
+- After preserved source page 8: cross-cutting tier/contract/control insert.
+- After preserved source pages ending before M01: M01 Platform Settings, RBAC & Audit Logs form, roles, audit, fallback and acceptance insert.
+- After preserved source pages ending before M02: M02 Authentication & User Management form, roles, audit, fallback and acceptance insert.
+- After preserved source pages ending before M03: M03 Patient Registration & Health Card form, roles, audit, fallback and acceptance insert.
+- After preserved source pages ending before M04: M04 Information Desk & Service Rating form, roles, audit, fallback and acceptance insert.
+- After preserved source pages ending before M05: M05 Doctor Appointment Management form, roles, audit, fallback and acceptance insert.
+- After preserved source pages ending before M06: M06 Queue Management & Digital Signage form, roles, audit, fallback and acceptance insert.
+- After preserved source pages ending before M07: M07 Vitals, Triage & Nursing Station form, roles, audit, fallback and acceptance insert.
+- After preserved source pages ending before M08: M08 Doctor Consultation & EMR form, roles, audit, fallback and acceptance insert.
+- After preserved source pages ending before M09: M09 e-Prescription & Clinical Orders form, roles, audit, fallback and acceptance insert.
+- After preserved source pages ending before M10: M10 OPD & Investigation Billing form, roles, audit, fallback and acceptance insert.
+- After preserved source pages ending before M11: M11 Payment Gateway & Reconciliation form, roles, audit, fallback and acceptance insert.
+- After preserved source pages ending before M12: M12 Financial Accounting - Double Entry form, roles, audit, fallback and acceptance insert.
+- After preserved source pages ending before M13: M13 Owner MIS & Analytics Dashboard form, roles, audit, fallback and acceptance insert.
+- After preserved source pages ending before M14: M14 Integration & API Gateway form, roles, audit, fallback and acceptance insert.
+- After preserved source pages ending before M15: M15 Sample Collection & Labeling form, roles, audit, fallback and acceptance insert.
+- After preserved source pages ending before M16: M16 Laboratory Information System (LIS) form, roles, audit, fallback and acceptance insert.
+- After preserved source pages ending before M17: M17 Lab Reagent & QC Management form, roles, audit, fallback and acceptance insert.
+- After preserved source pages ending before M18: M18 Radiology (RIS/PACS) & Report Delivery form, roles, audit, fallback and acceptance insert.
+- After preserved source pages ending before M19: M19 Pharmacy Management (OPD/IPD) form, roles, audit, fallback and acceptance insert.
+- After preserved source pages ending before M20: M20 Patient Web Portal & Mobile App form, roles, audit, fallback and acceptance insert.
+- After preserved source pages ending before M21: M21 Telemedicine Module form, roles, audit, fallback and acceptance insert.
+- After preserved source pages ending before M22: M22 Casualty & Emergency Management form, roles, audit, fallback and acceptance insert.
+- After preserved source pages ending before M23: M23 Dental Unit Management form, roles, audit, fallback and acceptance insert.
+- After preserved source pages ending before M24: M24 Physiotherapy Unit Management form, roles, audit, fallback and acceptance insert.
+- After preserved source pages ending before M25: M25 Eye Care / Ophthalmology Unit form, roles, audit, fallback and acceptance insert.
+- After preserved source pages ending before M26: M26 Home Health Care Service form, roles, audit, fallback and acceptance insert.
+- After preserved source pages ending before M27: M27 Free Medical Camp Management form, roles, audit, fallback and acceptance insert.
+- After preserved source pages ending before M28: M28 Marketing & Referral Commission form, roles, audit, fallback and acceptance insert.
+- After preserved source pages ending before M29: M29 Inpatient (IPD) & Indoor Billing form, roles, audit, fallback and acceptance insert.
+- After preserved source pages ending before M30: M30 Admission, Transfer, Discharge & Certs form, roles, audit, fallback and acceptance insert.
+- After preserved source pages ending before M31: M31 Cabin, Bed, ICU, CCU, HDU & NCU form, roles, audit, fallback and acceptance insert.
+- After preserved source pages ending before M32: M32 Ward Management Module form, roles, audit, fallback and acceptance insert.
+- After preserved source pages ending before M33: M33 Nursing Management System form, roles, audit, fallback and acceptance insert.
+- After preserved source pages ending before M34: M34 Patient Care & Medication Safety form, roles, audit, fallback and acceptance insert.
+- After preserved source pages ending before M35: M35 Operating Theater (OT) Management form, roles, audit, fallback and acceptance insert.
+- After preserved source pages ending before M36: M36 Blood Bank Management System form, roles, audit, fallback and acceptance insert.
+- After preserved source pages ending before M37: M37 Dialysis Unit Management form, roles, audit, fallback and acceptance insert.
+- After preserved source pages ending before M38: M38 Dietary & Patient Catering form, roles, audit, fallback and acceptance insert.
+- After preserved source pages ending before M39: M39 Canteen / Cafeteria POS form, roles, audit, fallback and acceptance insert.
+- After preserved source pages ending before M40: M40 Ambulance & Transport Fleet form, roles, audit, fallback and acceptance insert.
+- After preserved source pages ending before M41: M41 Medical Waste Management form, roles, audit, fallback and acceptance insert.
+- After preserved source pages ending before M42: M42 Purchase & Supply Chain form, roles, audit, fallback and acceptance insert.
+- After preserved source pages ending before M43: M43 General Store & Materials Department form, roles, audit, fallback and acceptance insert.
+- After preserved source pages ending before M44: M44 E-Dispatch & Internal Memo form, roles, audit, fallback and acceptance insert.
+- After preserved source pages ending before M45: M45 Fixed Assets & Maintenance form, roles, audit, fallback and acceptance insert.
+- After preserved source pages ending before M46: M46 Human Resources (HR) & Payroll form, roles, audit, fallback and acceptance insert.
+- After preserved source pages ending before M47: M47 Budget Management System form, roles, audit, fallback and acceptance insert.
+- After preserved source pages ending before M48: M48 Digital Archive & R&D Management form, roles, audit, fallback and acceptance insert.
+- After preserved source pages ending before M49: M49 Unified Report & Analytics Center form, roles, audit, fallback and acceptance insert.

@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.dependencies.auth import get_current_user, get_request_context
 from app.dependencies.permissions import require_any_permissions, require_permissions
+from app.dependencies.modules import require_module
 from app.modules.telemedicine.service import TelemedicineService
 from app.schemas.telemedicine import (
     TelemedicineAppointmentCreate,
@@ -28,7 +29,7 @@ from app.schemas.telemedicine import (
     TelemedicineStatusUpdate,
 )
 
-router = APIRouter(prefix="/telemedicine", tags=["Telemedicine"])
+router = APIRouter(prefix="/telemedicine", tags=["Telemedicine"], dependencies=[Depends(require_module("M21"))])
 
 
 def appointment_payload(item) -> dict:

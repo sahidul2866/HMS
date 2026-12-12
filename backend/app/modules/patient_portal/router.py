@@ -6,6 +6,8 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.dependencies.auth import get_current_patient_account_or_superadmin_demo
 from app.modules.patient_portal.service import PatientPortalService
+from app.modules.appointments.journey import AppointmentJourney
+from app.core.exceptions import AppException
 from app.schemas.portal import PatientAppointmentCreate, PatientAppointmentRead, PatientAppointmentStatusUpdate, PatientPortalOverviewRead
 from app.schemas.appointment import DoctorSlotsResponse
 
@@ -49,3 +51,14 @@ def update_patient_appointment_status(
     db: Session = Depends(get_db),
 ) -> PatientAppointmentRead:
     return PatientPortalService(db).update_appointment_status(appointment_id, payload.status, user)
+
+
+@router.get("/appointments/{appointment_id}/confirmation")
+def patient_appointment_confirmation(
+    appointment_id: UUID,
+    user=Depends(get_current_patient_account_or_superadmin_demo),
+    db: Session = Depends(get_db),
+):
+    if not user.patient_id:
+        raise AppException(403, "patient_account_required", "A patient portal account is required")
+    return AppointmentJourney(db).confirmation(appointment_id, user, patient_id=user.patient_id)

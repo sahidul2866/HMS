@@ -84,6 +84,9 @@ class PatientPortalService:
             raise AppException(409, "appointment_status_locked", "Only scheduled appointments can be cancelled from the portal")
 
         appointment.status = status
+        if status == "cancelled":
+            from app.modules.appointments.journey import AppointmentJourney
+            AppointmentJourney(self.db).cancelled(appointment)
         appointment.updated_by = actor.id
         booking = self.db.scalar(select(DoctorSlotBooking).where(DoctorSlotBooking.appointment_id == appointment.id))
         if booking:

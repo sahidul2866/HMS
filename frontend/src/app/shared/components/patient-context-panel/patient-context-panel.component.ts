@@ -51,7 +51,7 @@ export class PatientContextPanelComponent implements OnChanges {
   get ageGenderLabel(): string {
     const patient = this.activePatient;
     if (!patient) return '-';
-    return [this.ageLabel(patient.date_of_birth), patient.gender || null].filter(Boolean).join(' · ') || 'Demographics not recorded';
+    return [(this.ageLabel(patient.date_of_birth) || (patient.reported_age_value != null ? `${patient.reported_age_value} ${patient.reported_age_unit} (reported)` : null)), patient.gender || null].filter(Boolean).join(' · ') || 'Demographics not recorded';
   }
 
   get activeAppointment() {
@@ -146,12 +146,14 @@ export class PatientContextPanelComponent implements OnChanges {
 
   private ageLabel(dateOfBirth?: string | null): string | null {
     if (!dateOfBirth) return null;
-    const birth = new Date(dateOfBirth);
+    const birth = new Date(dateOfBirth + 'T00:00:00Z');
     if (Number.isNaN(birth.getTime())) return null;
-    const today = new Date();
-    let age = today.getFullYear() - birth.getFullYear();
-    const monthDiff = today.getMonth() - birth.getMonth();
-    if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birth.getDate())) age -= 1;
-    return `${age}y`;
+    const dhakaDate = new Intl.DateTimeFormat('en-CA', {timeZone: 'Asia/Dhaka'}).format(new Date());
+    const today = new Date(dhakaDate + 'T00:00:00Z');
+    const years = today.getUTCFullYear() - birth.getUTCFullYear() - +(today.getUTCMonth() < birth.getUTCMonth() || (today.getUTCMonth() === birth.getUTCMonth() && today.getUTCDate() < birth.getUTCDate()));
+    if (years > 0) return `${years} years`;
+    const months = (today.getUTCFullYear() - birth.getUTCFullYear()) * 12 + today.getUTCMonth() - birth.getUTCMonth() - +(today.getUTCDate() < birth.getUTCDate());
+    return months > 0 ? `${months} months` : `${Math.max(0, Math.floor((+today - +birth) / 86400000))} days`;
+
   }
 }

@@ -64,4 +64,7 @@ if ($CurrentRequirementsHash -ne $InstalledRequirementsHash) {
 Write-Host "Running backend migrations and seed scripts..."
 $env:PYTHONPATH = "."
 & $VenvPython -m app.scripts.bootstrap_db
+if ($LASTEXITCODE -ne 0) {
+    throw "Backend bootstrap failed with exit code $LASTEXITCODE. Fix the database or application error before starting the server."
+}
 Write-Host "Backend bootstrap complete."

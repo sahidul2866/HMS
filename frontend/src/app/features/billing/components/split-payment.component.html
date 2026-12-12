@@ -1,0 +1,21 @@
+<section data-payment-entry (keydown)="protectEnter($event)" aria-label="Payment methods">
+ <p class="hint">Select one or more methods. These are manual records; confirm electronic funds only after checking the actual transaction.</p>
+ <div class="method-cards">
+  @for(method of methods;track method.key){<button type="button" [disabled]="disabled" [attr.aria-pressed]="selected.includes(method.key)" [class.selected]="selected.includes(method.key)" (click)="toggle(method.key)"><span class="icon" aria-hidden="true">{{method.icon}}</span>{{method.label}}<span aria-hidden="true">{{selected.includes(method.key)?'✓':''}}</span></button>}
+ </div>
+ @for(key of selected;track key){
+  <fieldset [disabled]="disabled"><legend>{{key.replaceAll('_',' ')}}</legend>
+   <div class="fields"><label>Amount (BDT)<input [id]="'payment-amount-'+key" type="number" min="0.01" step="0.01" [(ngModel)]="entries[key].amount" [ngModelOptions]="{standalone:true}" (ngModelChange)="changed.emit()"></label><button type="button" class="secondary-btn" (click)="remaining(key)">Pay remaining amount</button>
+   @if(key==='cash'){<label>Cash received (optional)<input type="number" min="0" step="0.01" [(ngModel)]="entries[key].cash_received" [ngModelOptions]="{standalone:true}" (ngModelChange)="changed.emit()"></label><p>Change: {{money(change)}}</p>}
+   @if(key==='mobile_banking'){<label>Provider<select [(ngModel)]="entries[key].payment_provider" [ngModelOptions]="{standalone:true}">@for(provider of providers;track provider){<option [value]="provider">{{provider}}</option>}</select></label>}
+   @if(key!=='cash'){<label>{{key==='cheque'?'Cheque number':'Transaction reference'}}<input autocomplete="off" maxlength="40" [(ngModel)]="entries[key].reference_number" [ngModelOptions]="{standalone:true}"></label>}
+   @if(key==='bank_transfer'){<label>Receiving bank account<select [(ngModel)]="entries[key].bank_account_id" [ngModelOptions]="{standalone:true}"><option value="">Select configured account</option>@for(bank of banks;track bank.id){<option [value]="bank.id">{{bank.name}}</option>}</select></label><label>Transfer date<input type="date" [(ngModel)]="entries[key].transfer_date" [ngModelOptions]="{standalone:true}"></label>@if(!banks.length){<p>No bank account configured. Add one in Accounting before recording a transfer.</p>}}
+   @if(key==='cheque'){<label>Bank name<input maxlength="100" [(ngModel)]="entries[key].bank_name" [ngModelOptions]="{standalone:true}"></label><label>Cheque date<input type="date" [(ngModel)]="entries[key].cheque_date" [ngModelOptions]="{standalone:true}"></label>}
+   </div>
+   @if(key!=='cash'){<label class="confirmation"><input type="checkbox" [checked]="entries[key].status==='settled'" (change)="confirm(key,$any($event.target).checked)">{{key==='cheque'?'Cheque cleared: funds verified':'Funds received: transaction verified'}}. Unchecked amounts remain pending.</label>}
+  </fieldset>
+ }
+ @if(optionsError){<p role="alert">{{optionsError}}</p>}
+ <dl class="summary"><div><dt>Grand total</dt><dd>{{money(total)}}</dd></div><div><dt>Previously paid</dt><dd>{{money(previouslyPaid)}}</dd></div>@for(key of selected;track key){<div><dt>{{key.replaceAll('_',' ')}} · {{entries[key].status}}</dt><dd>{{money(entries[key].amount || 0)}}</dd></div>}<div><dt>Total current payment</dt><dd>{{money(settled+pending)}}</dd></div><div><dt>Current settled payment</dt><dd>{{money(settled)}}</dd></div><div><dt>Cumulative paid</dt><dd>{{money(previouslyPaid+settled)}}</dd></div><div><dt>Pending / unconfirmed</dt><dd>{{money(existingPending+pending)}}</dd></div><div><dt>Outstanding after settlement</dt><dd>{{money(outstanding)}}</dd></div><div><dt>Projected status</dt><dd>{{outstanding<=0?'Paid':previouslyPaid+settled>0?'Partially paid':'Unpaid'}}</dd></div></dl>
+ @if(validation();as error){<p class="error" role="status">{{error}}</p>}
+</section>

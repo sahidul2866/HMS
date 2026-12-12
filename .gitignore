@@ -16,3 +16,5 @@ coverage/
 *.log
 .db_data/
 .vs/
+.runtime/
+frontend/test-results/

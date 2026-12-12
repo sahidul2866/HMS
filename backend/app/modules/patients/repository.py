@@ -5,7 +5,7 @@ from app.models.billing import BillingInvoice
 from app.models.encounter import Appointment, IPDAdmission, OPDVisit
 from app.models.patient import Patient
 from app.models.pharmacy import PharmacyDispense
-from app.utils.phone import normalize_phone_expr
+from app.utils.phone import normalize_phone_expr, patient_phone_expr
 
 
 class PatientsRepository:
@@ -56,16 +56,15 @@ class PatientsRepository:
     def get_patient(self, patient_id) -> Patient | None:
         return self.db.get(Patient, patient_id)
 
-    def list_patients_by_phone(self, phone: str, branch_id=None, *, limit: int = 25) -> list[Patient]:
+    def list_patients_by_phone(self, phone: str, branch_id=None) -> list[Patient]:
         normalized = phone.strip()
         if not normalized:
           return []
 
         stmt = (
             select(Patient)
-            .where(normalize_phone_expr(Patient.phone) == normalized)
+            .where(patient_phone_expr(Patient.phone) == normalized)
             .order_by(Patient.updated_at.desc(), Patient.created_at.desc())
-            .limit(limit)
         )
         if branch_id:
             stmt = stmt.where(Patient.branch_id == branch_id)

@@ -40,4 +40,3 @@ class HRPayrollAdjustment(Base, BaseModelMixin):
     status: Mapped[str] = mapped_column(String(30),nullable=False,default='pending')
     employee = relationship('HREmployee', foreign_keys=[employee_id])
     approved_by_user_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True),ForeignKey('users.id'))
-

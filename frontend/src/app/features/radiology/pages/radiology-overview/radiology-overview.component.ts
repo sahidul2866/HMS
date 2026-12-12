@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { afterNextRender, Component, ElementRef, inject, Injector, ViewChild } from '@angular/core';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
@@ -9,6 +9,7 @@ import { SessionService } from '../../../../core/services/session.service';
 import { PatientContextPanelComponent } from '../../../../shared/components/patient-context-panel/patient-context-panel.component';
 import { printInvestigationStickers } from '../../../../shared/utils/investigation-sticker-printer';
 import { printRadiologyReport } from '../../../../shared/utils/radiology-report-printer';
+import { printRadiologyEnvelopeLabel } from '../../../../shared/utils/radiology-envelope-printer';
 import { InvestigationWorkItem, RadiologySimulatorMachine, RadiologySummary } from '../../models/radiology.models';
 import { RadiologyServiceApi } from '../../services/radiology.service';
 
@@ -31,6 +32,9 @@ export class RadiologyOverviewComponent {
   summary: RadiologySummary | null = null;
   worklist: InvestigationWorkItem[] = [];
   queueSearch = '';
+  queueStatus = '';
+  private readonly injector = inject(Injector);
+  @ViewChild('queueHeading') queueHeading?: ElementRef<HTMLElement>;
   sortField: WorklistSortField = 'visit_date';
   sortDirection: 'asc' | 'desc' = 'desc';
   selectedItem: InvestigationWorkItem | null = null;
@@ -44,6 +48,8 @@ export class RadiologyOverviewComponent {
   simulatorMachines: RadiologySimulatorMachine[] = [];
   selectedMachineCode = '';
   contextPatientId = '';
+  serverSearch = '';
+  private searchTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
     this.route.queryParamMap.subscribe((params) => {
@@ -63,7 +69,18 @@ export class RadiologyOverviewComponent {
   }
 
   loadWorklist(): void {
-    this.radiologyService.listWorklist().subscribe((items) => (this.worklist = items));
+    const q = this.queueSearch.trim();
+    this.serverSearch = q.length >= 3 ? q : '';
+    this.radiologyService.listWorklist({ q: this.serverSearch, patient_id: this.contextPatientId }).subscribe((items) => (this.worklist = items));
+  }
+
+  /** Debounced: searches older finished orders on the server; short text filters the loaded list only. */
+  onQueueSearchChange(): void {
+    if (this.searchTimer) clearTimeout(this.searchTimer);
+    this.searchTimer = setTimeout(() => {
+      const q = this.queueSearch.trim();
+      if ((q.length >= 3 ? q : '') !== this.serverSearch) this.loadWorklist();
+    }, 400);
   }
 
   loadSimulatorMachines(): void {
@@ -73,6 +90,16 @@ export class RadiologyOverviewComponent {
         this.selectedMachineCode = machines[0].code;
       }
     });
+  }
+
+  showQueueStatus(status: string): void {
+    this.queueStatus = status;
+    this.queueSearch = '';
+    afterNextRender(() => {
+      const heading = this.queueHeading?.nativeElement;
+      heading?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      heading?.focus({ preventScroll: true });
+    }, { injector: this.injector });
   }
 
   openDetails(item: InvestigationWorkItem): void {
@@ -235,10 +262,23 @@ export class RadiologyOverviewComponent {
     });
   }
 
+  private matchesQueueStatus(status: string): boolean {
+    const stages: Record<string, string[]> = {
+      pending_studies: ['pending', 'pending_study', 'collected', 'study_uploaded'],
+      pending: ['pending', 'pending_study'],
+      ready: ['collected', 'study_uploaded'],
+      in_progress: ['in_progress', 'ready_for_review'],
+      reported: ['completed', 'report_completed'],
+      verified: ['verified'],
+    };
+    return !this.queueStatus || (stages[this.queueStatus] || []).includes(status);
+  }
+
   get filteredWorklist(): InvestigationWorkItem[] {
     const query = this.queueSearch.trim().toLowerCase();
     return this.worklist.filter((item) =>
       (!this.contextPatientId || item.patient_id === this.contextPatientId) &&
+      this.matchesQueueStatus(item.status) &&
       (!query ||
       [
         item.visit_number,
@@ -329,11 +369,22 @@ export class RadiologyOverviewComponent {
     }
   }
 
+  printEnvelopeLabel(): void {
+    if (!this.selectedItem) return;
+    printRadiologyEnvelopeLabel({
+      patientNumber: this.selectedItem.patient_number,
+      patientName: this.selectedItem.patient_name,
+      visitNumber: this.selectedItem.visit_number,
+      studyName: this.selectedItem.item_name,
+      reportNumber: `RAD-${this.selectedItem.order_id.slice(0, 8).toUpperCase()}`,
+    });
+  }
+
   get canPrintReport(): boolean {
     if (!this.selectedItem) {
       return false;
     }
-    return ['report_completed', 'verified', 'completed'].includes(this.selectedItem.status) && Boolean((this.reportFindings || this.selectedItem.result_text || '').trim());
+    return this.selectedItem.report_release_allowed === true && ['report_completed', 'verified', 'completed'].includes(this.selectedItem.status) && Boolean((this.reportFindings || this.selectedItem.result_text || '').trim());
   }
 
   get summaryCards(): { label: string; value: number }[] {

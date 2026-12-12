@@ -1,0 +1,36 @@
+<section class="workspace-shell category-settings-page">
+  <section class="page-card module-hero">
+    <div class="hero-row">
+      <div>
+        <div class="hero-kicker">Administration Settings</div>
+        <h1 class="page-title">Doctor Category Settings</h1>
+        <div class="page-subtitle">Maintain the doctor speciality catalog used by Add Doctor.</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="page-card category-card">
+    <h2 class="section-title">Add Doctor Category</h2>
+    <p class="page-subtitle">Category code is generated automatically from the category name.</p>
+    <form class="category-form" [formGroup]="form" (ngSubmit)="createCategory()">
+      <label class="field"><span>Category / Specialty</span><input type="text" formControlName="name" placeholder="Category name" /></label>
+      <label class="field"><span>Description</span><input type="text" formControlName="description" placeholder="Optional description" /></label>
+      <button class="primary-btn" type="submit" [disabled]="saving">{{ saving ? 'Saving...' : 'Create Category' }}</button>
+    </form>
+  </section>
+
+  <section class="page-card">
+    <h2 class="section-title">Doctor Categories</h2>
+    <div class="table-shell">
+      <table class="settings-table">
+        <thead><tr><th>Code</th><th>Category</th><th>Description</th><th>Status</th></tr></thead>
+        <tbody>
+          @for (category of categories; track category.id) {
+            <tr><td><strong>{{ category.code }}</strong></td><td>{{ category.name }}</td><td>{{ category.description || '-' }}</td><td>{{ category.is_active ? 'Active' : 'Inactive' }}</td></tr>
+          }
+        </tbody>
+      </table>
+      @if (!categories.length) { <p class="empty-state">No doctor categories have been created yet.</p> }
+    </div>
+  </section>
+</section>

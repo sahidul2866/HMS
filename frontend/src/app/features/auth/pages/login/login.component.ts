@@ -2,7 +2,6 @@ import { CommonModule } from '@angular/common';
 import { Component, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { filter } from 'rxjs';
 
 import { AuthService } from '../../../../core/services/auth.service';
 import { NotificationService } from '../../../../core/services/notification.service';
@@ -25,9 +24,7 @@ export class LoginComponent {
   errorMessage = '';
   loading = false;
   showPassword = false;
-  resetRequired = false;
-  resetLoading = false;
-  resetMessage = '';
+  resetRequired = !!this.sessionService.snapshot.user?.must_reset_password;
 
   readonly form = this.fb.nonNullable.group({
     username_or_email: ['superadmin', [Validators.required]],
@@ -38,18 +35,6 @@ export class LoginComponent {
     current_password: ['', [Validators.required, Validators.minLength(8)]],
     new_password: ['', [Validators.required, Validators.minLength(8)]],
   });
-
-  constructor() {
-    this.sessionService.state$
-      .pipe(filter((state) => state.initialized && state.authenticated))
-      .subscribe(() => {
-        void this.redirectFromLogin(this.sessionService.getLandingRoute());
-      });
-
-    if (this.sessionService.snapshot.authenticated) {
-      void this.redirectFromLogin(this.sessionService.getLandingRoute());
-    }
-  }
 
   togglePasswordVisibility(): void {
     this.showPassword = !this.showPassword;
@@ -62,17 +47,17 @@ export class LoginComponent {
 
     this.errorMessage = '';
     this.loading = true;
-    this.authService.login(this.form.getRawValue().username_or_email, this.form.getRawValue().password).subscribe({
+    const { username_or_email, password } = this.form.getRawValue();
+    this.authService.login(username_or_email, password).subscribe({
       next: (user) => {
-        this.loading = false;
         if (user.must_reset_password) {
+          this.loading = false;
           this.resetRequired = true;
-          this.resetForm.patchValue({ current_password: this.form.getRawValue().password, new_password: '' });
+          this.resetForm.patchValue({ current_password: password });
           this.notificationService.warning('Reset your temporary password before continuing.');
           return;
         }
-        this.notificationService.success('Login successful.');
-        void this.redirectFromLogin(this.authService.getLandingRoute(user));
+        void this.openWorkspace('Login successful.');
       },
       error: (error) => {
         this.loading = false;
@@ -82,32 +67,31 @@ export class LoginComponent {
   }
 
   submitReset(): void {
-    if (this.resetForm.invalid || this.resetLoading) {
+    if (this.resetForm.invalid || this.loading) {
       return;
     }
-    this.resetLoading = true;
-    this.resetMessage = '';
+    this.loading = true;
+    this.errorMessage = '';
     this.authService.resetPassword(this.resetForm.getRawValue()).subscribe({
       next: () => {
-        this.resetLoading = false;
-        this.notificationService.success('Password updated.');
-        void this.redirectFromLogin(this.sessionService.getLandingRoute());
+        this.resetRequired = false;
+        void this.openWorkspace('Password updated.');
       },
       error: (error) => {
-        this.resetLoading = false;
-        this.resetMessage = error.message ?? 'Unable to update password';
+        this.loading = false;
+        this.errorMessage = error.message ?? 'Unable to update password';
       },
     });
   }
 
-  private async redirectFromLogin(route: string): Promise<void> {
-    if (!route || !this.router.url.startsWith('/auth/login')) {
-      return;
+  private async openWorkspace(successMessage: string): Promise<void> {
+    const opened = await this.router.navigateByUrl(this.sessionService.getLandingRoute(), { replaceUrl: true })
+      .catch(() => false);
+    this.loading = false;
+    if (opened) {
+      this.notificationService.success(successMessage);
+    } else {
+      this.errorMessage = 'Your workspace could not open. Reload this page to try again.';
     }
-    const navigated = await this.router.navigateByUrl(route);
-    if (navigated) {
-      return;
-    }
-    window.location.hash = `#${route.startsWith('/') ? route : `/${route}`}`;
   }
 }

@@ -32,7 +32,7 @@ export const offlineInterceptor: HttpInterceptorFn = (request, next) => {
   if (request.url.includes('/queue/speech') || !request.url.startsWith(`${runtimeConfig.apiBaseUrl}/`) || /\/(auth|patient-auth)\//.test(request.url)) {
     return next(request);
   }
-  const cacheable = !/\/(queue|outpatient)\/|\/appointments\/doctor-slots/.test(request.url) && request.method === 'GET' && request.responseType === 'json' && session.snapshot.authenticated;
+  const cacheable = !/\/queue\/|\/appointments\/doctor-slots/.test(request.url) && request.method === 'GET' && request.responseType === 'json' && session.snapshot.authenticated;
   const generation = cache.generation;
   const key = `${session.snapshot.user?.principal_type}:${session.snapshot.user?.id}:${request.urlWithParams}`;
   const cached = cacheable ? cache.entries.get(key) : undefined;

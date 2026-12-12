@@ -12,6 +12,7 @@ from app.schemas.patient import PatientRead
 class VisitType(str, Enum):
     NEW = "new"
     FOLLOW_UP = "follow_up"
+    REPORT_REVIEW = "report_review"
 
 
 class OPDVisitCreate(BaseModel):
@@ -28,12 +29,10 @@ class OPDVisitCreate(BaseModel):
 
 
 class OPDVisitConsultationUpdate(BaseModel):
-    expected_version: int | None = Field(default=None, ge=0)
-    prescription_data: dict[str, Any] | None = None
-    prescription_template_id: UUID | None = None
     chief_complaint: str | None = None
     history_of_present_illness: str | None = None
     past_history: str | None = None
+    allergy: str | None = None
     vital_signs: str | None = None
     examination_note: str | None = None
     provisional_diagnosis: str | None = None
@@ -70,14 +69,12 @@ class OPDVisitStatusUpdate(BaseModel):
 
 
 class OPDVisitOrderCreate(BaseModel):
-    prescription_detail: dict[str, Any] | None = None
-    request_key: str | None = Field(default=None, min_length=8, max_length=100)
     order_type: str = Field(pattern="^(prescription|investigation|procedure)$")
     service_area: str | None = Field(default=None, pattern="^(pharmacy|laboratory|radiology)$")
     item_name: str = Field(min_length=2, max_length=180)
     room_number: str | None = Field(default=None, max_length=60)
     instructions: str | None = None
-    quantity: Decimal = Field(default=Decimal("1"), ge=0.01, decimal_places=2)
+    quantity: Decimal = Field(default=Decimal("1"), ge=0.01)
 
     @model_validator(mode="after")
     def validate_service_area(self) -> "OPDVisitOrderCreate":
@@ -93,19 +90,17 @@ class OPDVisitOrderCreate(BaseModel):
 
 
 class OPDVisitOrderUpdate(BaseModel):
-    expected_version: int | None = Field(default=None, ge=0)
     service_area: str | None = Field(default=None, pattern="^(pharmacy|laboratory|radiology)$")
     item_name: str | None = Field(default=None, min_length=2, max_length=180)
     room_number: str | None = Field(default=None, max_length=60)
     instructions: str | None = None
-    quantity: Decimal | None = Field(default=None, ge=0.01, decimal_places=2)
+    quantity: Decimal | None = Field(default=None, ge=0.01)
     status: str | None = Field(default=None, pattern="^(pending|scheduled|collected|in_progress|completed|verified|cancelled)$")
     result_text: str | None = None
     sample_note: str | None = None
 
 
 class OPDVisitOrderRead(OPDVisitOrderCreate):
-    version: int = 0
     id: UUID
     status: str
     sample_note: str | None = None
@@ -119,12 +114,10 @@ class OPDVisitOrderRead(OPDVisitOrderCreate):
 
 
 class OPDVisitRead(OPDVisitCreate):
-    prescription_data: dict[str, Any] | None = None
-    prescription_template_id: UUID | None = None
-    clinical_version: int = 0
-    prescription_status: str = 'draft'
-    consultation_payment_source: str = 'pending'
-    signed_prescription: dict | None = None
+    source_appointment_id: UUID | None = None
+    attendance_status: str = "present"
+    billing_serial_required: bool = False
+    nursing_assessed_at: datetime | None = None
     id: UUID
     visit_number: str
     status: str
@@ -135,6 +128,7 @@ class OPDVisitRead(OPDVisitCreate):
     converted_ipd_admission_id: UUID | None = None
     history_of_present_illness: str | None = None
     past_history: str | None = None
+    allergy: str | None = None
     vital_signs: str | None = None
     examination_note: str | None = None
     provisional_diagnosis: str | None = None
@@ -152,56 +146,11 @@ class OPDVisitRead(OPDVisitCreate):
     model_config = {"from_attributes": True}
 
 
-class OPDDoctorLoad(BaseModel):
-    doctor_user_id: UUID
-    doctor_name: str
-    visits: int
-
-
-class OPDDailyCount(BaseModel):
-    day: date
-    visits: int
-
-
-class OPDLiveQueueItem(BaseModel):
-    visit_id: UUID
-    queue_number: str | None = None
-    patient_name: str
-    patient_number: str | None = None
-    doctor_name: str | None = None
-    status: str
-    payment_status: str
-    waiting_minutes: int
-    next_action: str
-
-
 class OPDSummary(BaseModel):
-    """Everything on the OPD dashboard, for one hospital day. total_visits counts every visit registered that day,
-    including cancelled ones; the money figures come from that day's non-void invoices."""
     total_visits: int
     waiting_visits: int
     in_consultation_visits: int
     completed_visits: int
-    summary_date: date | None = None
-    as_of: datetime | None = None
-    prescribed_visits: int = 0
-    cancelled_visits: int = 0
-    # Consultation billing state of the day's visits.
-    not_billed_visits: int = 0
-    paid_visits: int = 0
-    visits_with_balance: int = 0
-    gross_amount: Decimal = Decimal("0.00")
-    discount_amount: Decimal = Decimal("0.00")
-    billed_amount: Decimal = Decimal("0.00")
-    collected_amount: Decimal = Decimal("0.00")
-    outstanding_amount: Decimal = Decimal("0.00")
-    prescription_orders: int = 0
-    investigation_orders: int = 0
-    procedure_orders: int = 0
-    unassigned_visits: int = 0
-    doctor_load: list[OPDDoctorLoad] = []
-    daily_visits: list[OPDDailyCount] = []
-    live_queue: list[OPDLiveQueueItem] = []
 
 
 class ERVisitArrivalMode(str, Enum):
@@ -665,6 +614,9 @@ class IPDOrderRead(IPDOrderCreate):
     billing_status: str
     lab_order_id: UUID | None = None
     radiology_order_id: UUID | None = None
+    report_release_allowed: bool = False
+    report_release_status: str = "payment_due"
+    tentative_report_at: datetime | None = None
     discontinued_at: datetime | None = None
     cancelled_at: datetime | None = None
     ordered_by_user_id: UUID
@@ -877,6 +829,10 @@ class ClinicalInvestigationWorkItemRead(BaseModel):
     pacs_study_uid: str | None = None
     lab_order_id: UUID | None = None
     radiology_order_id: UUID | None = None
+    invoice_id: UUID | None = None
+    invoice_number: str | None = None
+    report_number: str | None = None
+    report_type: str | None = None
 
 
 class ClinicalInvestigationResultUpdate(BaseModel):
@@ -894,3 +850,33 @@ class IPDClearanceUpdate(BaseModel):
 class IPDBedStatusUpdate(BaseModel):
     status: str = Field(pattern='^(available|cleaning|maintenance|blocked)$')
     reason: str = Field(min_length=3, max_length=500)
+
+
+class OPDVisitPage(BaseModel):
+    """One server-side page of OPD visits; page_size 0 means every matching row."""
+
+    items: list[OPDVisitRead]
+    total: int
+    page: int
+    page_size: int
+
+
+class OPDPrescriptionAmendRequest(BaseModel):
+    reason: str = Field(min_length=5, max_length=500, description="Why the finalized prescription is being changed")
+
+
+class OPDPrescriptionRevisionRead(BaseModel):
+    version: int
+    status: str
+    reason: str | None = None
+    doctor_name: str | None = None
+    signed_at: datetime | None = None
+
+
+class OPDPrescriptionHistory(BaseModel):
+    finalized: bool
+    amendment_open: bool
+    amendment_reason: str | None = None
+    can_amend: bool
+    current_version: int
+    revisions: list[OPDPrescriptionRevisionRead]

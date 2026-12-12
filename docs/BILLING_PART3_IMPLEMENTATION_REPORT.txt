@@ -1,0 +1,68 @@
+﻿HMS / MediProfit — Part 3 implementation and verification
+28 November 2026 (Asia/Dhaka)
+
+Scope
+Invoice item entry, discount controls, six-method payment entry, split/partial payments, pending settlement, financial integration and Parts 1/2 regression verification. No commit, push or deployment. app-config.json remains unchanged and points to localhost:8000/api/v1. No production financial transactions were created during testing.
+
+Reported submit error and fix
+The normal database was at revision 20261125_0077 while the new code required 0078. The invoice request_id/request_hash and payment status/details/settled_at columns were absent. Applied additive migration 20261128_0078. Read-only invoice/payment model queries now succeed against the normal database. Historical amounts were not changed; existing payments default to settled. Isolated test DB also has 0078.
+Another issue found in browser testing: catalog resolution mutated invoice input before hashing, so retrying the same HTTP payload could return a changed-request conflict. The service now fingerprints the original input and resolves a deep copy. The browser invoice-plus-payment replay passes without additional transactions.
+
+Implemented behavior
+1. Catalog arrows/Enter select an item and focus quantity. Enter on valid quantity proceeds to the next row, creating one empty row if needed. Tab selection, Shift+Tab and Escape remain available. Top and bottom Add Item use the same function and reuse existing empty rows. Empty rows never enter the final payload. Suggestions now stay in document flow, avoiding overlap with the bottom action. Editing a search clears stale catalog identifiers.
+2. Equal-width percentage/BDT discount fields show the same discount. Editing either calculates the other without value-change loops; the chosen mode survives quantity changes and draft restoration. Only the selected calculation mode is submitted. Backend Decimal calculations, discount limits/reasons and audit controls remain authoritative. Subtotal display includes gross items, with discounts shown separately.
+3. Cash, Card, Mobile Banking, Bangla QR, Bank Transfer and Cheque cards support multi-selection, deselection with retained values, native keyboard activation, visible focus and checkmarks. Selected card focuses its amount. Pay remaining amount subtracts previous payments, other entries and existing pending amounts.
+4. Cash tender is distinct from invoice payment; change is shown. Non-cash entries require transaction proof and an explicit verification checkbox to settle. Mobile providers come from payment options. Transfers require an active configured branch account. Cheques require bank, number and date and remain pending until verified clearance.
+5. Initial invoice and manual payment batch post atomically. Later batches collect due on the same invoice. Summaries show current/previous/cumulative payments, pending amounts, outstanding balance and projected status. Returning to item editing retains payment selection. Inputs do not implicitly post payments on Enter.
+6. UUID request keys and hashes prevent altered retries, duplicate invoices and duplicate batch members. Keys survive page reload in session storage. Branch/invoice/advisory locks serialize balance updates and reference checks. Stable per-batch member keys prevent repeated transactions. Changed details with a previously successful key return 409 rather than charge again.
+7. Settlement recomputes paid balance from settled transactions minus refunds. Pending amounts reserve outstanding balance but do not count as paid. Pending transactions can be confirmed or marked failed with an audited reason. Settlement time is recorded. Closed invoices, excessive/invalid amounts and refunds against pending payments are rejected.
+8. Reporting/accounting queries, cashier cash handover, patient history/portal receipts, appointment receipts and staff-bot financial aggregates exclude pending/failed payments. Cash reconciliation only includes actual cash. Print records include payment status, methods, providers, references and amounts; existing barcode and patient/office copy layout retained. Receipt-level refunds remain linked to their original transactions.
+9. OPD serial eligibility remains FULL consultation payment. Pending and partial payments do not release a serial. Existing physical check-in and nursing flow remains intact.
+
+API and database
+Extended POST /api/v1/billing/invoices: optional request_id and initial_payments (up to six).
+POST /api/v1/billing/invoices/{id}/payment-batches: request_id plus one to six payments; existing collection permission.
+PUT /api/v1/billing/invoices/{id}/payments/{payment_id}/status: settled/failed and reason; existing collection permission.
+GET /api/v1/billing/payment-options: active scoped bank account identifiers/names and mobile providers.
+Existing single-payment route retained for compatibility; historical clients retain their manual settled semantics. New UI explicitly sends pending/settled. New cheque/QR requests default pending if status omitted.
+Migration 0078 adds nullable unique request keys and hashes on invoices/payments, status default settled, JSON method details and settlement timestamp on existing payment table.
+
+Primary Part 3 files
+backend/alembic/versions/20261128_0078_split_payments.py
+backend/app/models/billing.py
+backend/app/schemas/billing.py
+backend/app/modules/billing/{service.py,router.py,split_payments.py,operations.py}
+backend/app/modules/accounting/service.py
+backend/app/modules/reporting/repository.py
+backend/app/modules/patients/service.py
+backend/app/modules/appointments/journey.py
+backend/app/modules/staff_bot/service.py
+backend/tests/test_split_payments.py
+frontend/src/app/features/billing/components/split-payment.component.{ts,html,scss}
+frontend/src/app/features/billing/pages/billing-create/billing-create.component.{ts,html,scss}
+frontend/src/app/features/billing/pages/billing-desk/billing-desk.component.{ts,html}
+frontend/src/app/features/billing/models/billing.models.ts
+frontend/src/app/features/billing/services/billing.service.ts
+frontend/src/app/core/services/keyboard-workflow.service.ts
+frontend/scripts/test-split-payments.cjs
+frontend/scripts/test-appointment-journey.cjs (selectors updated for payment cards)
+Earlier uncommitted Part 1/2 changes are preserved; the git working tree intentionally includes those files too.
+
+Verification
+All financial test writes used hms_intake_test, with isolated PostgreSQL schemas for backend tests and dedicated browser accounts. No actual gateway calls.
+- 49 backend tests passed: split payments, patient intake, appointment journey, billing operations.
+- 30 backend tests passed in a separate run: split payments plus existing Bangladesh billing/discount cases. These runs overlap; do not sum their counts.
+- Additional focused patient receipt/report/cash/serial test passed after adding assertions on clinical history.
+- Final split-payment suite: 11 passed, including configured bank validation, pending refund rejection, closed invoice rejection, actual concurrent retry and pending cheque validation. Concurrent-test fixture uses its own disposable test schema so committed race-test data cannot contaminate other tests.
+- Actual Chrome/Playwright split payment flow: 14 checks passed, including keyboard item entry, both Add buttons, synchronized discounts, six cards, 400 cash/card payment, initial retry, partial cash/mobile plus subsequent QR, pending cheque clearance, print breakdown and desktop/tablet/mobile layout. No JavaScript errors.
+- Appointment journey browser regression: 13 checks passed, including bilingual slip, barcode, downloaded/printed slip, partial/full payment serial gating, check-in/nursing and patient portal ownership.
+- Patient intake browser regression: 13 checks passed, including family selection, Bangla names, age/DOB checks, network lookup recovery and OPD continuation. An earlier parallel run timed out; standalone rerun passed.
+- Angular build passed using node node_modules/@angular/cli/bin/ng.js build. Existing jsbarcode CommonJS optimization warning remains.
+- git diff --check passed; frontend app-config.json has no diff.
+Artifacts: frontend/test-results/split/results.json, payment-390.png, payment-768.png, payment-1440.png, invoice-preview.png; frontend/test-results/journey/results.json; frontend/test-results/intake/results.json.
+
+Limits and operational notes
+Payments are authorized manual records. No live merchant QR/gateway credentials, bank statement integration or automated cheque clearing is configured. The UI does not fabricate a QR or treat an unverified electronic payment as settled. Staff must verify the actual transaction before checking funds received/cleared. Bank Transfer needs an existing active account in Accounting.
+Print preview and generated printable HTML were checked; no physical printer or actual payment device was used. The prior two-copy patient/office print format is preserved.
+Retry keys prevent duplication for the same request. A changed successful request with the same key is deliberately rejected and should be reviewed against the existing invoice; it is not silently treated as a fresh charge.
+Normal database migration was applied and read-only model queries verified. Successful submit/settlement tests were performed only in the isolated database, not on a real patient invoice.

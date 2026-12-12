@@ -2,13 +2,14 @@ from __future__ import annotations
 
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.exceptions import AppException
+from app.core.config import get_settings
 from app.models.encounter import DoctorOPDSchedule, DoctorSlotBooking, OPDVisit
 from app.models.laboratory import LabOrder, LabOrderItem
 from app.models.patient import Patient
@@ -127,8 +128,10 @@ class TelemedicineService:
             queue_number=self._next_queue(appointment_at.date(), payload.doctor_user_id),
             estimated_wait_minutes=0,
             status="payment_pending" if payload.payment_status in {"pending", "unpaid"} and payload.consultation_fee > 0 else "scheduled",
-            video_provider="placeholder",
-            meeting_id=self._next_number("ROOM", TelemedicineAppointment.meeting_id),
+            video_provider=get_settings().telemedicine_video_provider,
+            # Use an opaque room identifier so a public meeting URL cannot be
+            # enumerated by date and sequence number.
+            meeting_id=f"{self._next_number('ROOM', TelemedicineAppointment.meeting_id)}-{uuid4().hex}",
             join_url="",
             doctor_join_url="",
             booked_by_user_id=actor.id,
@@ -138,8 +141,7 @@ class TelemedicineService:
             created_by=actor.id,
             updated_by=actor.id,
         )
-        item.join_url = f"/telemedicine/consultation/{item.meeting_id}/patient"
-        item.doctor_join_url = f"/telemedicine/consultation/{item.meeting_id}/doctor"
+        item.join_url, item.doctor_join_url = self._video_urls(item.meeting_id)
         self.db.add(item)
         self.db.flush()
         self._create_slot_booking(item, appointment_at, actor)
@@ -396,6 +398,15 @@ class TelemedicineService:
             rows = [{"number": c.telemedicine_appointment.telemedicine_number if c.telemedicine_appointment else None, "patient": self._patient_name(c.patient), "doctor": c.doctor.full_name if c.doctor else None, "status": c.status, "prescription_status": c.prescription_status, "follow_up_date": c.follow_up_date.isoformat() if c.follow_up_date else None} for c in consultations]
             totals = {"consultations": len(rows), "completed": len([r for r in rows if r["status"] == "completed"]), "follow_ups": len([r for r in rows if r["follow_up_date"]])}
         return TelemedicineReportRead(report_type=report_type, filters=filters, rows=rows, totals=totals)
+
+    @staticmethod
+    def _video_urls(meeting_id: str | None) -> tuple[str, str]:
+        settings = get_settings()
+        if settings.telemedicine_video_provider == "jitsi":
+            room = f"ddt-hms-{meeting_id}"
+            url = f"{settings.telemedicine_video_base_url}/{room}"
+            return url, url
+        raise AppException(503, "telemedicine_provider_unavailable", "The configured telemedicine video provider is not available")
 
     def _get_appointment(self, appointment_id: UUID) -> TelemedicineAppointment:
         item = self.db.scalar(select(TelemedicineAppointment).options(joinedload(TelemedicineAppointment.patient), joinedload(TelemedicineAppointment.doctor)).where(TelemedicineAppointment.id == appointment_id))

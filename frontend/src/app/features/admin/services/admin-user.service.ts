@@ -4,7 +4,7 @@ import { Observable, tap } from 'rxjs';
 import { ApiCacheService } from '../../../core/services/api-cache.service';
 import { ApiBaseService } from '../../../core/services/api-base.service';
 import { DataSyncService } from '../../../core/services/data-sync.service';
-import { AdminUser, CreatePatientPortalAccountPayload, CreateUserPayload, EffectiveAccess, ScopeAssignment, ScopeAssignmentPayload, UpdateUserOPDSettingsPayload } from '../models/admin.models';
+import { AdminUser, CreateDepartmentPayload, CreateDoctorCategoryPayload, CreateDoctorRoomPayload, CreatePatientPortalAccountPayload, CreateUserPayload, DepartmentOption, DoctorCategoryOption, DoctorRoomOption, EffectiveAccess, ScopeAssignment, ScopeAssignmentPayload, UpdateUserOPDSettingsPayload } from '../models/admin.models';
 
 @Injectable({ providedIn: 'root' })
 export class AdminUserService extends ApiBaseService {
@@ -17,6 +17,35 @@ export class AdminUserService extends ApiBaseService {
 
   listDoctors(): Observable<AdminUser[]> {
     return this.cache.get('admin:doctors', () => this.http.get<AdminUser[]>(this.url('/users/doctors')));
+  }
+
+  listDepartments(forceRefresh = false): Observable<DepartmentOption[]> {
+    if (forceRefresh) {
+      this.cache.clear('admin:departments');
+    }
+    return this.cache.get('admin:departments', () => this.http.get<DepartmentOption[]>(this.url('/departments')));
+  }
+
+  createDepartment(payload: CreateDepartmentPayload): Observable<DepartmentOption> {
+    return this.http.post<DepartmentOption>(this.url('/departments'), payload).pipe(tap(() => this.clearCache()));
+  }
+
+  listDoctorCategories(forceRefresh = false): Observable<DoctorCategoryOption[]> {
+    if (forceRefresh) this.cache.clear('admin:doctor-categories');
+    return this.cache.get('admin:doctor-categories', () => this.http.get<DoctorCategoryOption[]>(this.url('/departments/doctor-categories')));
+  }
+
+  createDoctorCategory(payload: CreateDoctorCategoryPayload): Observable<DoctorCategoryOption> {
+    return this.http.post<DoctorCategoryOption>(this.url('/departments/doctor-categories'), payload).pipe(tap(() => this.clearCache()));
+  }
+
+  listDoctorRooms(forceRefresh = false): Observable<DoctorRoomOption[]> {
+    if (forceRefresh) this.cache.clear('admin:doctor-rooms');
+    return this.cache.get('admin:doctor-rooms', () => this.http.get<DoctorRoomOption[]>(this.url('/departments/doctor-rooms')));
+  }
+
+  createDoctorRoom(payload: CreateDoctorRoomPayload): Observable<DoctorRoomOption> {
+    return this.http.post<DoctorRoomOption>(this.url('/departments/doctor-rooms'), payload).pipe(tap(() => this.clearCache()));
   }
 
   create(payload: CreateUserPayload): Observable<AdminUser> {

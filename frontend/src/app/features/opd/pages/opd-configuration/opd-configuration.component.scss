@@ -1,0 +1,30 @@
+.opd-configuration-shell {
+  display: grid;
+  gap: 1rem;
+}
+
+.section-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.5rem;
+  border: 1px solid var(--border-color, #d8e2ec);
+  border-radius: 14px;
+  background: var(--surface, #ffffff);
+}
+
+.section-tabs button {
+  border: 0;
+  border-radius: 10px;
+  padding: 0.7rem 1rem;
+  color: var(--text-muted, #5d6b7a);
+  background: transparent;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.section-tabs button.active {
+  color: #ffffff;
+  background: var(--primary, #1456d9);
+}

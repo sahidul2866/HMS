@@ -4,10 +4,12 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.dependencies.auth import get_current_user
+from app.dependencies.auth import get_current_user, get_request_context
 from app.dependencies.permissions import require_any_permissions
 from app.modules.configuration.service import ConfigurationService
 from app.schemas.configuration import ConfigurationProfileCreate, ConfigurationProfileRead, ConfigurationProfileUpdate, ConfigurationWorkspaceRead
+from app.modules.configuration.module_service import ModuleRegistryService
+from app.schemas.module_registry import ModuleActivationRequest, ModuleAvailabilityRead, ModuleRegistryRead
 
 router = APIRouter(prefix="/configuration", tags=["configuration"])
 
@@ -42,20 +44,21 @@ def delete_profile(profile_id: str, user=Depends(get_current_user), db: Session 
     return {"success": True}
 
 
-@router.post('/prescription-presets',dependencies=[Depends(require_any_permissions('settings.configuration.manage','opd.settings.manage'))])
-def install_prescription_presets(user=Depends(get_current_user),db:Session=Depends(get_db)):
-    from app.modules.configuration.prescription_presets import install_presets
-    return {'profile_ids':install_presets(db,user)}
+@router.get("/modules/availability", response_model=list[ModuleAvailabilityRead])
+def module_availability(user=Depends(get_current_user), db: Session = Depends(get_db)) -> list[ModuleAvailabilityRead]:
+    return ModuleRegistryService(db).availability(user)
 
 
-@router.get('/profiles/{profile_id}/versions',dependencies=[Depends(require_any_permissions('settings.configuration.manage','opd.settings.manage'))])
-def configuration_versions(profile_id:str,user=Depends(get_current_user),db:Session=Depends(get_db)):
-    from uuid import UUID
-    from sqlalchemy import select
-    from app.models.configuration import ConfigurationProfile
-    from app.models.prescription import ConfigurationProfileVersion
-    from app.core.exceptions import AppException
-    row=db.get(ConfigurationProfile,UUID(profile_id))
-    if not row or (user.branch_id and row.branch_id not in {None,user.branch_id}):raise AppException(404,'configuration_not_found','Profile not found')
-    ConfigurationService(db)._assert_profile_type_allowed(user,row.profile_type)
-    return [{'version':r.version,'snapshot':r.snapshot,'created_at':r.created_at} for r in db.scalars(select(ConfigurationProfileVersion).where(ConfigurationProfileVersion.profile_id==row.id).order_by(ConfigurationProfileVersion.version))]
+@router.get("/modules", response_model=list[ModuleRegistryRead], dependencies=[Depends(require_any_permissions("settings.configuration.manage"))])
+def list_modules(user=Depends(get_current_user), db: Session = Depends(get_db)) -> list[ModuleRegistryRead]:
+    return ModuleRegistryService(db).list_modules(user)
+
+
+@router.post("/modules/{module_code}/request", response_model=ModuleRegistryRead, dependencies=[Depends(require_any_permissions("settings.configuration.manage"))])
+def request_module(module_code: str, payload: ModuleActivationRequest, context=Depends(get_request_context), user=Depends(get_current_user), db: Session = Depends(get_db)) -> ModuleRegistryRead:
+    return ModuleRegistryService(db).request(module_code, payload.enabled, payload.reason, user, context)
+
+
+@router.post("/modules/{module_code}/approve", response_model=ModuleRegistryRead, dependencies=[Depends(require_any_permissions("settings.configuration.manage"))])
+def approve_module(module_code: str, context=Depends(get_request_context), user=Depends(get_current_user), db: Session = Depends(get_db)) -> ModuleRegistryRead:
+    return ModuleRegistryService(db).approve(module_code, user, context)

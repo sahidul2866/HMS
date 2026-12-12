@@ -25,8 +25,16 @@ export class RadiologyServiceApi extends ApiBaseService {
     return this.cache.get('radiology:summary', () => this.http.get<RadiologySummary>(this.url('/radiology/summary')));
   }
 
-  listWorklist(): Observable<InvestigationWorkItem[]> {
-    return this.cache.get('radiology:worklist', () => this.http.get<InvestigationWorkItem[]>(this.url('/radiology/worklist')));
+  /** Unfinished orders plus the newest finished ones; `q` searches older orders on the server. */
+  listWorklist(filters: { q?: string; status?: string; patient_id?: string } = {}): Observable<InvestigationWorkItem[]> {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(filters)) if (value) params.set(key, value);
+    const query = params.toString() ? `?${params.toString()}` : '';
+    return this.cache.get(`radiology:worklist${query}`, () => this.http.get<InvestigationWorkItem[]>(this.url(`/radiology/worklist${query}`)));
+  }
+
+  getWorklistItem(orderId: string): Observable<InvestigationWorkItem> {
+    return this.http.get<InvestigationWorkItem>(this.url(`/radiology/worklist/${orderId}`));
   }
 
   updateResult(orderId: string, payload: InvestigationResultPayload): Observable<InvestigationWorkItem> {

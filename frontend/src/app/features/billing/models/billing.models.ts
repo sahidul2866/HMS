@@ -15,6 +15,7 @@ export interface BillingService {
   doctor_share_percentage: string;
   max_discount_percentage?: string | null;
   max_discount_amount?: string | null;
+  discount_allowed?: boolean;
   room_number?: string | null;
   is_active: boolean;
 }
@@ -29,6 +30,7 @@ export interface CreateBillingServicePayload {
   doctor_share_percentage: number;
   max_discount_percentage?: number | null;
   max_discount_amount?: number | null;
+  discount_allowed?: boolean;
   room_number?: string | null;
 }
 
@@ -36,6 +38,7 @@ export interface UpdateBillingServiceControlsPayload {
   billing_type_id?: string | null;
   max_discount_percentage?: number | null;
   max_discount_amount?: number | null;
+  discount_allowed?: boolean;
   doctor_share_percentage: number;
   room_number?: string | null;
   is_active?: boolean | null;
@@ -80,6 +83,8 @@ export interface BillingInvoiceItemPayload {
 }
 
 export interface CreateBillingInvoicePayload {
+  request_id?: string;
+  initial_payments?: import("../components/split-payment.component").PaymentEntry[];
   billing_type_id?: string | null;
   discount_reason?: string | null;
   branch_id?: string | null;
@@ -116,6 +121,8 @@ export interface BillingSettings {
 }
 
 export interface BillingPayment {
+  status?: string;
+  payment_details?: Record<string,unknown> | null;
   id: string;
   invoice_id: string;
   patient_id: string;
@@ -289,6 +296,9 @@ export interface BillingInvoiceSticker {
 }
 
 export interface BillingInvoiceFilters {
+  referral_name?: string;
+  limit?: number;
+  offset?: number;
   q?: string;
   internal_referral_user_id?: string;
   status?: string;
@@ -352,5 +362,8 @@ export interface BillingDraft {
   prior_billed_amount: string;
   prior_paid_amount: string;
   prior_due_amount: string;
+  source_reference?: string | null;
+  doctor_name?: string | null;
+  visit_date?: string | null;
   items: BillingDraftItem[];
 }

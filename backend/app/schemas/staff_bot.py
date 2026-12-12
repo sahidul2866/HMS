@@ -38,6 +38,7 @@ class StaffBotDetailRow(BaseModel):
 
 
 class StaffBotResponse(BaseModel):
+    appointment_id: UUID | None = None
     conversation_id: UUID
     message: str
     intent: str = "unknown"

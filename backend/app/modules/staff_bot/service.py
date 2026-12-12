@@ -21,6 +21,7 @@ from app.models.laboratory import LabOrder
 from app.models.patient import Patient
 from app.models.pharmacy import PharmacyMedicine, PharmacyPurchase
 from app.models.radiology import RadiologyOrder
+from app.models.hr import HRPayrollItem, HRPayrollRun
 from app.models.staff_bot import StaffBotAuditLog, StaffBotConversation, StaffBotMessage, StaffBotSetting
 from app.models.user import User
 from app.modules.appointments.service import AppointmentsService
@@ -464,7 +465,7 @@ class StaffBotService:
         if intent == "radiology_pending":
             return self._radiology_pending_summary(actor, conversation)
         if intent == "payroll_exceptions":
-            return self._payroll_exception_stub(actor, conversation)
+            return self._payroll_exception_summary(actor, conversation)
         if intent == "general_health_guidance":
             # Intentionally no DB lookup; prefer Gemini for explanation.
             return None
@@ -756,16 +757,62 @@ class StaffBotService:
             quick_replies=["Check pending PACS uploads", "Review verification checklist"],
         )
 
-    def _payroll_exception_stub(self, actor: User, conversation: StaffBotConversation) -> StaffBotResponse:
+    def _payroll_exception_summary(self, actor: User, conversation: StaffBotConversation) -> StaffBotResponse:
+        context = conversation.context or {}
+        filters = context.get("filters") if isinstance(context.get("filters"), dict) else {}
+        payroll_month = context.get("payroll_month") or filters.get("payroll_month") or date.today().strftime("%Y-%m")
+        runs = list(
+            self.db.scalars(
+                select(HRPayrollRun)
+                .where(HRPayrollRun.branch_id == actor.branch_id, HRPayrollRun.payroll_month == payroll_month)
+                .order_by(HRPayrollRun.created_at.desc())
+                .limit(10)
+            )
+        )
+        if not runs:
+            return StaffBotResponse(
+                conversation_id=conversation.id,
+                message=f"No payroll run is available for {payroll_month} in your branch.",
+                intent="payroll_exceptions",
+                source_module="Payroll Module",
+                used_database=True,
+                details=[StaffBotDetailRow(label="Payroll month", value=payroll_month), StaffBotDetailRow(label="Runs found", value="0")],
+                next_action="Open HR Payroll and calculate the month before reviewing exceptions.",
+                quick_replies=["Show salary processing status", "Check payroll approval checklist"],
+            )
+
+        pending_approval = sum(1 for run in runs if run.status in {"draft", "calculated", "reviewed"})
+        latest = runs[0]
+        items = list(self.db.scalars(select(HRPayrollItem).where(HRPayrollItem.payroll_run_id == latest.id)))
+        negative_net = sum(1 for item in items if item.net_salary is not None and item.net_salary < 0)
+        excessive_deductions = sum(
+            1 for item in items
+            if item.total_deductions is not None and item.gross_salary is not None and item.total_deductions > item.gross_salary
+        )
+        unpaid_after_paid = sum(1 for item in items if latest.status in {"paid", "locked"} and item.payment_status != "paid")
+        exception_count = pending_approval + negative_net + excessive_deductions + unpaid_after_paid
+        message = (
+            f"Payroll review for {payroll_month}: {exception_count} exception(s) found. "
+            f"Latest run is {latest.status} with {len(items)} employee item(s)."
+        )
+        details = [
+            StaffBotDetailRow(label="Payroll month", value=payroll_month),
+            StaffBotDetailRow(label="Latest run status", value=str(latest.status)),
+            StaffBotDetailRow(label="Employee items", value=str(len(items))),
+            StaffBotDetailRow(label="Pending approval", value=str(pending_approval)),
+            StaffBotDetailRow(label="Negative net salary", value=str(negative_net)),
+            StaffBotDetailRow(label="Deductions above gross", value=str(excessive_deductions)),
+            StaffBotDetailRow(label="Unpaid after paid run", value=str(unpaid_after_paid)),
+        ]
         return StaffBotResponse(
             conversation_id=conversation.id,
-            message="Payroll exception review is available from HR payroll data. I can summarize runs, approvals, and deduction issues when payroll records are selected.",
+            message=message,
             intent="payroll_exceptions",
             source_module="Payroll Module",
             used_database=True,
             used_gemini=False,
-            details=[],
-            next_action="Open HR Payroll and select a payroll run for record-specific review.",
+            details=details,
+            next_action="Open HR Payroll to review and approve the flagged run or correct item-level deductions.",
             quick_replies=["Show salary processing status", "Check payroll approval checklist"],
         )
 
@@ -1032,7 +1079,7 @@ class StaffBotService:
             stmt = stmt.where(BillingInvoice.branch_id == branch_id)
         count = int(self.db.scalar(stmt) or 0)
 
-        collected_stmt = select(func.coalesce(func.sum(BillingPayment.amount), 0)).where(cast(BillingPayment.received_at, Date) == today)
+        collected_stmt = select(func.coalesce(func.sum(BillingPayment.amount), 0)).where(BillingPayment.status == "settled", cast(BillingPayment.received_at, Date) == today)
         if branch_id:
             collected_stmt = collected_stmt.where(BillingPayment.branch_id == branch_id)
         collected = float(self.db.scalar(collected_stmt) or 0)
@@ -1091,7 +1138,7 @@ class StaffBotService:
         opd_stmt = select(func.count(OPDVisit.id)).where(OPDVisit.visit_date == today)
         apt_stmt = select(func.count(Appointment.id)).where(cast(Appointment.appointment_at, Date) == today)
         due_stmt = select(func.coalesce(func.sum(BillingInvoice.due_amount), 0)).where(BillingInvoice.status == "posted")
-        collection_stmt = select(func.coalesce(func.sum(BillingPayment.amount), 0)).where(cast(BillingPayment.received_at, Date) == today)
+        collection_stmt = select(func.coalesce(func.sum(BillingPayment.amount), 0)).where(BillingPayment.status == "settled", cast(BillingPayment.received_at, Date) == today)
         occupied_stmt = select(func.count(IPDBed.id)).where(IPDBed.status.in_(["occupied", "booked"]))
         bed_total_stmt = select(func.count(IPDBed.id))
         low_stock_stmt = select(func.count(PharmacyMedicine.id)).where(PharmacyMedicine.stock_quantity <= PharmacyMedicine.reorder_level)
@@ -1154,7 +1201,7 @@ class StaffBotService:
             BillingInvoice.status == "posted",
             cast(BillingInvoice.created_at, Date) >= start_date,
         )
-        collected_stmt = select(func.coalesce(func.sum(BillingPayment.amount), 0)).where(cast(BillingPayment.received_at, Date) >= start_date)
+        collected_stmt = select(func.coalesce(func.sum(BillingPayment.amount), 0)).where(BillingPayment.status == "settled", cast(BillingPayment.received_at, Date) >= start_date)
         due_stmt = select(func.coalesce(func.sum(BillingInvoice.due_amount), 0)).where(BillingInvoice.status == "posted")
         if actor.branch_id:
             billed_stmt = billed_stmt.where(BillingInvoice.branch_id == actor.branch_id)
@@ -1265,6 +1312,7 @@ class StaffBotService:
         self.db.commit()
         return StaffBotResponse(
             conversation_id=conversation.id,
+            appointment_id=created.id,
             message=f"OPD appointment booked successfully. {created.appointment_number} at {created.appointment_at.isoformat()} with {created.doctor_name}.",
             intent="opd_booking",
             source_module="Appointment / OPD Module",
@@ -1276,7 +1324,7 @@ class StaffBotService:
                 StaffBotDetailRow(label="Doctor", value=created.doctor_name),
                 StaffBotDetailRow(label="Time", value=created.appointment_at.isoformat()),
             ],
-            next_action="Open Appointments list to confirm or check-in.",
+            next_action="Complete the full consultation fee payment at Billing. Booking alone does not confirm a serial. Check in on arrival, then complete nursing assessment.",
             quick_replies=["Show today's appointments", "Show OPD summary today", "Book another OPD appointment"],
         )
 

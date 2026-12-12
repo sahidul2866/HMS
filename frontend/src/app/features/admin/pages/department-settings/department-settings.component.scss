@@ -1,0 +1,69 @@
+.department-settings-page {
+  display: grid;
+  gap: 1rem;
+}
+
+.department-create-card,
+.department-form {
+  display: grid;
+  gap: 1rem;
+}
+
+.department-form {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.field {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.field--wide {
+  grid-column: 1 / -1;
+}
+
+.field span {
+  font-weight: 700;
+}
+
+.field input,
+.field textarea {
+  width: 100%;
+  padding: 0.85rem 0.95rem;
+  border-radius: 14px;
+  border: 1px solid rgba(148, 163, 184, 0.34);
+  background: #f8fafc;
+  font: inherit;
+}
+
+.department-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.table-shell {
+  overflow-x: auto;
+}
+
+.settings-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.settings-table th,
+.settings-table td {
+  padding: 0.85rem;
+  text-align: left;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.empty-state {
+  color: #64748b;
+  padding: 1rem 0;
+}
+
+@media (max-width: 720px) {
+  .department-form { grid-template-columns: 1fr; }
+  .field--wide { grid-column: auto; }
+}

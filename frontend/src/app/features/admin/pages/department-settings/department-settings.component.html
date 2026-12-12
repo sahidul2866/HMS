@@ -1,0 +1,53 @@
+<section class="workspace-shell department-settings-page">
+  <section class="page-card module-hero">
+    <div class="hero-row">
+      <div>
+        <div class="hero-kicker">Administration Settings</div>
+        <h1 class="page-title">Department Settings</h1>
+        <div class="page-subtitle">Create and maintain the department master list used by Doctor Settings, appointments, and clinical queues.</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="page-card department-create-card">
+    <div class="section-headline">
+      <div>
+        <h2 class="section-title">Add Department</h2>
+        <p class="page-subtitle">New departments will appear in the Add Doctor dropdown.</p>
+      </div>
+    </div>
+    <form class="department-form" [formGroup]="form" (ngSubmit)="createDepartment()">
+      <label class="field">
+        <span>Department Name</span>
+        <input type="text" formControlName="name" placeholder="Department name" />
+      </label>
+      <label class="field field--wide">
+        <span>Description</span>
+        <textarea rows="2" formControlName="description" placeholder="Optional description"></textarea>
+      </label>
+      <div class="department-actions field--wide">
+        <button class="primary-btn" type="submit" [disabled]="saving">{{ saving ? 'Saving...' : 'Create Department' }}</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="page-card">
+    <div class="section-headline"><h2 class="section-title">Departments</h2></div>
+    <div class="table-shell">
+      <table class="settings-table">
+        <thead><tr><th>Code</th><th>Department</th><th>Description</th><th>Status</th></tr></thead>
+        <tbody>
+          @for (department of departments; track department.id) {
+            <tr>
+              <td><strong>{{ department.code }}</strong></td>
+              <td>{{ department.name }}</td>
+              <td>{{ department.description || '-' }}</td>
+              <td><span class="status-pill" [class.active]="department.is_active">{{ department.is_active ? 'Active' : 'Inactive' }}</span></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      @if (!departments.length) { <p class="empty-state">No departments have been created yet.</p> }
+    </div>
+  </section>
+</section>

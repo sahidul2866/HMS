@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { afterNextRender, Component, ElementRef, inject, Injector, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 
@@ -27,9 +27,14 @@ export class LaboratoryOverviewComponent {
   summary: LaboratorySummary | null = null;
   worklist: InvestigationWorkItem[] = [];
   queueSearch = '';
+  queueStatus = '';
+  private readonly injector = inject(Injector);
+  @ViewChild('queueHeading') queueHeading?: ElementRef<HTMLElement>;
   sortField: WorklistSortField = 'visit_date';
   sortDirection: 'asc' | 'desc' = 'desc';
   contextPatientId = '';
+  serverSearch = '';
+  private searchTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
     this.route.queryParamMap.subscribe((params) => {
@@ -48,11 +53,32 @@ export class LaboratoryOverviewComponent {
   }
 
   loadWorklist(): void {
-    this.laboratoryService.listWorklist().subscribe((items) => (this.worklist = items));
+    const q = this.queueSearch.trim();
+    this.serverSearch = q.length >= 3 ? q : '';
+    this.laboratoryService.listWorklist({ q: this.serverSearch, patient_id: this.contextPatientId }).subscribe((items) => (this.worklist = items));
+  }
+
+  /** Debounced: searches older finished orders on the server; short text filters the loaded list only. */
+  onQueueSearchChange(): void {
+    if (this.searchTimer) clearTimeout(this.searchTimer);
+    this.searchTimer = setTimeout(() => {
+      const q = this.queueSearch.trim();
+      if ((q.length >= 3 ? q : '') !== this.serverSearch) this.loadWorklist();
+    }, 400);
   }
 
   openWorkbench(item: InvestigationWorkItem): void {
     void this.router.navigate(['/laboratory/workbench', item.order_id]);
+  }
+
+  showQueueStatus(status: string): void {
+    this.queueStatus = status;
+    this.queueSearch = '';
+    afterNextRender(() => {
+      const heading = this.queueHeading?.nativeElement;
+      heading?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      heading?.focus({ preventScroll: true });
+    }, { injector: this.injector });
   }
 
   printSticker(item: InvestigationWorkItem): void {
@@ -77,6 +103,7 @@ export class LaboratoryOverviewComponent {
     const query = this.queueSearch.trim().toLowerCase();
     return this.worklist.filter((item) =>
       (!this.contextPatientId || item.patient_id === this.contextPatientId) &&
+      (!this.queueStatus || item.status === this.queueStatus) &&
       (!query ||
       [
         item.visit_number,

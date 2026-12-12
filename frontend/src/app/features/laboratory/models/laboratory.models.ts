@@ -21,6 +21,8 @@ export interface InvestigationWorkItem {
   result_text?: string | null;
   completed_at?: string | null;
   verified_at?: string | null;
+  report_release_allowed?: boolean;
+  report_release_status?: string;
 }
 
 export interface InvestigationResultPayload {

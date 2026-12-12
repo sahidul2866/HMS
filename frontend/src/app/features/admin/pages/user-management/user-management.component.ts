@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 
 import { NotificationService } from '../../../../core/services/notification.service';
 import { Patient } from '../../../patients/models/patient.models';
@@ -27,6 +27,7 @@ export class UserManagementComponent {
   private readonly hrService = inject(HRService);
   private readonly notificationService = inject(NotificationService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
 
   users: AdminUser[] = [];
   roles: AdminRole[] = [];
@@ -61,6 +62,11 @@ export class UserManagementComponent {
     this.loadUsers();
     this.loadPatients();
     this.loadEmployees();
+    this.route.queryParamMap.subscribe((params) => {
+      if (params.get('create')?.toLowerCase() === 'doctor') {
+        this.openCreateModal('DOCTOR');
+      }
+    });
   }
 
   loadRoles(): void {
@@ -81,8 +87,11 @@ export class UserManagementComponent {
     });
   }
 
-  openCreateModal(): void {
+  openCreateModal(roleCode = ''): void {
     this.createModalOpen = true;
+    if (roleCode) {
+      this.form.patchValue({ role_code: roleCode });
+    }
   }
 
   closeCreateModal(): void {

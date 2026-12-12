@@ -45,7 +45,10 @@
       </label>
       <label class="field">
         <span>Unit Price</span>
-        <input type="number" min="0.01" step="0.01" formControlName="unit_price" />
+        <input type="number" min="0.01" max="9999999999.99" step="0.01" formControlName="unit_price" aria-describedby="service-price-error" />
+        @if (form.controls.unit_price.invalid && (form.controls.unit_price.dirty || form.controls.unit_price.touched)) {
+          <span id="service-price-error" class="error-text" role="alert">Enter a price from BDT 0.01 to 9,999,999,999.99, with at most 2 decimal places.</span>
+        }
       </label>
       <label class="field">
         <span>Doctor Share Percentage</span>
@@ -90,6 +93,7 @@
           <th class="sortable-th" (click)="toggleSort('doctor_share')">Doctor Share</th>
           <th>Max Discount %</th>
           <th>Max Discount Amt</th>
+          <th>Discount Rule</th>
           <th>Room</th>
           <th class="sortable-th" (click)="toggleSort('status')">Status</th>
           <th>Description</th>
@@ -122,6 +126,13 @@
                 <input type="number" min="0" step="0.01" [(ngModel)]="editDraft.max_discount_amount" [name]="'maxa-'+service.id" />
               } @else {
                 {{ service.max_discount_amount ? formatCurrency(service.max_discount_amount) : '-' }}
+              }
+            </td>
+            <td>
+              @if (editingServiceId === service.id) {
+                <label><input type="checkbox" [(ngModel)]="editDraft.discount_allowed" [name]="'discount-allowed-'+service.id" /> Eligible</label>
+              } @else {
+                {{ service.discount_allowed ? 'Discountable' : 'Fixed price' }}
               }
             </td>
             <td>
