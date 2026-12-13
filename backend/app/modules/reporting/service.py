@@ -16,10 +16,12 @@ from app.schemas.reporting import (
 
 class ReportingService:
     def __init__(self, db: Session) -> None:
+        self.db = db
         self.repository = ReportingRepository(db)
 
     def get_clinical_summary(self, actor: User) -> ClinicalOperationsSummaryRead:
         data = self.repository.get_clinical_summary(actor.branch_id)
+        self._filter_summary(data)
         return ClinicalOperationsSummaryRead(**data)
 
     def get_financial_summary(self, actor: User) -> FinancialSummaryRead:
@@ -32,6 +34,7 @@ class ReportingService:
 
     def get_lab_radiology_summary(self, actor: User) -> LabRadiologySummaryRead:
         data = self.repository.get_lab_radiology_summary(actor.branch_id)
+        self._filter_summary(data)
         return LabRadiologySummaryRead(**data)
 
     def get_pharmacy_summary(self, actor: User) -> PharmacySummaryRead:
@@ -65,14 +68,12 @@ class ReportingService:
             module_type=module_type,
         )
         self._apply_dashboard_permissions(actor, data)
+        self._filter_licensed_dashboard(data)
         return DashboardAnalyticsRead(**data)
 
     def _effective_permissions(self, actor: User) -> set[str]:
-        permissions = {permission.code for permission in actor.direct_permissions if permission.is_active}
-        for role in actor.roles:
-            if role.is_active:
-                permissions.update(permission.code for permission in role.permissions if permission.is_active)
-        return permissions
+        from app.modules.auth.service import AuthService
+        return set(AuthService(self.db).get_effective_permissions(actor))
 
     def _apply_dashboard_permissions(self, actor: User, data: dict) -> None:
         permissions = self._effective_permissions(actor)
@@ -139,6 +140,47 @@ class ReportingService:
         if not has_any("reporting.view", "admin.manage_users"):
             data["activity_feed"] = []
             data["report_shortcuts"] = []
+
+    def _filter_summary(self, data):
+        from app.core.licensing import domain_allowed
+        for key in data:
+            domain = ('ipd' if key.startswith('ipd_') else 'opd' if key.startswith('opd_') else
+                      'laboratory' if 'laboratory' in key else 'radiology' if 'radiology' in key else
+                      'pharmacy' if key == 'pharmacy_dispenses' else 'appointments' if 'appointment' in key else
+                      'billing' if key in {'unpaid_invoices','partial_invoices','paid_invoices','payment_receipts','collected_amount','outstanding_due_amount','refunded_amount'} else None)
+            if domain and not domain_allowed(self.db, domain):
+                data[key] = 0
+
+    def _filter_licensed_dashboard(self, data):
+        from app.modules.licensing.service import LicenseService
+        from app.core.licensing import domain_allowed
+        if not LicenseService(self.db).enforced:
+            return
+        sections = {'bed_analytics': 'ipd', 'emergency_analytics': 'er', 'appointment_analytics': 'appointments',
+                    'ot_analytics': 'ot', 'hr_analytics': 'hr', 'revenue_analytics': 'billing'}
+        for section, domain in sections.items():
+            if not domain_allowed(self.db, domain): data[section] = {}
+        if not domain_allowed(self.db, 'accounting'): data['finance_line'] = self._blank_finance_line()
+        patient = data.get('patient_analytics', {})
+        patient['opd_vs_ipd'] = [row for row in patient.get('opd_vs_ipd', []) if domain_allowed(self.db, str(row.get('label', '')).lower())]
+        if not domain_allowed(self.db, 'opd'):
+            for key in ['daily_visits', 'department_counts', 'doctor_load']: patient[key] = []
+        if not (domain_allowed(self.db, 'laboratory') and domain_allowed(self.db, 'radiology')):
+            data['lab_radiology_analytics'] = {}
+        if not (domain_allowed(self.db, 'pharmacy') and domain_allowed(self.db, 'inventory')):
+            data['pharmacy_inventory_analytics'] = {}
+        labels = {'admitted': 'ipd', 'discharged': 'ipd', 'bed': 'ipd', 'emergency': 'er', 'lab': 'laboratory',
+                  'pharmacy': 'pharmacy', 'ot ': 'ot', 'stock': 'inventory', 'staff': 'hr', 'appointment': 'appointments',
+                  'revenue': 'billing', 'bill': 'billing'}
+        def allowed(item):
+            title = str(item.get('title', '')).lower()
+            return all(domain_allowed(self.db, domain) for label, domain in labels.items() if label in title)
+        data['kpis'] = [item for item in data.get('kpis', []) if allowed(item)]
+        data['alerts'] = [item for item in data.get('alerts', []) if allowed(item)]
+        # Cross-module audit feeds and enterprise report shortcuts are offered
+        # through their licensed workspaces, not the included overview.
+        data['activity_feed'] = []
+        data['report_shortcuts'] = []
 
     def _blank_finance_line(self) -> dict:
         empty_range = {

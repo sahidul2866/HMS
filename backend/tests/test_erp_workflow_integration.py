@@ -22,8 +22,10 @@ from app.schemas.scanner import ScanResolveRequest, ScanCodeCreate
 from app.schemas.encounter import IPDAdmissionCreate, IPDOrderCreate, IPDMedicationAdministrationCreate, IPDClinicalNoteCreate
 
 
-def test_connected_patient_to_ipd_care_final_payment_and_discharge(db):
+def test_connected_patient_to_ipd_care_final_payment_and_discharge(db, monkeypatch):
     actor, doctors, _, slot = seed(db)
+    from test_opd_workflow_integration import set_queue_day
+    set_queue_day(monkeypatch, slot.date())
     beds = [IPDBed(branch_id=actor.branch_id, ward_name='ERP Test Ward', bed_number=f'ERP-{i}', bed_type='General', daily_rate=Decimal('300'), status='available') for i in range(2)]
     db.add_all(beds)
     db.flush()
@@ -59,6 +61,7 @@ def test_connected_patient_to_ipd_care_final_payment_and_discharge(db):
         invoice = invoice_from_draft(call('GET',f'/billing/drafts/opd-visit/{current["id"]}'))
         call('POST',f'/billing/invoices/{invoice["id"]}/payments',{'amount':invoice['total_amount'],'payment_method':'cash'})
         assert resolve(invoice['invoice_number'],'billing_invoice',patient_id)['query_params']['invoiceId'] == invoice['id']
+        call('POST',f'/appointments/{booked["id"]}/nursing-assessment',{'vital_signs':'BP 120/80, pulse 72'})
         token = call('POST',f'/queue/call-next?queue_scope=opd&doctor_user_id={doctors[0].id}')
         assert token['visit_id'] == current['id']
         call('PUT',f'/opd/visits/{current["id"]}/status',{'status':'in_consultation'})

@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { Component, HostListener, inject } from '@angular/core';
-import { Router, RouterOutlet } from '@angular/router';
+import { Router, RouterLink, RouterOutlet } from '@angular/router';
 
 import { PERMISSIONS } from '../../core/constants/permissions';
 import { AuthService } from '../../core/services/auth.service';
@@ -24,7 +24,7 @@ type ChromeDensity = 'full' | 'compact' | 'focus';
 @Component({
   selector: 'app-app-layout',
   standalone: true,
-  imports: [CommonModule, RouterOutlet, SidebarComponent, TabStripComponent, BreadcrumbsComponent, FloatingAssistantComponent, GlobalScannerComponent, CommandPaletteComponent, NotificationCenterComponent],
+  imports: [CommonModule, RouterLink, RouterOutlet, SidebarComponent, TabStripComponent, BreadcrumbsComponent, FloatingAssistantComponent, GlobalScannerComponent, CommandPaletteComponent, NotificationCenterComponent],
   templateUrl: './app-layout.component.html',
   styleUrl: './app-layout.component.scss',
 })

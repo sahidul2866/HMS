@@ -1,7 +1,7 @@
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
-from sqlalchemy import String, or_, select
+from sqlalchemy import String, or_, select, text
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.exceptions import AppException
@@ -9,7 +9,7 @@ from app.models.billing import BillingInvoice, BillingInvoiceItem
 from app.models.billing_links import BillingItemLink
 from app.models.diagnostic_workflow import DiagnosticSample, ReportDelivery
 from app.models.laboratory import LabOrder, LabOrderItem, LabResult
-from app.models.radiology import RadiologyReport
+from app.models.radiology import RadiologyReport, RadiologyOrder
 from app.models.encounter import OPDVisitOrder
 from app.models.patient import Patient
 from app.models.scanner import ScanCode
@@ -25,6 +25,9 @@ class DiagnosticWorkflowService:
         self.db = db
 
     def _has_eligible_diagnostic_payment(self, patient_id, branch_id, source_ids: list, legacy_order_id=None) -> bool:
+        from app.core.licensing import domain_allowed
+        if not domain_allowed(self.db, 'billing'):
+            return True
         source_ids = [value for value in source_ids if value]
         source_match = [
             BillingInvoiceItem.source_entity_id.in_(source_ids),
@@ -55,6 +58,9 @@ class DiagnosticWorkflowService:
         """
         if not candidates:
             return set()
+        from app.core.licensing import domain_allowed
+        if not domain_allowed(self.db, 'billing'):
+            return {candidate[0] for candidate in candidates}
         wanted = {sid for _, _, _, ids, legacy in candidates for sid in [*ids, legacy] if sid}
         hits: dict = {}
         wanted_list = list(wanted)
@@ -368,23 +374,39 @@ class DiagnosticWorkflowService:
         return sample
 
     def deliver_report(self, payload: ReportDeliveryCreate, actor: User) -> ReportDelivery:
-        invoice = self.db.scalar(select(BillingInvoice).where(BillingInvoice.id == payload.invoice_id).with_for_update())
-        if not invoice or invoice.status == "void":
-            raise AppException(404, "invoice_not_found", "The report invoice was not found")
-        if invoice.patient_id != payload.patient_id:
-            raise AppException(403, "patient_mismatch", "The invoice does not belong to this patient")
-        if invoice.due_amount > 0:
-            raise AppException(409, "report_payment_due", "Complete the outstanding invoice before report delivery")
-        if actor.branch_id and invoice.branch_id and actor.branch_id != invoice.branch_id:
-            raise AppException(403, "forbidden", "The invoice belongs to a different branch")
-        existing = self.db.scalar(select(ReportDelivery).where(ReportDelivery.invoice_id == invoice.id, ReportDelivery.report_number == payload.report_number))
+        from app.core.licensing import domain_allowed
+        if domain_allowed(self.db, 'billing'):
+            invoice = self.db.scalar(select(BillingInvoice).where(BillingInvoice.id == payload.invoice_id).with_for_update())
+            if not invoice or invoice.status in {"void", "consolidated"}:
+                raise AppException(404, "invoice_not_found", "The report invoice was not found")
+            if invoice.patient_id != payload.patient_id:
+                raise AppException(403, "patient_mismatch", "The invoice does not belong to this patient")
+            if invoice.due_amount > 0:
+                raise AppException(409, "report_payment_due", "Complete the outstanding invoice before report delivery")
+            if actor.branch_id and invoice.branch_id and actor.branch_id != invoice.branch_id:
+                raise AppException(403, "forbidden", "The invoice belongs to a different branch")
+            branch_id, patient_id, invoice_id = invoice.branch_id, invoice.patient_id, invoice.id
+            order = self._delivery_report(payload, actor)
+            candidate_ids = {order.id, *[source.id for source in order.source_visit_orders]}
+            if isinstance(order, LabOrder): candidate_ids.update(item.id for item in order.items)
+            linked = any(item.source_opd_visit_order_id in candidate_ids or item.source_entity_id in candidate_ids
+                         or any(link.source_entity_id in candidate_ids for link in item.item_links) for item in invoice.items)
+            if not linked:
+                raise AppException(409,'report_invoice_mismatch','The paid invoice must cover this report')
+        else:
+            order = self._delivery_report(payload, actor)
+            branch_id, patient_id, invoice_id = order.branch_id, order.patient_id, None
+        self.db.execute(text("SELECT pg_advisory_xact_lock(hashtext(:reference))"), {"reference":f"report-delivery:{patient_id}:{payload.report_type}:{payload.report_number.strip()}"})
+        existing = self.db.scalar(select(ReportDelivery).where(ReportDelivery.patient_id == patient_id,
+                                    ReportDelivery.report_type == payload.report_type,
+                                    ReportDelivery.report_number == payload.report_number))
         if existing:
             return existing
         now = datetime.now(UTC)
         delivery = ReportDelivery(
-            branch_id=invoice.branch_id,
-            patient_id=invoice.patient_id,
-            invoice_id=invoice.id,
+            branch_id=branch_id,
+            patient_id=patient_id,
+            invoice_id=invoice_id,
             lab_order_id=payload.lab_order_id,
             radiology_order_id=payload.radiology_order_id,
             report_number=payload.report_number.strip(),
@@ -403,6 +425,24 @@ class DiagnosticWorkflowService:
         self.db.refresh(delivery)
         return delivery
 
+    def _delivery_report(self, payload, actor):
+        from app.modules.licensing.service import LicenseService
+        laboratory = payload.report_type == 'laboratory'
+        LicenseService(self.db).assert_module('M16' if laboratory else 'M18')
+        identity = payload.lab_order_id if laboratory else payload.radiology_order_id
+        if not identity or (payload.lab_order_id and payload.radiology_order_id):
+            raise AppException(409,'report_not_ready','Select a completed report belonging to this patient')
+        order = self.db.get(LabOrder if laboratory else RadiologyOrder, identity)
+        if (not order or not order.is_active or order.patient_id != payload.patient_id
+                or (actor.branch_id and order.branch_id != actor.branch_id)
+                or order.status not in {'completed','verified','approved','report_completed'}):
+            raise AppException(409,'report_not_ready','Select a completed report belonging to this patient')
+        model = LabResult if laboratory else RadiologyReport
+        report = self.db.scalar(select(model.id).where(model.order_id==order.id, model.report_number==payload.report_number.strip(),model.is_active.is_(True)))
+        if not report:
+            raise AppException(409,'report_not_ready','The report reference does not match this completed order')
+        return order
+
     def lookup_delivery(self, query: str, actor: User) -> dict:
         value = query.strip()
         patient = self.db.scalar(
@@ -420,7 +460,8 @@ class DiagnosticWorkflowService:
             raise AppException(404, "patient_not_found", "No patient matched the barcode, patient ID or mobile number")
         if actor.branch_id and patient.branch_id and actor.branch_id != patient.branch_id:
             raise AppException(403, "forbidden", "Patient belongs to a different branch")
-        reports = LaboratoryService(self.db).list_worklist(actor) + RadiologyService(self.db).list_worklist(actor)
+        from app.core.licensing import domain_allowed
+        reports = (LaboratoryService(self.db).list_worklist(actor) if domain_allowed(self.db, 'laboratory') else []) + (RadiologyService(self.db).list_worklist(actor) if domain_allowed(self.db, 'radiology') else [])
         patient_reports = [item for item in reports if item.patient_id == patient.id]
         now = datetime.now(UTC)
         for item in patient_reports:
@@ -473,7 +514,8 @@ class DiagnosticWorkflowService:
         if actor.branch_id:
             delivered_stmt = delivered_stmt.where(ReportDelivery.branch_id == actor.branch_id)
         delivered_today = len(self.db.scalars(delivered_stmt).all())
-        reports = LaboratoryService(self.db).list_worklist(actor) + RadiologyService(self.db).list_worklist(actor)
+        from app.core.licensing import domain_allowed
+        reports = (LaboratoryService(self.db).list_worklist(actor) if domain_allowed(self.db, 'laboratory') else []) + (RadiologyService(self.db).list_worklist(actor) if domain_allowed(self.db, 'radiology') else [])
         ready = due = pending = 0
         for item in reports:
             if item.status not in {"completed", "verified", "approved", "report_completed"}:

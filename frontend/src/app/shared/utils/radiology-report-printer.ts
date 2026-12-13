@@ -1,3 +1,4 @@
+import { printHospitalDocument } from './hospital-branding';
 import { escapePrintHtml, renderPrintLines } from './print-layout.utils';
 
 type PrintableRadiologyReport = {
@@ -112,7 +113,7 @@ export function printRadiologyReport(payload: PrintableRadiologyReport): boolean
     return false;
   }
   win.focus();
-  win.print();
-  setTimeout(() => document.body.removeChild(iframe), 1500);
+  void printHospitalDocument(win);
+  setTimeout(() => document.body.removeChild(iframe), 300000);
   return true;
 }

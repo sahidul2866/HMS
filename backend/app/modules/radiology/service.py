@@ -80,9 +80,11 @@ class RadiologyService:
             patient_id=patient_id,
             finished_limit=finished_limit,
         )
-        dues = worklist.release_map(self.db, [o.id for o in legacy_orders] + [s.id for o in new_orders for s in o.source_visit_orders])
-        new_items = [self._serialize_new(order, worklist.release_allowed(dues, [s.id for s in order.source_visit_orders])) for order in new_orders]
-        legacy_items = [self._serialize_legacy(order, worklist.release_allowed(dues, [order.id])) for order in legacy_orders]
+        from app.core.licensing import domain_allowed
+        billing_licensed = domain_allowed(self.db, 'billing')
+        dues = worklist.release_map(self.db, [o.id for o in legacy_orders] + [identity for o in new_orders for identity in [o.id, *[s.id for s in o.source_visit_orders]]])
+        new_items = [self._serialize_new(order, (not billing_licensed or worklist.release_allowed(dues, [order.id, *[s.id for s in order.source_visit_orders]]))) for order in new_orders]
+        legacy_items = [self._serialize_legacy(order, (not billing_licensed or worklist.release_allowed(dues, [order.id]))) for order in legacy_orders]
         return sorted(new_items + legacy_items, key=lambda x: (x.visit_date, x.order_id), reverse=True)
 
     def get_worklist_item(self, order_id, actor: User) -> ClinicalInvestigationWorkItemRead:
@@ -630,6 +632,9 @@ class RadiologyService:
         )
 
     def _report_release_allowed(self, order_ids: list) -> bool:
+        from app.core.licensing import domain_allowed
+        if not domain_allowed(self.db, 'billing'):
+            return True
         if not order_ids:
             return False
         invoices = self.db.scalars(

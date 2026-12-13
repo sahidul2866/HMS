@@ -1,3 +1,4 @@
+import { printHospitalDocument } from '../../../../shared/utils/hospital-branding';
 import { CommonModule } from '@angular/common';
 import { Component, OnDestroy, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -608,7 +609,7 @@ export class EROverviewComponent implements OnDestroy {
     win.document.write(html);
     win.document.close();
     win.focus();
-    win.print();
+    void printHospitalDocument(win);
   }
 
   private afterVisitUpdate(visit: ERVisit, message: string): void {

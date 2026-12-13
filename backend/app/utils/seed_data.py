@@ -196,7 +196,6 @@ PERMISSION_CATALOG = [
     ("queue.display.manage", "queue", "display.manage", "Manage queue public display screens"),
     ("opd.queue.view", "queue", "opd.view", "View OPD queue"),
     ("opd.queue.call", "queue", "opd.call", "Call OPD queue patients"),
-    ("opd.nursing.assess", "opd", "nursing.assess", "Assess OPD patients before consultation"),
     ("billing.queue.manage", "queue", "billing.manage", "Manage billing queue"),
     ("pharmacy.queue.manage", "queue", "pharmacy.manage", "Manage pharmacy queue"),
     ("lab.queue.manage", "queue", "lab.manage", "Manage lab queue"),

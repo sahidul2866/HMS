@@ -118,7 +118,16 @@ class ConfigurationService:
     def _allowed_profile_types(self, actor: User) -> set[str] | None:
         permissions = set(AuthService(self.db).get_effective_permissions(actor))
         if "settings.configuration.manage" in permissions:
-            return None
+            from app.modules.licensing.service import LicenseService
+            licensing = LicenseService(self.db)
+            if not licensing.enforced:
+                return None
+            modules = licensing.entitlement()
+            allowed = set()
+            if 'M08' in modules: allowed.update(OPD_PROFILE_TYPES)
+            if 'M10' in modules: allowed.add('invoice_layout')
+            if 'M20' in modules: allowed.update({'patient_portal_settings', 'patient_bot_settings'})
+            return allowed
         if "opd.settings.manage" in permissions:
             return OPD_PROFILE_TYPES
         return set()

@@ -1,3 +1,4 @@
+import { printHospitalDocument } from '../../../../shared/utils/hospital-branding';
 import { CommonModule } from '@angular/common';
 import { Component, inject } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule } from '@angular/forms';
@@ -242,7 +243,7 @@ export class ReportingOverviewComponent {
   }
 
   printSelectedReport(): void {
-    window.print();
+    void printHospitalDocument(window);
   }
 
   exportSelectedReport(): void {

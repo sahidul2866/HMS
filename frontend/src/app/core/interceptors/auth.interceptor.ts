@@ -26,7 +26,8 @@ export const authInterceptor: HttpInterceptorFn = (request: HttpRequest<unknown>
 
   return next(authRequest).pipe(
     catchError((error: unknown) => {
-      if (error instanceof HttpErrorResponse && error.status === 401) {
+      const publicAuthRequest = /\/(?:auth|patient-auth)\/(?:login|refresh|register)$/.test(request.url);
+      if (error instanceof HttpErrorResponse && error.status === 401 && !publicAuthRequest && !request.headers.has('X-Skip-Auth-Refresh')) {
         return authService.handleUnauthorized(authRequest, next) as Observable<HttpEvent<unknown>>;
       }
       return throwError(() => error);

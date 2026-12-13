@@ -73,7 +73,7 @@ class PatientsService:
             can_add_more=True,
             patients=[
                 PatientMobileMatch(
-                    **PatientRead.model_validate(item, from_attributes=True).model_dump(include={"id", "patient_number", "first_name", "last_name", "phone", "email", "gender", "date_of_birth", "address", "reported_age_value", "reported_age_unit", "age_reference_date"}),
+                    **PatientRead.model_validate(item, from_attributes=True).model_dump(include={"id", "patient_number", "first_name", "last_name", "phone", "gender", "date_of_birth", "reported_age_value", "reported_age_unit", "age_reference_date"}),
                     full_name=f"{item.first_name} {item.last_name}".strip(),
                 )
                 for item in patients
@@ -90,11 +90,12 @@ class PatientsService:
 
     def get_clinical_history(self, patient_id, actor: User) -> PatientClinicalHistoryRead:
         patient = self.get_patient(patient_id, actor)
-        opd_visits = self.repository.list_opd_visits(patient.id)
-        appointments = self.repository.list_appointments(patient.id)
-        ipd_admissions = self.repository.list_ipd_admissions(patient.id)
-        billing_invoices = self.repository.list_billing_invoices(patient.id)
-        pharmacy_dispenses = self.repository.list_pharmacy_dispenses(patient.id)
+        from app.core.licensing import domain_allowed
+        opd_visits = self.repository.list_opd_visits(patient.id) if domain_allowed(self.db, "opd") else []
+        appointments = self.repository.list_appointments(patient.id) if domain_allowed(self.db, "appointments") else []
+        ipd_admissions = self.repository.list_ipd_admissions(patient.id) if domain_allowed(self.db, "ipd") else []
+        billing_invoices = self.repository.list_billing_invoices(patient.id) if domain_allowed(self.db, "billing") else []
+        pharmacy_dispenses = self.repository.list_pharmacy_dispenses(patient.id) if domain_allowed(self.db, "pharmacy") else []
         reports_release_allowed = not any(invoice.due_amount > 0 for invoice in billing_invoices if invoice.status != "void")
         return PatientClinicalHistoryRead(
             patient=PatientRead.model_validate(patient, from_attributes=True),
@@ -220,6 +221,8 @@ class PatientsService:
         )
 
     def get_patient_opd_visits(self, patient_id, actor: User) -> list:
+        from app.modules.licensing.service import LicenseService
+        LicenseService(self.db).assert_module('M08')
         patient = self.get_patient(patient_id, actor)
         from app.modules.opd.service import OPDService
         clinical = OPDService(self.db)

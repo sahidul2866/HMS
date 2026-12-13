@@ -116,10 +116,8 @@ class PatientMobileMatch(BaseModel):
     last_name: str
     full_name: str
     phone: str | None = None
-    email: str | None = None
     gender: str | None = None
     date_of_birth: date | None = None
-    address: str | None = None
     reported_age_value: int | None = None
     reported_age_unit: str | None = None
     age_reference_date: date | None = None

@@ -100,7 +100,7 @@ export class TabRouteReuseStrategy implements RouteReuseStrategy {
       .flatMap((snapshot) => snapshot.url.map((segment) => segment.path))
       .filter(Boolean);
 
-    return segments[0] === 'auth' ? '' : this.normalizePath(`/${segments.join('/')}`);
+    return ['auth', 'subscription'].includes(segments[0]) ? '' : this.normalizePath(`/${segments.join('/')}`);
   }
 
   private normalizePath(path: string): string {

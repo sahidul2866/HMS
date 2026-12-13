@@ -28,6 +28,9 @@ export class OfflineResponseCache {
 export const offlineInterceptor: HttpInterceptorFn = (request, next) => {
   const session = inject(SessionService);
   const state = inject(ConnectionStateService);
+  // Licensing decisions must always come from the server. Cached/offline
+  // responses could otherwise keep expired or removed modules accessible.
+  if (/\/licensing\/|\/configuration\/modules\/availability/.test(request.url)) return next(request);
   const cache = inject(OfflineResponseCache);
   if (request.url.includes('/queue/speech') || !request.url.startsWith(`${runtimeConfig.apiBaseUrl}/`) || /\/(auth|patient-auth)\//.test(request.url)) {
     return next(request);

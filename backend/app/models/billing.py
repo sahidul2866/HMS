@@ -47,6 +47,7 @@ class BillingItemConfig(Base, BaseModelMixin):
 
 
 class ReferredDoctor(Base, BaseModelMixin):
+    referrer_type: Mapped[str] = mapped_column(String(30), default="external_doctor", server_default="external_doctor", nullable=False)
     __tablename__ = "referred_doctors"
 
     branch_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True), ForeignKey("branches.id"))
@@ -141,6 +142,7 @@ class BillingInvoice(Base, BaseModelMixin):
 
 
 class BillingInvoiceItem(Base, BaseModelMixin):
+    financial_snapshot: Mapped[dict | None] = mapped_column(JSON)
     __tablename__ = "billing_invoice_items"
 
     invoice_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), ForeignKey("billing_invoices.id"), nullable=False)
@@ -182,6 +184,7 @@ class BillingInvoiceItem(Base, BaseModelMixin):
 
 
 class BillingPayment(Base, BaseModelMixin):
+    advance_payment_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True), ForeignKey("advance_payments.id"))
     __tablename__ = "billing_payments"
     request_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True), unique=True)
     request_hash: Mapped[str | None] = mapped_column(String(64))

@@ -16,7 +16,7 @@ class BillingServiceCreate(BaseModel):
     unit_price: Decimal = Field(gt=0, le=Decimal("9999999999.99"), decimal_places=2)
     doctor_share_percentage: Decimal = Field(ge=0, le=100)
     max_discount_percentage: Decimal | None = Field(default=None, ge=0, le=100)
-    max_discount_amount: Decimal | None = Field(default=None, ge=0)
+    max_discount_amount: Decimal | None = Field(default=None, ge=0, max_digits=12, decimal_places=2)
     discount_allowed: bool = True
     billing_type_id: UUID | None = None
     room_number: str | None = Field(default=None, max_length=60)
@@ -36,7 +36,7 @@ class BillingServiceRead(BillingServiceCreate):
 
 class BillingServiceControlsUpdate(BaseModel):
     max_discount_percentage: Decimal | None = Field(default=None, ge=0, le=100)
-    max_discount_amount: Decimal | None = Field(default=None, ge=0)
+    max_discount_amount: Decimal | None = Field(default=None, ge=0, max_digits=12, decimal_places=2)
     discount_allowed: bool | None = None
     doctor_share_percentage: Decimal = Field(ge=0, le=100)
     billing_type_id: UUID | None = None
@@ -45,6 +45,7 @@ class BillingServiceControlsUpdate(BaseModel):
 
 
 class ReferredDoctorCreate(BaseModel):
+    referrer_type: str = Field(default='external_doctor', pattern='^(external_doctor|pharmacy|person|agent|organization|other)$')
     branch_id: UUID | None = None
     doctor_code: str = Field(min_length=2, max_length=50)
     full_name: str = Field(min_length=2, max_length=150)
@@ -61,12 +62,14 @@ class ReferredDoctorRead(ReferredDoctorCreate):
 
 
 class BillingInvoiceItemCreate(BaseModel):
+    unit_price_override: Decimal | None = Field(default=None, ge=0, max_digits=12, decimal_places=2)
+    override_reason: str | None = Field(default=None, min_length=3, max_length=500)
     bed_charge_date: date | None = None
     billing_service_id: UUID | None = None
-    quantity: Decimal = Field(gt=0)
+    quantity: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
     discount_percentage: Decimal = Field(default=0, ge=0, le=100)
     # Flat Taka discount on this line; use either this or the percentage, not both.
-    discount_amount: Decimal | None = Field(default=None, ge=0)
+    discount_amount: Decimal | None = Field(default=None, ge=0, max_digits=12, decimal_places=2)
     source_opd_visit_order_id: UUID | None = None
     source_label: str | None = Field(default=None, max_length=180)
     source_module: str | None = Field(default=None, max_length=40)
@@ -79,6 +82,7 @@ class BillingInvoiceItemCreate(BaseModel):
 
 
 class BillingInvoiceCreate(BaseModel):
+    referred_doctor_id: UUID | None = None
     request_id: UUID | None = None
     initial_payments: list["BillingPaymentCreate"] = Field(default_factory=list,max_length=6)
     branch_id: UUID | None = None
@@ -90,7 +94,7 @@ class BillingInvoiceCreate(BaseModel):
     internal_referral_user_id: UUID | None = None
     discount_percentage: Decimal = Field(default=0, ge=0, le=100)
     # Flat Taka discount on the whole invoice; use either this or the percentage, not both.
-    discount_amount: Decimal | None = Field(default=None, ge=0)
+    discount_amount: Decimal | None = Field(default=None, ge=0, max_digits=12, decimal_places=2)
     note: str | None = None
     billing_type_id: UUID | None = None
     discount_reason: str | None = Field(default=None, max_length=500)
@@ -243,11 +247,20 @@ class BillingReferralSummaryRead(BaseModel):
     referred_doctor_amount: Decimal
 
 
+class BillingInvoiceCancelRequest(BaseModel):
+    request_key: str | None = Field(default=None, min_length=8, max_length=100)
+    payment_method: str = Field(default='cash', pattern='^(cash|card|mobile_banking|bank_transfer)$')
+    reason: str = Field(min_length=3, max_length=500)
+
+
 class BillingInvoiceVoidRequest(BaseModel):
     reason: str = Field(min_length=3, max_length=500)
 
 
 class BillingPaymentCreate(BaseModel):
+    advance_payment_id: UUID | None = None
+    advance: bool = False
+    request_key: str | None = Field(default=None, min_length=8, max_length=100)
     @model_validator(mode="before")
     @classmethod
     def default_unconfirmed(cls,data):
@@ -257,7 +270,7 @@ class BillingPaymentCreate(BaseModel):
     model_config = {"str_strip_whitespace": True}
     request_id: UUID | None = None
     amount: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
-    payment_method: str = Field(pattern="^(cash|card|mobile_banking|bangla_qr|bank_transfer|cheque)$")
+    payment_method: str = Field(pattern="^(cash|card|mobile_banking|bangla_qr|bank_transfer|cheque|patient_advance)$")
     payment_provider: str | None = Field(default=None,max_length=30)
     reference_number: str | None = Field(default=None,max_length=80)
     status: str = Field(default="settled",pattern="^(settled|pending)$")
@@ -302,9 +315,10 @@ class BillingPaymentRead(BaseModel):
 
 
 class BillingRefundCreate(BaseModel):
+    request_key: str | None = Field(default=None, min_length=8, max_length=100)
     model_config = {"str_strip_whitespace": True}
     payment_method: str = Field(default="cash", pattern="^(cash|card|mobile_banking|bank_transfer)$")
-    amount: Decimal = Field(gt=0)
+    amount: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
     payment_id: UUID | None = None
     reason: str = Field(min_length=3, max_length=500)
     refunded_at: datetime | None = None
@@ -312,10 +326,11 @@ class BillingRefundCreate(BaseModel):
 
 class BillingReturnItemCreate(BaseModel):
     invoice_item_id: UUID
-    quantity: Decimal = Field(gt=0)
+    quantity: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
 
 
 class BillingReturnCreate(BaseModel):
+    request_key: str | None = Field(default=None, min_length=8, max_length=100)
     model_config = {"str_strip_whitespace": True}
     payment_method: str = Field(default="cash", pattern="^(cash|card|mobile_banking|bank_transfer)$")
     items: list[BillingReturnItemCreate] = Field(min_length=1)
@@ -355,8 +370,11 @@ class BillingInvoicePreview(BaseModel):
 
 
 class BillingInvoicePreviewRequest(BaseModel):
+    source_opd_visit_id: UUID | None = None
+    internal_referral_user_id: UUID | None = None
+    referred_doctor_id: UUID | None = None
     discount_percentage: Decimal = Field(default=0, ge=0, le=100)
-    discount_amount: Decimal | None = Field(default=None, ge=0)
+    discount_amount: Decimal | None = Field(default=None, ge=0, max_digits=12, decimal_places=2)
     billing_type_id: UUID | None = None
     discount_reason: str | None = Field(default=None, max_length=500)
     items: list[BillingInvoiceItemCreate] = Field(min_length=1)
@@ -417,9 +435,9 @@ class BillingSettingsRead(BaseModel):
 
 class BillingSettingsUpdate(BaseModel):
     max_item_discount_percentage: Decimal = Field(ge=0, le=100)
-    max_item_discount_amount: Decimal | None = Field(default=None, ge=0)
+    max_item_discount_amount: Decimal | None = Field(default=None, ge=0, max_digits=12, decimal_places=2)
     max_invoice_discount_percentage: Decimal = Field(ge=0, le=100)
-    max_invoice_discount_amount: Decimal | None = Field(default=None, ge=0)
+    max_invoice_discount_amount: Decimal | None = Field(default=None, ge=0, max_digits=12, decimal_places=2)
     default_referral_percentage: Decimal = Field(ge=0, le=100)
 
 
@@ -452,7 +470,7 @@ class BillingInvoiceAmend(BaseModel):
     note: str | None = Field(default=None, max_length=2000)
     billing_type_id: UUID | None = None
     discount_percentage: Decimal | None = Field(default=None, ge=0, le=100)
-    discount_amount: Decimal | None = Field(default=None, ge=0)
+    discount_amount: Decimal | None = Field(default=None, ge=0, max_digits=12, decimal_places=2)
 
 
 class BillingHandoverCreate(BaseModel):

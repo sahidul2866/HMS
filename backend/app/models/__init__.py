@@ -413,3 +413,5 @@ from app.models.accounting_control import AccountingPolicy, FinancialPeriod, Acc
 from app.models.accounting_control import FixedAsset
 
 from app.models.accounting_control import AccountingPaymentAdjustment
+
+from app.models.hospital_license import HospitalLicense

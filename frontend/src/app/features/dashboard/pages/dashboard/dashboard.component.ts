@@ -1,3 +1,4 @@
+import { printHospitalDocument } from '../../../../shared/utils/hospital-branding';
 import { CommonModule } from '@angular/common';
 import { Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -496,7 +497,7 @@ export class DashboardComponent {
   }
 
   printDashboard(): void {
-    window.print();
+    void printHospitalDocument(window);
   }
 
   exportDashboard(): void {

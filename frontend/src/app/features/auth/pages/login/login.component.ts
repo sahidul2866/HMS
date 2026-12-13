@@ -27,8 +27,8 @@ export class LoginComponent {
   resetRequired = !!this.sessionService.snapshot.user?.must_reset_password;
 
   readonly form = this.fb.nonNullable.group({
-    username_or_email: ['superadmin', [Validators.required]],
-    password: ['Admin123!', [Validators.required, Validators.minLength(8)]],
+    username_or_email: ['', [Validators.required]],
+    password: ['', [Validators.required, Validators.minLength(8)]],
   });
 
   readonly resetForm = this.fb.nonNullable.group({
@@ -48,7 +48,7 @@ export class LoginComponent {
     this.errorMessage = '';
     this.loading = true;
     const { username_or_email, password } = this.form.getRawValue();
-    this.authService.login(username_or_email, password).subscribe({
+    this.authService.login(username_or_email.trim(), password).subscribe({
       next: (user) => {
         if (user.must_reset_password) {
           this.loading = false;

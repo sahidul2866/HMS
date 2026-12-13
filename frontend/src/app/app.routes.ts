@@ -2,6 +2,7 @@ import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
 import { SessionService } from './core/services/session.service';
 
+import { licenseGuard } from './core/guards/license.guard';
 import { authGuard, loginGuard } from './core/guards/auth.guard';
 import { permissionGuard } from './core/guards/permission.guard';
 import { unsavedChangesGuard } from './core/guards/unsaved-changes.guard';
@@ -82,8 +83,14 @@ export const appRoutes: Routes = [
     path: '',
     component: AppLayoutComponent,
     canActivate: [authGuard],
+    canActivateChild: [licenseGuard],
     children: [
       { path: '', redirectTo: () => inject(SessionService).getLandingRoute(), pathMatch: 'full' },
+      {
+        path: 'subscription',
+        loadComponent: () => import('./features/licensing/subscription.component').then(module => module.SubscriptionComponent),
+        data: { tabLabel: 'Hospital subscription' },
+      },
       {
         path: 'profile',
         loadComponent: () => import('./features/profile/pages/account-profile/account-profile.component').then(module => module.AccountProfileComponent),

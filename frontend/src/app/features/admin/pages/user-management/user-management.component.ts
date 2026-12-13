@@ -3,6 +3,8 @@ import { Component, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 
+import { LicensingService } from '../../../../core/services/licensing.service';
+import { SessionService } from '../../../../core/services/session.service';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { Patient } from '../../../patients/models/patient.models';
 import { PatientService } from '../../../patients/services/patient.service';
@@ -25,6 +27,9 @@ export class UserManagementComponent {
   private readonly roleService = inject(RoleService);
   private readonly patientService = inject(PatientService);
   private readonly hrService = inject(HRService);
+  private readonly licensing = inject(LicensingService);
+  private readonly session = inject(SessionService);
+  hrEnabled = false;
   private readonly notificationService = inject(NotificationService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -82,8 +87,17 @@ export class UserManagementComponent {
   }
 
   loadEmployees(): void {
-    this.hrService.listEmployees({ page_size: 500, status: 'active' }).subscribe((response) => {
-      this.employees = response.items;
+    if (!this.session.hasPermission('hr.view')) return;
+    this.licensing.access().subscribe({
+      next: access => {
+        this.hrEnabled = access.modules.includes('M46');
+        if (this.hrEnabled) {
+          this.hrService.listEmployees({ page_size: 500, status: 'active' }).subscribe(response => {
+            this.employees = response.items;
+          });
+        }
+      },
+      error: () => { this.hrEnabled = false; this.employees = []; }
     });
   }
 

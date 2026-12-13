@@ -1,3 +1,4 @@
+from app.utils.accounting_time import today_local
 """Atomic posting helpers. Callers validate the actor/source and own the transaction."""
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -22,18 +23,43 @@ def journal(db,actor,kind,identity,event,lines,*,invoice_id=None,details=None):
     lock_branch(db,actor)
     existing=posted(db,kind,identity,event)
     if existing:return existing
-    amount=sum((Decimal(debit) for code,debit,credit in lines),ZERO).quantize(Decimal('.01'))
+    amount=sum((Decimal(line[1]) for line in lines),ZERO).quantize(Decimal('.01'))
     if amount<=0:return None
     from app.modules.accounting.service import AccountingService
     normalized=[]
-    for code,debit,credit in lines:
+    for values in lines:
+        code,debit,credit=values[:3]
+        center=values[3] if len(values)>3 else None
+        if code not in ACCOUNTS:
+            from app.modules.accounting.coa import ensure_account
+            ensured=ensure_account(db,actor,code)
+            normalized.append((code,ensured.name,Decimal(debit).quantize(Decimal('.01')),Decimal(credit).quantize(Decimal('.01')),center))
+            continue
         name,category,normal=ACCOUNTS[code]
         account=db.scalar(select(Account).where(Account.branch_id==actor.branch_id,Account.account_code==code).with_for_update())
         if not account:
             account=Account(branch_id=actor.branch_id,account_code=code,name=name,category=category,normal_balance=normal,current_balance=0,opening_balance=0,created_by=actor.id,updated_by=actor.id)
             db.add(account);db.flush()
-        normalized.append((code,account.name,Decimal(debit).quantize(Decimal(".01")),Decimal(credit).quantize(Decimal(".01"))))
-    entry=AccountingService(db)._create_auto_entry(actor,kind,str(identity)+':'+event,date.today(),f'{kind} {event}: {identity}',normalized)
+        normalized.append((code,account.name,Decimal(debit).quantize(Decimal(".01")),Decimal(credit).quantize(Decimal(".01")),center))
+    reference=str(identity)+':'+event
+    transaction_date=today_local()
+    if kind in {'billing_payment','billing_refund'}:
+        from app.models.billing import BillingPayment,BillingRefund
+        record=db.get(BillingPayment if kind=='billing_payment' else BillingRefund,identity)
+        if record:
+            reference=record.receipt_number if kind=='billing_payment' else record.refund_number
+            occurred=record.received_at if kind=='billing_payment' else record.refunded_at
+            from zoneinfo import ZoneInfo
+            from app.core.config import get_settings
+            zone=ZoneInfo(get_settings().hospital_timezone)
+            transaction_date=(occurred.replace(tzinfo=zone) if occurred.tzinfo is None else occurred.astimezone(zone)).date()
+    cost_center=None
+    if invoice_id:
+        from app.models.billing import BillingInvoice
+        invoice=db.get(BillingInvoice,invoice_id)
+        if invoice:
+            cost_center=invoice.billing_department or (invoice.source_opd_visit.department_name if invoice.source_opd_visit else None)
+    entry=AccountingService(db)._create_auto_entry(actor,kind,reference,transaction_date,f'{kind} {event}: {identity}',normalized,cost_center=cost_center)
     entry.approved_by_user_id=None  # Derived source posting, not a separate human GL approval.
     db.flush()
     record=OperationalPosting(branch_id=actor.branch_id,source_type=kind,source_id=identity,event=event,amount=amount,invoice_id=invoice_id,journal_id=entry.id,details={**(details or {}),'policy':'operational_v1','source_actor_id':str(actor.id)},created_by=actor.id,updated_by=actor.id)
@@ -94,15 +120,22 @@ def billing_cash_event(db,actor,invoice,record,kind):
     # Only invoices originated by this automatic pipeline are enrolled.
     if not db.scalar(select(OperationalPosting.id).where(OperationalPosting.invoice_id==invoice.id,OperationalPosting.event=='invoice')):return
     amount=Decimal(record.amount)
+    from app.modules.accounting.channels import collection_account
+    provider=getattr(record,'payment_provider',None)
+    if record.payment_method=='mobile_banking' and not provider:
+        candidates=[payment for payment in invoice.payments if payment.payment_method=='mobile_banking' and (not record.payment_id or payment.id==record.payment_id)]
+        providers={payment.payment_provider for payment in candidates}
+        if len(providers)==1:provider=next(iter(providers))
+    channel=collection_account(db,actor,record.payment_method,provider) if amount else '1001'
     if kind=='billing_payment':
-        journal(db,actor,kind,record.id,'receipt',[('1001',amount,ZERO),('1100',ZERO,amount)],invoice_id=invoice.id)
+        journal(db,actor,kind,record.id,'receipt',[(channel,amount,ZERO),('1100',ZERO,amount)],invoice_id=invoice.id)
         # Accounting's existing source sync recognizes the receipt and cannot duplicate it.
     elif kind=='billing_return':
         credit=Decimal(record.credit_amount)
         journal(db,actor,kind,record.id,'credit',[('4100',credit,ZERO),('1100',ZERO,credit)],invoice_id=invoice.id)
-        if amount:journal(db,actor,'billing_refund',record.id,'payout',[('1100',amount,ZERO),('1001',ZERO,amount)],invoice_id=invoice.id)
+        if amount:journal(db,actor,'billing_refund',record.id,'payout',[('1100',amount,ZERO),(channel,ZERO,amount)],invoice_id=invoice.id)
     else:
-        journal(db,actor,'billing_refund',record.id,'payout',[('1100',amount,ZERO),('1001',ZERO,amount)],invoice_id=invoice.id)
+        journal(db,actor,'billing_refund',record.id,'payout',[('1100',amount,ZERO),(channel,ZERO,amount)],invoice_id=invoice.id)
     from app.models.transport import TransportTrip
     for source in db.scalars(select(OperationalPosting).where(OperationalPosting.invoice_id==invoice.id,OperationalPosting.source_type=='transport',OperationalPosting.event=='invoice')):
         trip=db.get(TransportTrip,source.source_id)

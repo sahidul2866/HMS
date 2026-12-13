@@ -1,4 +1,6 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
+from app.dependencies.licensing import enforce_request_license
+from app.modules.licensing.router import router as licensing_router
 
 from app.modules.accounting.router import router as accounting_router
 from app.modules.appointments.router import router as appointments_router
@@ -39,7 +41,8 @@ from app.modules.telemedicine.router import router as telemedicine_router
 from app.modules.transport.router import router as transport_router
 from app.modules.users.router import router as users_router
 
-api_router = APIRouter()
+api_router = APIRouter(dependencies=[Depends(enforce_request_license)])
+api_router.include_router(licensing_router)
 api_router.include_router(auth_router)
 api_router.include_router(appointments_router)
 api_router.include_router(users_router)

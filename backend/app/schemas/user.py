@@ -9,6 +9,8 @@ from app.schemas.role import RoleRead
 
 
 class UserCreate(BaseModel):
+    opd_bmdc_registration: str | None = Field(default=None, max_length=80)
+    opd_signature_image: str | None = Field(default=None, max_length=500000, pattern=r'^data:image/(png|jpeg);base64,[A-Za-z0-9+/=]+$')
     username: str = Field(min_length=3, max_length=80)
     email: EmailStr
     full_name: str = Field(min_length=3, max_length=150)
@@ -33,6 +35,8 @@ class UserCreate(BaseModel):
 
 
 class UserOPDSettingsUpdate(BaseModel):
+    opd_bmdc_registration: str | None = Field(default=None, max_length=80)
+    opd_signature_image: str | None = Field(default=None, max_length=500000, pattern=r'^data:image/(png|jpeg);base64,[A-Za-z0-9+/=]+$')
     opd_consultation_fee: Decimal = Field(default=0, ge=0)
     opd_follow_up_fee: Decimal = Field(default=0, ge=0)
     opd_follow_up_days: int = Field(default=3, ge=1)
@@ -46,6 +50,8 @@ class UserOPDSettingsUpdate(BaseModel):
 
 
 class UserRead(BaseModel):
+    opd_bmdc_registration: str | None = Field(default=None, max_length=80)
+    opd_signature_image: str | None = Field(default=None, max_length=500000, pattern=r'^data:image/(png|jpeg);base64,[A-Za-z0-9+/=]+$')
     id: UUID
     username: str
     email: str

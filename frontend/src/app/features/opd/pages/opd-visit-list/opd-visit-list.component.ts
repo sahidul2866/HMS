@@ -797,7 +797,7 @@ export class OPDVisitListComponent implements OnDestroy {
   private loadPrescriptionCatalog(): void {
     if(!this.session.hasPermission('opd.prescribe')) return;
     this.pharmacyService.prescribingMedicines({ page_size: 30, is_active: true }).subscribe((response) => (this.pharmacyMedicines = response.items));
-    this.pharmacyService.listInvestigationSettings({ page_size: 30, is_active: 'true' }).subscribe((response) => (this.investigationSettings = response.items));
+    this.pharmacyService.prescribingInvestigations({ page_size: 30, is_active: 'true' }).subscribe((response) => (this.investigationSettings = response.items));
   }
 
   private searchMedicineCatalog(query: string): void {
@@ -813,7 +813,7 @@ export class OPDVisitListComponent implements OnDestroy {
   private searchInvestigationCatalog(query: string): void {
     const token = ++this.investigationSearchToken;
     this.investigationSuggestionsLoading = true;
-    this.pharmacyService.listInvestigationSettings({ page_size: 12, q: query, is_active: 'true' }).subscribe((response) => {
+    this.pharmacyService.prescribingInvestigations({ page_size: 12, q: query, is_active: 'true' }).subscribe((response) => {
       if (token !== this.investigationSearchToken) return;
       this.investigationSuggestionsLoading = false;
       this.investigationSettings = this.mergeInvestigationSettings(response.items, this.investigationSettings);

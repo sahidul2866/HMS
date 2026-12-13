@@ -1,0 +1,1861 @@
+{
+  "remote_sabbir": "26a8dc8b9d096f9848ec8e4ee80dce1809fbe8d5",
+  "main": "02762c2f2041765cba1c99888d58a43e2e9b88e6",
+  "missing_remote_commits": 0,
+  "remote_changed_files": 462,
+  "counts": {
+    "modified_after_merge": 73,
+    "identical": 389
+  },
+  "files": [
+    {
+      "path": ".gitignore",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "HANDOVER.md",
+      "state": "identical"
+    },
+    {
+      "path": "Hospital.code-workspace",
+      "state": "identical"
+    },
+    {
+      "path": "IHMS_Standalone_Modular_Blueprint_V1_2026-12-02.docx",
+      "state": "identical"
+    },
+    {
+      "path": "IHMS_Standalone_Modular_Blueprint_V1_2026-12-02.pdf",
+      "state": "identical"
+    },
+    {
+      "path": "RUN_WINDOWS.bat",
+      "state": "identical"
+    },
+    {
+      "path": "backend/alembic/versions/20261119_0076_billing_policies.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/alembic/versions/20261119_0077_prescription_lifecycle.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/alembic/versions/20261119_0078_accounting_controls.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/alembic/versions/20261201_0079_patient_intake.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/alembic/versions/20261201_0080_appointment_journey.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/alembic/versions/20261201_0081_split_payments.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/alembic/versions/20261201_0082_partner_programs.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/alembic/versions/20261201_0083_partner_service_policies.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/alembic/versions/20261201_0084_partner_staff_target.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/alembic/versions/20261201_0085_discount_policy_controls.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/alembic/versions/20261201_0086_follow_up_default_three_days.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/alembic/versions/20261201_0087_appointment_visit_type.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/alembic/versions/20261202_0088_module_registry.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/alembic/versions/20261202_0089_doctor_categories.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/alembic/versions/20261202_0090_doctor_rooms.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/alembic/versions/20261202_0091_opd_visit_allergy.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/alembic/versions/20261206_0080_consulting_center_diagnostic_workflow.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/alembic/versions/20261206_0081_legacy_sample_collection.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/alembic/versions/20261206_0082_sample_collection_controls.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/alembic/versions/20261206_0083_m15_collection_context.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/alembic/versions/20261208_0084_index_foreign_keys.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/app/api/v1/router.py",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "backend/app/core/config.py",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "backend/app/core/module_registry.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/app/dependencies/modules.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/app/main.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/app/models/__init__.py",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "backend/app/models/accounting.py",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "backend/app/models/billing.py",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "backend/app/models/diagnostic_workflow.py",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "backend/app/models/doctor_category.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/app/models/doctor_room.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/app/models/encounter.py",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "backend/app/models/module_registry.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/app/models/operational_posting.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/app/models/partner_program.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/app/models/patient.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/app/models/user.py",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "backend/app/modules/accounting/service.py",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "backend/app/modules/appointments/journey.py",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "backend/app/modules/appointments/router.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/app/modules/appointments/service.py",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "backend/app/modules/auth/service.py",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "backend/app/modules/billing/operations.py",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "backend/app/modules/billing/repository.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/app/modules/billing/router.py",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "backend/app/modules/billing/service.py",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "backend/app/modules/billing/split_payments.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/app/modules/configuration/module_service.py",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "backend/app/modules/configuration/router.py",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "backend/app/modules/departments/repository.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/app/modules/departments/router.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/app/modules/departments/service.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/app/modules/diagnostic_workflow/__init__.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/app/modules/diagnostic_workflow/router.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/app/modules/diagnostic_workflow/service.py",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "backend/app/modules/diagnostics/router.py",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "backend/app/modules/diagnostics/service.py",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "backend/app/modules/hr/service.py",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "backend/app/modules/ipd/repository.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/app/modules/ipd/service.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/app/modules/laboratory/router.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/app/modules/laboratory/service.py",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "backend/app/modules/opd/repository.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/app/modules/opd/router.py",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "backend/app/modules/opd/service.py",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "backend/app/modules/partner_programs/__init__.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/app/modules/partner_programs/router.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/app/modules/partner_programs/service.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/app/modules/patient_auth/service.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/app/modules/patient_portal/router.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/app/modules/patient_portal/service.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/app/modules/patients/repository.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/app/modules/patients/service.py",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "backend/app/modules/queue/service.py",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "backend/app/modules/radiology/router.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/app/modules/radiology/service.py",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "backend/app/modules/reporting/repository.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/app/modules/staff_bot/service.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/app/modules/support_posting/service.py",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "backend/app/modules/telemedicine/router.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/app/modules/telemedicine/service.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/app/modules/users/repository.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/app/modules/users/router.py",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "backend/app/schemas/appointment.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/app/schemas/auth.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/app/schemas/billing.py",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "backend/app/schemas/department.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/app/schemas/diagnostic_workflow.py",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "backend/app/schemas/doctor_category.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/app/schemas/doctor_room.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/app/schemas/encounter.py",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "backend/app/schemas/module_registry.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/app/schemas/partner_program.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/app/schemas/patient.py",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "backend/app/schemas/queue.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/app/schemas/staff_bot.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/app/schemas/user.py",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "backend/app/scripts/realistic_seed/__init__.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/app/scripts/realistic_seed/__main__.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/app/scripts/realistic_seed/bd_data.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/app/scripts/realistic_seed/catalog.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/app/scripts/realistic_seed/clinical.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/app/scripts/realistic_seed/core.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/app/scripts/realistic_seed/fill.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/app/scripts/realistic_seed/finance.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/app/scripts/realistic_seed/helpers.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/app/scripts/realistic_seed/hr_inv.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/app/scripts/realistic_seed/inpatient.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/app/scripts/realistic_seed/misc.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/app/scripts/realistic_seed/org.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/app/scripts/seed_complete_demo.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/app/scripts/seed_patient_portal_demo.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/app/scripts/seed_pending_bills_demo.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/app/scripts/seed_portal_booking_demo.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/app/utils/billing_amounts.py",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "backend/app/utils/diagnostic_worklist.py",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "backend/app/utils/phone.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/app/utils/seed_data.py",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "backend/requirements.txt",
+      "state": "identical"
+    },
+    {
+      "path": "backend/scripts/dev-bootstrap.ps1",
+      "state": "identical"
+    },
+    {
+      "path": "backend/tests/intake_browser_server.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/tests/test_appointment_journey.py",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "backend/tests/test_cors_config.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/tests/test_module_registry.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/tests/test_opd_workflow_integration.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/tests/test_patient_intake.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/tests/test_split_payments.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/tests/test_staff_bot_payroll.py",
+      "state": "identical"
+    },
+    {
+      "path": "backend/tests/test_vital_report_schema.py",
+      "state": "identical"
+    },
+    {
+      "path": "docs/BILLING_PART3_IMPLEMENTATION_REPORT.txt",
+      "state": "identical"
+    },
+    {
+      "path": "docs/DEMO_DATA.md",
+      "state": "identical"
+    },
+    {
+      "path": "docs/OPD_PATIENT_REGISTRATION_PART1_REPORT.txt",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/angular.json",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/intake-failure.png",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/package-lock.json",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/package.json",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/scripts/test-appointment-journey.cjs",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/scripts/test-patient-intake.cjs",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/scripts/test-prescription-print.cjs",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/scripts/test-split-payments.cjs",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/app.routes.ts",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "frontend/src/app/core/config/runtime-config.ts",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "frontend/src/app/core/constants/permissions.ts",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/core/guards/auth.guard.ts",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/core/interceptors/offline.interceptor.ts",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "frontend/src/app/core/models/auth.models.ts",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "frontend/src/app/core/services/auth.service.ts",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "frontend/src/app/core/services/current-user.service.ts",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "frontend/src/app/core/services/data-sync.service.ts",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "frontend/src/app/core/services/doctor-directory.service.ts",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/core/services/keyboard-workflow.service.ts",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/core/services/module-registry.service.ts",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/core/services/session.service.ts",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/core/services/staff-bot.service.ts",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/core/services/tab-route-reuse.strategy.ts",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "frontend/src/app/features/admin/models/admin.models.ts",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "frontend/src/app/features/admin/pages/department-settings/department-settings.component.html",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/admin/pages/department-settings/department-settings.component.scss",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/admin/pages/department-settings/department-settings.component.ts",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/admin/pages/doctor-category-settings/doctor-category-settings.component.html",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/admin/pages/doctor-category-settings/doctor-category-settings.component.scss",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/admin/pages/doctor-category-settings/doctor-category-settings.component.ts",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/admin/pages/doctor-room-settings/doctor-room-settings.component.html",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/admin/pages/doctor-room-settings/doctor-room-settings.component.scss",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/admin/pages/doctor-room-settings/doctor-room-settings.component.ts",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/admin/pages/user-management/user-management.component.ts",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "frontend/src/app/features/admin/services/admin-user.service.ts",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/appointments/components/appointment-confirmation/appointment-confirmation.component.html",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/appointments/components/appointment-confirmation/appointment-confirmation.component.scss",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/appointments/components/appointment-confirmation/appointment-confirmation.component.ts",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "frontend/src/app/features/appointments/components/appointment-handover.component.ts",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/appointments/models/appointment.models.ts",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/appointments/pages/appointment-create/appointment-create.component.html",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/appointments/pages/appointment-create/appointment-create.component.ts",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/appointments/pages/appointments-overview/appointments-overview.component.html",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/appointments/pages/appointments-overview/appointments-overview.component.ts",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/appointments/pages/nursing-queue.component.ts",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/appointments/services/appointment-journey.service.ts",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/auth/pages/login/login.component.html",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "frontend/src/app/features/auth/pages/login/login.component.ts",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "frontend/src/app/features/auth/pages/patient-register/patient-register.component.html",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/auth/pages/patient-register/patient-register.component.ts",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/billing/components/split-payment.component.html",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/billing/components/split-payment.component.scss",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/billing/components/split-payment.component.ts",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/billing/models/billing.models.ts",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "frontend/src/app/features/billing/pages/billing-create/billing-create.component.html",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/billing/pages/billing-create/billing-create.component.scss",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/billing/pages/billing-create/billing-create.component.ts",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "frontend/src/app/features/billing/pages/billing-desk/billing-desk.component.html",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/billing/pages/billing-desk/billing-desk.component.scss",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/billing/pages/billing-desk/billing-desk.component.ts",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "frontend/src/app/features/billing/pages/billing-overview/billing-overview.component.html",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/billing/pages/billing-overview/billing-overview.component.scss",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/billing/pages/billing-overview/billing-overview.component.ts",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/billing/pages/billing-services/billing-services.component.html",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/billing/pages/billing-services/billing-services.component.ts",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/billing/services/billing.service.ts",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "frontend/src/app/features/configuration/pages/partner-programs/partner-programs.component.html",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/configuration/pages/partner-programs/partner-programs.component.ts",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/configuration/services/partner-program.service.ts",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/diagnostic-workflow/models/diagnostic-workflow.models.ts",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "frontend/src/app/features/diagnostic-workflow/pages/diagnostic-workflow.component.ts",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "frontend/src/app/features/diagnostic-workflow/services/diagnostic-workflow.service.ts",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "frontend/src/app/features/diagnostics/pages/diagnostics-orders/pharmacy-investigations.component.html",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "frontend/src/app/features/diagnostics/pages/diagnostics-orders/pharmacy-investigations.component.scss",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/diagnostics/pages/diagnostics-settings/pharmacy-investigation-settings.component.html",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/diagnostics/pages/diagnostics-settings/pharmacy-investigation-settings.component.scss",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/information-desk/pages/information-desk.component.ts",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "frontend/src/app/features/information-desk/services/information-desk.service.ts",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/laboratory/models/laboratory.models.ts",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/laboratory/pages/laboratory-overview/laboratory-overview.component.html",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/laboratory/pages/laboratory-overview/laboratory-overview.component.scss",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/laboratory/pages/laboratory-overview/laboratory-overview.component.ts",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/laboratory/pages/laboratory-workbench/laboratory-workbench.component.html",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/laboratory/pages/laboratory-workbench/laboratory-workbench.component.ts",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/laboratory/services/laboratory.service.ts",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/opd/models/opd.models.ts",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/opd/pages/opd-configuration/opd-configuration.component.html",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/opd/pages/opd-configuration/opd-configuration.component.scss",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/opd/pages/opd-configuration/opd-configuration.component.ts",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/opd/pages/opd-overview/opd-overview.component.html",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/opd/pages/opd-overview/opd-overview.component.scss",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "frontend/src/app/features/opd/pages/opd-overview/opd-overview.component.ts",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/opd/pages/opd-register/opd-register.component.html",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/opd/pages/opd-register/opd-register.component.scss",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/opd/pages/opd-register/opd-register.component.ts",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/opd/pages/opd-settings/opd-settings.component.html",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "frontend/src/app/features/opd/pages/opd-settings/opd-settings.component.scss",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/opd/pages/opd-settings/opd-settings.component.ts",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/opd/pages/opd-visit-list/opd-visit-list.component.html",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/opd/pages/opd-visit-list/opd-visit-list.component.scss",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/opd/pages/opd-visit-list/opd-visit-list.component.ts",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "frontend/src/app/features/opd/services/opd.service.ts",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/patient-portal/pages/patient-portal/patient-portal.component.html",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/patient-portal/pages/patient-portal/patient-portal.component.scss",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/patient-portal/pages/patient-portal/patient-portal.component.ts",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "frontend/src/app/features/patient-portal/services/patient-portal.service.ts",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/patients/components/patient-intake/patient-intake.component.html",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/patients/components/patient-intake/patient-intake.component.scss",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/patients/components/patient-intake/patient-intake.component.ts",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/patients/models/patient.models.ts",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/patients/pages/patient-create/patient-create.component.html",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/patients/pages/patient-create/patient-create.component.scss",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/patients/pages/patient-create/patient-create.component.ts",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/patients/pages/patient-list/patient-list.component.ts",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/patients/services/patient.service.ts",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "frontend/src/app/features/pharmacy/pages/pharmacy-overview/pharmacy-overview.component.html",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/pharmacy/pages/pharmacy-overview/pharmacy-overview.component.ts",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/pharmacy/pages/pharmacy-workbench/pharmacy-workbench.component.ts",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/queue/pages/queue-workspace/queue-workspace.component.html",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/queue/pages/queue-workspace/queue-workspace.component.ts",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/radiology/models/radiology.models.ts",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/radiology/pages/radiology-overview/radiology-overview.component.html",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/radiology/pages/radiology-overview/radiology-overview.component.scss",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/radiology/pages/radiology-overview/radiology-overview.component.ts",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/radiology/pages/radiology-workbench/radiology-workbench.component.ts",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/radiology/services/radiology.service.ts",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/features/telemedicine/pages/telemedicine-workspace/telemedicine-workspace.component.html",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/layouts/app-layout/app-layout.component.ts",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "frontend/src/app/navigation/menu.config.ts",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "frontend/src/app/navigation/sidebar/sidebar.component.ts",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "frontend/src/app/shared/components/breadcrumbs/breadcrumbs.component.ts",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/shared/components/floating-assistant/floating-assistant.component.html",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/shared/components/floating-assistant/floating-assistant.component.scss",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/shared/components/floating-assistant/floating-assistant.component.ts",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/shared/components/patient-context-panel/patient-context-panel.component.ts",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/shared/utils/investigation-sticker-printer.ts",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "frontend/src/app/shared/utils/opd-prescription-printer.ts",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "frontend/src/app/shared/utils/patient-age.ts",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/shared/utils/radiology-envelope-printer.ts",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "frontend/src/app/testing/home-navigation.spec.ts",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/testing/login-navigation.spec.ts",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/app/testing/tab-workflows.spec.ts",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/assets/demo/sample-record.txt",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/src/styles.scss",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/test-results/intake/desktop.png",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/test-results/intake/mobile.png",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/test-results/intake/results.json",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/test-results/journey/appointment-APT-20261125193555-EB375B41.html",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/test-results/journey/appointment-APT-20261125193658-3056DC79.html",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/test-results/journey/appointment-APT-20261125194001-2B1CE0C6.html",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/test-results/journey/appointment-APT-20261128095142-1282A4E9.html",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/test-results/journey/appointment-APT-20261128095530-C45F032D.html",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/test-results/journey/booking-mobile.png",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/test-results/journey/failure.png",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/test-results/journey/results.json",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/test-results/journey/serial-desktop.png",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/test-results/journey/slip-print.png",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/test-results/split/failure.png",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/test-results/split/invoice-preview.png",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/test-results/split/payment-1440.png",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/test-results/split/payment-390.png",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/test-results/split/payment-768.png",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/test-results/split/results.json",
+      "state": "identical"
+    },
+    {
+      "path": "frontend/tsconfig.json",
+      "state": "identical"
+    },
+    {
+      "path": "output/pdf/IHMS_Standalone_Modular_Blueprint_V2_2026-12-02.docx",
+      "state": "identical"
+    },
+    {
+      "path": "output/pdf/IHMS_Standalone_Modular_Blueprint_V2_2026-12-02.md",
+      "state": "identical"
+    },
+    {
+      "path": "output/pdf/IHMS_Standalone_Modular_Blueprint_V2_2026-12-02.pdf",
+      "state": "identical"
+    },
+    {
+      "path": "output/pdf/IHMS_Standalone_Modular_Blueprint_V2_FULL_2026-12-02.docx",
+      "state": "identical"
+    },
+    {
+      "path": "output/pdf/IHMS_Standalone_Modular_Blueprint_V2_FULL_2026-12-02_ALIGNED.docx",
+      "state": "identical"
+    },
+    {
+      "path": "output/pdf/IHMS_Standalone_Modular_Blueprint_V2_FULL_2026-12-02_editable_inserts.md",
+      "state": "identical"
+    },
+    {
+      "path": "package.json",
+      "state": "modified_after_merge"
+    },
+    {
+      "path": "scripts/dev-cert.py",
+      "state": "identical"
+    },
+    {
+      "path": "scripts/dev-windows.ps1",
+      "state": "identical"
+    },
+    {
+      "path": "scripts/ensure-dev-cert.ps1",
+      "state": "identical"
+    },
+    {
+      "path": "scripts/kill-ports.ps1",
+      "state": "identical"
+    },
+    {
+      "path": "scripts/run-backend.cmd",
+      "state": "identical"
+    },
+    {
+      "path": "scripts/run-backend.ps1",
+      "state": "identical"
+    },
+    {
+      "path": "scripts/run-frontend.cmd",
+      "state": "identical"
+    },
+    {
+      "path": "scripts/run-frontend.ps1",
+      "state": "identical"
+    },
+    {
+      "path": "source_extract.txt",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/build_blueprint.py",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/build_full_blueprint.py",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/pdf_contact_sheet.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/pdf_render/page-01.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/pdf_render/page-02.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/pdf_render/page-03.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/pdf_render/page-04.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/pdf_render/page-05.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/pdf_render/page-06.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/pdf_render/page-07.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/pdf_render/page-08.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/pdf_render/page-09.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/pdf_render/page-10.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/pdf_render/page-11.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/pdf_render/page-12.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/pdf_render/page-13.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/pdf_render/page-14.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/pdf_render/page-15.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/pdf_render/page-16.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/pdf_render/page-17.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/pdf_render/page-18.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/pdf_render/page-19.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/pdf_render/page-20.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/pdf_render/page-21.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/pdf_render/page-22.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/pdf_render/page-23.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/pdf_render/page-24.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/pdf_render/page-25.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/pdf_render/page-26.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/pdf_render/page-27.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/pdf_render/page-28.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/pdf_render/page-29.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_contact_sheet.jpg",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-001.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-002.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-003.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-004.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-005.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-006.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-007.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-008.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-009.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-010.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-011.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-012.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-013.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-014.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-015.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-016.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-017.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-018.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-019.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-020.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-021.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-022.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-023.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-024.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-025.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-026.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-027.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-028.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-029.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-030.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-031.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-032.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-033.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-034.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-035.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-036.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-037.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-038.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-039.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-040.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-041.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-042.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-043.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-044.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-045.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-046.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-047.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-048.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-049.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-050.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-051.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-052.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-053.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-054.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-055.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-056.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-057.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-058.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-059.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-060.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-061.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-062.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-063.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-064.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-065.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-066.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-067.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-068.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-069.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-070.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-071.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-072.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-073.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-074.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-075.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-076.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-077.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-078.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-079.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-080.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-081.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-082.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-083.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-084.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-085.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-086.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-087.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-088.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-089.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-090.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-091.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-092.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-093.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-094.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-095.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-096.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-097.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-098.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-099.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-100.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-101.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-102.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-103.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-104.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-105.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-106.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-107.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-108.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-109.png",
+      "state": "identical"
+    },
+    {
+      "path": "tmp/pdfs/source_pages_150dpi/page-110.png",
+      "state": "identical"
+    }
+  ],
+  "remote_router_paths_missing": []
+}

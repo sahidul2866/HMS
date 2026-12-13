@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -45,7 +45,8 @@ def delete_profile(profile_id: str, user=Depends(get_current_user), db: Session 
 
 
 @router.get("/modules/availability", response_model=list[ModuleAvailabilityRead])
-def module_availability(user=Depends(get_current_user), db: Session = Depends(get_db)) -> list[ModuleAvailabilityRead]:
+def module_availability(response: Response, user=Depends(get_current_user), db: Session = Depends(get_db)) -> list[ModuleAvailabilityRead]:
+    response.headers['Cache-Control'] = 'no-store'
     return ModuleRegistryService(db).availability(user)
 
 

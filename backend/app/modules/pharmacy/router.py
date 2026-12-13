@@ -509,7 +509,7 @@ def return_sources(dispense_id: UUID, user=Depends(get_current_user), db: Sessio
     return sources(db,item)
 
 
-@router.get('/prescribing-catalog', dependencies=[Depends(require_any_permissions('opd.prescribe','pharmacy.view'))])
+@router.get('/prescribing-catalog', dependencies=[Depends(require_any_permissions('opd.prescribe','pharmacy.view','billing.item.medicine'))])
 def prescribing_catalog(q: str | None = None, page_size: int = 30, user=Depends(get_current_user), db: Session=Depends(get_db)):
     result=PharmacyService(db).list_medicines(user,page=1,page_size=min(max(page_size,1),100),q=q,medicine_type_id=None,generic_id=None,company_id=None,low_stock=False)
     allowed={'id','name','strength','dosage_form','generic_name','medicine_type_name','company_name','sale_price'}

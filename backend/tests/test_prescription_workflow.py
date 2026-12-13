@@ -21,7 +21,9 @@ from app.schemas.prescription import FormField,validate_layout,PrescriptionActio
 
 def scenario(db):
     admin,doctors,patient,slot=seed(db)
-    current=visit(db,admin,doctors[0],patient,slot)
+    current=visit(db,admin,doctors[0],patient,slot,paid=False)
+    current.status="waiting"  # Clinical signing tests explicitly begin at the consultation queue.
+    db.flush()
     service=OPDService(db);service.update_status(current.id,'in_consultation',doctors[0],{})
     return admin,doctors,patient,current,service
 
@@ -225,7 +227,7 @@ def test_favorites_api_ownership_and_signed_api_history(db):
         assert response.status_code==200,response.text
         repeated=client.post(f'/api/v1/opd/visits/{current.id}/finalize',json={'final_diagnosis':'Should not overwrite'})
         assert repeated.status_code==200
-        assert len(client.get(f'/api/v1/opd/visits/{current.id}/prescription-history').json())==1
+        assert len(client.get(f'/api/v1/opd/visits/{current.id}/prescription-history').json()['revisions'])==1
         assert current.final_diagnosis=='API-signed assessment'
     finally:app.dependency_overrides=original
 
@@ -297,7 +299,7 @@ def test_follow_up_is_new_record_with_prior_signed_history(db):
     admin,doctors,patient,current,service=scenario(db)
     service.finalize_prescription(current.id,OPDVisitConsultationUpdate(final_diagnosis='Original diagnosis'),doctors[0],{})
     from app.schemas.encounter import OPDVisitCreate
-    follow=service.create_visit(OPDVisitCreate(patient_id=patient.id,doctor_user_id=doctors[0].id,consulting_doctor_name=doctors[0].full_name,department_name='Medicine',visit_date=current.visit_date,visit_type='follow_up'),admin,{})
+    follow=service.create_visit(OPDVisitCreate(patient_id=patient.id,doctor_user_id=doctors[0].id,consulting_doctor_name=doctors[0].full_name,department_name='Medicine',visit_date=current.visit_date,slot_start_at=current.slot_start_at+timedelta(minutes=30),visit_type='follow_up'),admin,{})
     assert follow.id!=current.id and follow.visit_type=='follow_up'
     assert current.signed_prescription['final_diagnosis']=='Original diagnosis'
     assert follow.prescription_status=='draft'

@@ -1,7 +1,8 @@
 import { Injectable, inject } from '@angular/core';
-import { Observable, map, tap } from 'rxjs';
+import { Observable, map, of, switchMap, tap } from 'rxjs';
 
 import { ApiBaseService } from '../../../core/services/api-base.service';
+import { LicensingService } from '../../../core/services/licensing.service';
 import { ApiCacheService } from '../../../core/services/api-cache.service';
 import { DataSyncService } from '../../../core/services/data-sync.service';
 import { CreatePatientPayload, Patient, PatientClinicalHistory, PatientIdCard, PatientIdCardTemplate, PatientLookupResult, PatientMobileLookup, PartnerProgram } from '../models/patient.models';
@@ -9,6 +10,7 @@ import { CreatePatientPayload, Patient, PatientClinicalHistory, PatientIdCard, P
 @Injectable({ providedIn: 'root' })
 export class PatientService extends ApiBaseService {
   private readonly cache = inject(ApiCacheService);
+  private readonly licensing = inject(LicensingService);
   private readonly dataSync = inject(DataSyncService);
 
   list(): Observable<Patient[]> {
@@ -52,7 +54,7 @@ export class PatientService extends ApiBaseService {
   }
 
   partnerPrograms(): Observable<PartnerProgram[]> {
-    return this.cache.get('partner-programs:active', () => this.http.get<PartnerProgram[]>(this.url('/partner-programs/active')));
+    return this.licensing.access().pipe(switchMap(access => access.modules.includes('M28') ? this.cache.get('partner-programs:active', () => this.http.get<PartnerProgram[]>(this.url('/partner-programs/active'))) : of([])));
   }
 
   get(patientId: string): Observable<Patient> {

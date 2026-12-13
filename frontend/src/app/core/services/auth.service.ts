@@ -11,6 +11,7 @@ import { TokenStorageService } from './token-storage.service';
 import { CurrentUserService } from './current-user.service';
 import { UiStateService } from './ui-state.service';
 import { ConnectionStateService } from './connection-state.service';
+import { LicensingService } from './licensing.service';
 import { ApiCacheService } from './api-cache.service';
 
 @Injectable({ providedIn: 'root' })
@@ -23,6 +24,7 @@ export class AuthService {
   private readonly tokenStorage = inject(TokenStorageService);
   private readonly currentUserService = inject(CurrentUserService);
   private readonly apiCache = inject(ApiCacheService);
+  private readonly licensing = inject(LicensingService);
   private readonly tabService = inject(TabService);
   private readonly uiStateService = inject(UiStateService);
   private readonly connection = inject(ConnectionStateService);
@@ -73,11 +75,11 @@ export class AuthService {
           if (error?.status !== 401) {
             return throwError(() => error);
           }
-          return this.http.post<LoginResponse>(`${runtimeConfig.apiBaseUrl}/patient-auth/login`, payload, {
+          return this.licensing.patientAuthFallback(error, () => this.http.post<LoginResponse>(`${runtimeConfig.apiBaseUrl}/patient-auth/login`, payload, {
             headers: {
               [AuthService.SKIP_AUTH_REFRESH_HEADER]: '1',
             },
-          });
+          }));
         })
       )
       .pipe(
@@ -165,11 +167,11 @@ export class AuthService {
           if (error?.status !== 401) {
             return throwError(() => error);
           }
-          return this.http.post<LoginResponse>(`${runtimeConfig.apiBaseUrl}/patient-auth/refresh`, refreshPayload, {
+          return this.licensing.patientAuthFallback(error, () => this.http.post<LoginResponse>(`${runtimeConfig.apiBaseUrl}/patient-auth/refresh`, refreshPayload, {
             headers: {
               [AuthService.SKIP_AUTH_REFRESH_HEADER]: '1',
             },
-          });
+          }));
         })
       )
       .pipe(

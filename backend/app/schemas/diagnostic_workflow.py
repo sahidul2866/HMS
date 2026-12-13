@@ -78,7 +78,7 @@ class SampleCollectionStatsRead(BaseModel):
 
 
 class ReportDeliveryCreate(BaseModel):
-    invoice_id: UUID
+    invoice_id: UUID | None = None
     patient_id: UUID
     report_number: str = Field(min_length=2, max_length=80)
     report_type: str = Field(pattern="^(laboratory|radiology)$")
@@ -91,7 +91,7 @@ class ReportDeliveryCreate(BaseModel):
 
 class ReportDeliveryRead(BaseModel):
     id: UUID
-    invoice_id: UUID
+    invoice_id: UUID | None = None
     patient_id: UUID
     report_number: str
     report_type: str

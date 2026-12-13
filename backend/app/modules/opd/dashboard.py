@@ -44,7 +44,8 @@ def build_summary(db: Session, branch_id, doctor_user_id=None, today: date | Non
     by_status = lambda name: sum(1 for visit in visits if visit.status == name)
 
     invoices = []
-    if active:
+    from app.core.licensing import domain_allowed
+    if active and domain_allowed(db,"billing"):
         invoices = list(db.scalars(select(BillingInvoice).where(BillingInvoice.source_opd_visit_id.in_([visit.id for visit in active]), BillingInvoice.status != "void")))
     consultation_billed = {invoice.source_opd_visit_id for invoice in invoices if invoice.billing_stage == "opd"}
     with_balance = {invoice.source_opd_visit_id for invoice in invoices if Decimal(invoice.due_amount or 0) > 0}
@@ -97,12 +98,12 @@ def build_summary(db: Session, branch_id, doctor_user_id=None, today: date | Non
         prescribed_visits=by_status("prescribed"),
         cancelled_visits=by_status("cancelled"),
         not_billed_visits=sum(1 for visit in active if visit.id not in consultation_billed),
-        paid_visits=sum(1 for visit in active if visit.consultation_payment_status == "paid"),
+        paid_visits=len({invoice.source_opd_visit_id for invoice in invoices if invoice.billing_stage == "opd" and invoice.payment_status == "paid"}),
         visits_with_balance=len(with_balance),
         gross_amount=_money(sum((Decimal(i.sub_total or 0) + Decimal(i.item_discount_amount or 0) for i in invoices), ZERO)),
         discount_amount=_money(sum((Decimal(i.discount_amount or 0) for i in invoices), ZERO)),
         billed_amount=_money(sum((Decimal(i.total_amount or 0) for i in invoices), ZERO)),
-        collected_amount=_money(sum((Decimal(i.paid_amount or 0) - Decimal(i.refunded_amount or 0) for i in invoices), ZERO)),
+        collected_amount=_money(sum((Decimal(i.paid_amount or 0) for i in invoices), ZERO)),
         outstanding_amount=_money(sum((Decimal(i.due_amount or 0) for i in invoices), ZERO)),
         prescription_orders=order_count("prescription"),
         investigation_orders=order_count("investigation"),

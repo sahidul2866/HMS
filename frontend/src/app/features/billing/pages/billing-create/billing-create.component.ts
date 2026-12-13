@@ -370,7 +370,7 @@ export class BillingCreateComponent {
 
   loadExternalCatalog(): void {
     if (this.canBillMedicines) {
-      this.pharmacyService.listMedicines({ page: 1, page_size: 500, is_active: true }).subscribe({
+      this.pharmacyService.prescribingMedicines({ page_size: 100, is_active: true }).subscribe({
         next: (response) => {
           this.medicines = response.items;
           this.normalizeItemNames();

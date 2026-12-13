@@ -1,0 +1,28 @@
+{
+  "started_at": "2026-12-12T18:34:30.416188+00:00",
+  "checks": [
+    "Frontend production bundle",
+    "Empty PostgreSQL database migrated and production seed completed",
+    "Real authenticated browser and clinical/financial workflows",
+    "Restart preserved changed password, patients, invoices and report deliveries"
+  ],
+  "release_blockers": [
+    "Release implementation/deployment files have uncommitted or untracked changes",
+    "Official logo file is missing; production web image build remains blocked",
+    "Confirmed production domain, secrets and commercial license environment are not configured"
+  ],
+  "unverified_release_checks": [
+    "Production frontend image with the official logo",
+    "DNS/HTTPS on the target DigitalOcean Droplet",
+    "Confirmed doctor roster, local-time schedules and service prices"
+  ],
+  "baseline": {
+    "migration": "20261212_0087",
+    "users": 1,
+    "departments": 5,
+    "patients": 0,
+    "invoices": 0
+  },
+  "technical_checks_passed": true,
+  "release_ready": false
+}

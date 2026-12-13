@@ -1,0 +1,7 @@
+{
+    email {$ACME_EMAIL}
+}
+{$SAVEON_DOMAIN} {
+    encode zstd gzip
+    reverse_proxy web:80
+}

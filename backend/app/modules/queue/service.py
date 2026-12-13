@@ -94,7 +94,8 @@ class QueueService:
                 clauses.append(QueueCounter.module.in_(scope_values))
             if clauses:
                 stmt = stmt.where(or_(*clauses))
-        return list(self.db.scalars(stmt))
+        from app.core.licensing import domain_allowed
+        return [row for row in self.db.scalars(stmt) if domain_allowed(self.db, row.module)]
 
     def create_counter(self, payload: QueueCounterCreate, actor: User) -> QueueCounter:
         item = QueueCounter(branch_id=actor.branch_id, **payload.model_dump(), created_by=actor.id, updated_by=actor.id)
@@ -180,7 +181,8 @@ class QueueService:
         if actor.branch_id and branch_id != actor.branch_id:
             raise AppException(403, "forbidden", "The queue patient belongs to another branch")
         gated = bool(payload.queue_scope == "opd" and source_visit and source_visit.billing_serial_required)
-        if gated and source_visit.consultation_payment_status != "paid":
+        from app.core.licensing import domain_allowed
+        if gated and domain_allowed(self.db,"billing") and source_visit.consultation_payment_status != "paid":
             raise AppException(409, "consultation_billing_pending", "Complete consultation payment before assigning a serial")
         today = source_visit.visit_date if gated else date.today()
         initial_status = ("awaiting_arrival" if source_visit.attendance_status != "present" else "waiting_nursing" if not source_visit.nursing_assessed_at else "waiting") if gated else "waiting"
@@ -499,13 +501,17 @@ class QueueService:
     def viewable_scopes(self, actor: User) -> list[str]:
         """Queue scopes this user may read: the permission check and the admin-assigned scope both have to pass."""
         permissions = set(self.auth.get_effective_permissions(actor))
+        from app.core.licensing import domain_allowed
         return [
             scope
             for scope, codes in SCOPE_VIEW_PERMISSIONS.items()
-            if ({"queue.view", *codes} & permissions) and self.scopes.is_in_scope(actor, module="queue", scope_type="queue_scope", scope_value=scope)
+            if domain_allowed(self.db, scope) and ({"queue.view", *codes} & permissions) and self.scopes.is_in_scope(actor, module="queue", scope_type="queue_scope", scope_value=scope)
         ]
 
     def _assert_scope(self, actor: User, scope: str, view_only: bool = False) -> None:
+        from app.core.licensing import domain_allowed
+        if not domain_allowed(self.db, scope):
+            raise AppException(403, 'module_not_licensed', 'This queue is not included in the hospital subscription')
         permissions = set(self.auth.get_effective_permissions(actor))
         allowed = {"queue.view"} if view_only else {"queue.call_next"}
         scope_permissions = SCOPE_VIEW_PERMISSIONS if view_only else SCOPE_ACTION_PERMISSIONS
@@ -635,6 +641,9 @@ class QueueService:
         return token
 
     def _apply_token_scope_filter(self, stmt, actor: User):
+        from app.modules.licensing.service import LicenseService
+        if LicenseService(self.db).enforced:
+            stmt = stmt.where(QueueToken.queue_scope.in_(self.viewable_scopes(actor)))
         if any(role.is_doctor_role for role in actor.roles) and "opd.view.doctor_wise" not in self.auth.get_effective_permissions(actor):
             stmt = stmt.where(or_(QueueToken.queue_scope != "opd", QueueToken.doctor_user_id == actor.id))
         if self.scopes.has_unrestricted_access(actor, module="queue", scope_type="queue_scope"):

@@ -341,6 +341,10 @@ export class PharmacyService extends ApiBaseService {
     return this.cache.get(`diagnostics:draft:${visitId}`, () => this.http.get<PharmacyInvestigationDraft>(this.url(`/diagnostics/drafts/opd-visit/${visitId}`)));
   }
 
+  invoiceInvestigation(id: string): Observable<{invoice_id: string; invoice_number: string}> {
+    return this.http.post<{invoice_id: string; invoice_number: string}>(this.url(`/diagnostics/orders/${id}/invoice`), {}).pipe(tap(() => this.clearCache()));
+  }
+
   createInvestigation(payload: InvestigationPayload): Observable<PharmacyInvestigation> {
     return this.http.post<PharmacyInvestigation>(this.url('/diagnostics/orders'), payload).pipe(
       tap((investigation) => {

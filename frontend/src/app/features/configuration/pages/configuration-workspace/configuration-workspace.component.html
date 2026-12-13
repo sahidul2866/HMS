@@ -20,6 +20,7 @@
     </div>
   </section>
 
+  @if (visibleProfileTypes.length) {
   <section class="config-layout">
     <aside class="page-card config-sidebar">
       <div class="section-header">
@@ -378,4 +379,7 @@
       </section>
     </main>
   </section>
+  } @else {
+    <section class="page-card">No configuration profiles are available for this subscription.</section>
+  }
 </section>

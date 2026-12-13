@@ -257,6 +257,10 @@ class AppointmentsService:
             validate_slot_schedule=False,
             create_slot_booking=False,
         )
+        from app.core.licensing import domain_allowed
+        if not domain_allowed(self.db,"billing"):
+            from app.modules.appointments.journey import AppointmentJourney
+            AppointmentJourney(self.db).sync_serial(visit,actor)
         visit.updated_by = actor.id
         appointment.status = "checked_in"
         appointment.updated_by = actor.id

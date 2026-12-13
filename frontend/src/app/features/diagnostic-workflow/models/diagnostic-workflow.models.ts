@@ -47,7 +47,7 @@ export interface SampleCollectionStats {
 
 export interface ReportDelivery {
   id: string;
-  invoice_id: string;
+  invoice_id: string | null;
   patient_id: string;
   report_number: string;
   report_type: 'laboratory' | 'radiology';

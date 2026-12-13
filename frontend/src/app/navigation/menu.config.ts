@@ -95,6 +95,7 @@ export const menuSections: MenuSection[] = [
         children: [
           { label: 'Overview', icon: 'dashboard', route: '/billing', permissions: ['billing.view'] },
           { label: 'Invoices', icon: 'receipt', route: '/billing/list', permissions: ['billing.view'] },
+          { label: 'Reports', icon: 'reporting', route: '/billing/operations', permissions: ['reporting.financial.view'] },
           { label: 'New Bill', icon: 'plus-user', route: '/billing/create', permissions: ['billing.invoice.create'] },
           { label: 'Due Payments', icon: 'list', route: '/billing/due-payments', permissions: ['billing.view'] },
           { label: 'Services', icon: 'service', route: '/billing/services', permissions: ['billing.service.manage'] },

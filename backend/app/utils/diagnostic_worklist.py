@@ -36,6 +36,15 @@ def release_map(db: Session, opd_order_ids) -> dict[UUID, list[Decimal]]:
         ).all()
         for order_id, _invoice_id, due in rows:
             dues[order_id].append(Decimal(due or 0))
+    from app.models.billing_links import BillingItemLink
+    for start in range(0, len(ids), 5000):
+        rows = db.execute(select(BillingItemLink.source_entity_id, BillingInvoice.id, BillingInvoice.due_amount)
+            .join(BillingInvoiceItem, BillingInvoiceItem.id == BillingItemLink.invoice_item_id)
+            .join(BillingInvoice, BillingInvoice.id == BillingInvoiceItem.invoice_id)
+            .where(BillingItemLink.source_entity_id.in_(ids[start:start+5000]),
+                   BillingItemLink.source_entity_type.in_(['lab_order','radiology_order']),
+                   BillingInvoice.status.not_in(['void','consolidated'])).distinct()).all()
+        for order_id, invoice_id, due in rows: dues[order_id].append(Decimal(due or 0))
     return dues
 
 

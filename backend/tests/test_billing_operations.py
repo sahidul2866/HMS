@@ -150,3 +150,26 @@ def test_parallel_notification_refresh_and_catalog_ids_are_durable(database):
             assert session.scalar(select(func.count(Notification.id)))>0
     finally:
         with database.engine.begin() as connection:connection.execute(text(f'DROP SCHEMA {schema} CASCADE'))
+
+
+def test_report_collection_excludes_pending_and_failed_payments(db):
+    from app.modules.billing.split_payments import resolve
+    from app.schemas.billing import BillingPaymentStatusUpdate
+    actor, ops, service, invoice, kind = invoice_fixture(db)
+    service.create_payment(invoice.id, BillingPaymentCreate(amount=100, payment_method='cheque', reference_number='REPORT-CHEQUE', bank_name='Test Bank', cheque_date='2026-12-12', status='pending'), actor, {})
+    pending = next(p for p in invoice.payments if p.status == 'pending')
+    report = ops.statistics(actor)
+    assert Decimal(report['totals']['collected']) == 0
+    assert report['payment_methods'] == {}
+    assert Decimal(report['departments']['Pathology']['collected']) == 0
+    assert Decimal(report['creators'][str(actor.id)]['collected']) == 0
+    resolve(service, invoice.id, pending.id, BillingPaymentStatusUpdate(status='settled', reason='Bank cleared the cheque'), actor, {})
+    service.create_payment(invoice.id, BillingPaymentCreate(amount=50, payment_method='bangla_qr', reference_number='REPORT-FAILED-QR', status='pending'), actor, {})
+    pending = next(p for p in invoice.payments if p.status == 'pending')
+    resolve(service, invoice.id, pending.id, BillingPaymentStatusUpdate(status='failed', reason='Transfer failed'), actor, {})
+    report = ops.statistics(actor)
+    assert Decimal(report['totals']['collected']) == 100
+    assert {k:Decimal(v) for k,v in report['payment_methods'].items()} == {'cheque': Decimal(100)}
+    assert Decimal(report['totals']['due']) == 62
+    assert sum(Decimal(row['collected']) for row in report['departments'].values()) == 100
+    assert sum(Decimal(row['collected']) for row in report['creators'].values()) == 100

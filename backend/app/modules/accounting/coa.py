@@ -3,7 +3,7 @@ GROUPS = {'assets':('1000','Assets','debit'),'liabilities':('2000','Liabilities'
 ACCOUNTS = {
  '1001':('Cash in Hand','assets'), '1011':('Cash at Reception','assets'), '1012':('Cash at Pharmacy','assets'),
  '1013':('Petty Cash','assets'), '1020':('Bank Accounts','assets'), '1031':('bKash Clearing','assets'),
- '1032':('Nagad Clearing','assets'), '1033':('Rocket Clearing','assets'), '1034':('Card Payment Clearing','assets'),
+ '1032':('Nagad Clearing','assets'), '1033':('Rocket Clearing','assets'), '1034':('Card Payment Clearing','assets'), '1035':('Bangla QR Clearing','assets'),
  '1100':('Patient Accounts Receivable','assets'), '1110':('Corporate Accounts Receivable','assets'),
  '1120':('Insurance Receivable','assets'), '1150':('Employee Advances / Meal Receivable','assets'),
  '1160':('Doctor Receivable','assets'), '1180':('Input VAT','assets'), '1170':('Supplier Advances','assets'), '1300':('Inventory / Supplies','assets'),

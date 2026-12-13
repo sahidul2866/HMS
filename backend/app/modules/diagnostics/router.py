@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.dependencies.auth import get_current_user, get_request_context
-from app.dependencies.permissions import require_any_permissions
+from app.dependencies.permissions import require_any_permissions, require_permissions
 from app.modules.diagnostics.service import DiagnosticsService
 from app.schemas.pharmacy import (
     PaginatedResponse,
@@ -182,3 +182,9 @@ def delete_diagnostic_order(
 )
 def get_diagnostic_draft_for_visit(visit_id: UUID, user=Depends(get_current_user), db: Session = Depends(get_db)):
     return DiagnosticsService(db).build_investigation_draft_from_visit(visit_id, user)
+
+
+@router.post('/orders/{entity_id}/invoice', dependencies=[Depends(require_permissions('billing.invoice.create'))])
+def invoice_diagnostic_intake(entity_id: UUID, context=Depends(get_request_context), user=Depends(get_current_user), db: Session=Depends(get_db)):
+    invoice=DiagnosticsService(db).invoice_investigation(entity_id,user,context)
+    return {'invoice_id':str(invoice.id),'invoice_number':invoice.invoice_number}

@@ -1,3 +1,4 @@
+import { printHospitalDocument } from '../../../shared/utils/hospital-branding';
 import { CommonModule } from '@angular/common';
 import { Component, inject } from '@angular/core';
 
@@ -38,5 +39,5 @@ export class InformationDeskComponent {
 
   load(): void { this.loading = true; this.error = ''; this.service.load().subscribe({ next: data => { this.doctors = data.doctors; this.schedules = data.schedules; this.services = data.services.filter(item => item.is_active); this.loading = false; }, error: error => { this.loading = false; this.error = error?.error?.error?.message || 'Information could not be loaded.'; this.notifications.error(this.error); } }); }
   rosterFor(doctorId: string): string { const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']; return this.schedules.filter(item => item.doctor_user_id === doctorId).map(item => `${days[item.weekday] || item.weekday} ${item.start_time}-${item.end_time}`).join(', ') || 'No roster configured'; }
-  print(): void { window.print(); }
+  print(): void { void printHospitalDocument(window); }
 }

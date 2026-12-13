@@ -9,7 +9,7 @@ from app.models.billing_policy import BillingCommand
 
 def financial_command(method):
     @wraps(method)
-    def wrapped(self, invoice_id, payload, actor, context):
+    def wrapped(self, invoice_id, payload, actor, context, **kwargs):
         from app.modules.support_posting.service import lock_branch
         lock_branch(self.db, actor)
         self.db.execute(select(BillingInvoice.id).where(BillingInvoice.id == invoice_id).with_for_update())
@@ -30,5 +30,5 @@ def financial_command(method):
             requires_approval = any((item.financial_snapshot or {}).get('rules', {}).get('refund_approval_required', False) for item in invoice.items)
             if requires_approval and 'billing.service.manage' not in AuthService(self.db).get_effective_permissions(actor):
                 raise AppException(403, 'billing_refund_approval', 'This invoice requires billing administrator refund approval')
-        return method(self, invoice_id, payload, actor, context)
+        return method(self, invoice_id, payload, actor, context, **kwargs)
     return wrapped

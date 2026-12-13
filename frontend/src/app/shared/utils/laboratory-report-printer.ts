@@ -1,3 +1,4 @@
+import { printHospitalDocument } from './hospital-branding';
 import { escapePrintHtml, renderPrintLines } from './print-layout.utils';
 
 type PrintableLabItem = {
@@ -163,7 +164,7 @@ export function printLaboratoryReport(item: PrintableLabItem): boolean {
     return false;
   }
   printWindow.focus();
-  printWindow.print();
-  setTimeout(() => document.body.removeChild(iframe), 1500);
+  void printHospitalDocument(printWindow);
+  setTimeout(() => document.body.removeChild(iframe), 300000);
   return true;
 }

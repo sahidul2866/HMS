@@ -1,6 +1,16 @@
 import { environment } from '../../../environments/environment';
 
-export const runtimeConfig = {
+export interface HospitalBranding {
+  name: string;
+  nameBn?: string;
+  tagline?: string;
+  address: string;
+  directions?: string;
+  phones?: string[];
+  logoUrl?: string;
+}
+
+export const runtimeConfig: { apiBaseUrl: string; hospitalBranding?: HospitalBranding } = {
   apiBaseUrl: environment.apiBaseUrl,
 };
 
@@ -13,9 +23,12 @@ export async function loadRuntimeConfig(): Promise<void> {
       return;
     }
 
-    const payload = (await response.json()) as { apiBaseUrl?: string };
+    const payload = (await response.json()) as { apiBaseUrl?: string; hospitalBranding?: HospitalBranding };
     if (payload.apiBaseUrl?.trim()) {
       runtimeConfig.apiBaseUrl = payload.apiBaseUrl.trim();
+    }
+    if (payload.hospitalBranding?.name && payload.hospitalBranding?.address) {
+      runtimeConfig.hospitalBranding = payload.hospitalBranding;
     }
   } catch {
     // Fall back to the default local API base URL.

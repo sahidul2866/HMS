@@ -1,3 +1,4 @@
+import { printHospitalDocument } from '../../../../shared/utils/hospital-branding';
 import { CommonModule } from '@angular/common';
 import { afterNextRender, Injector, AfterViewInit, Component, ElementRef, EventEmitter, Input, OnDestroy, Output, ViewChild, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -123,6 +124,6 @@ export class AppointmentConfirmationComponent implements AfterViewInit, OnDestro
     const popup = window.open('', '_blank', 'width=850,height=900');
     if (!popup) { this.error = 'Allow pop-ups to print / প্রিন্ট করতে পপ-আপ অনুমতি দিন।'; return; }
     popup.document.write(this.documentHtml()); popup.document.close();
-    void popup.document.fonts.ready.then(() => { popup.focus(); popup.print(); });
+    void popup.document.fonts.ready.then(() => { popup.focus(); void printHospitalDocument(popup); });
   }
 }

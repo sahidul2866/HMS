@@ -176,10 +176,10 @@ class BillingOperations:
             totals['posted_count']+=1
             returned=sum((r.credit_amount for r in invoice.refunds if r.refund_type=='return'),Decimal(0))
             for target in (totals,creators.setdefault(str(invoice.billed_by_user_id),{'name':invoice.billed_by_name,'gross':Decimal(0),'discount':Decimal(0),'net':Decimal(0),'collected':Decimal(0),'refunded':Decimal(0),'due':Decimal(0),'returned':Decimal(0)})):
-                target['gross']+=invoice.sub_total+invoice.item_discount_amount;target['discount']+=invoice.discount_amount;target['net']+=invoice.total_amount-returned;target['returned']+=returned;target['collected']+=sum((p.amount for p in invoice.payments),Decimal(0));target['refunded']+=invoice.refunded_amount;target['due']+=invoice.due_amount
+                target['gross']+=invoice.sub_total+invoice.item_discount_amount;target['discount']+=invoice.discount_amount;target['net']+=invoice.total_amount-returned;target['returned']+=returned;target['collected']+=sum((p.amount for p in invoice.payments if p.status == 'settled'),Decimal(0));target['refunded']+=invoice.refunded_amount;target['due']+=invoice.due_amount
             # Department allocations use frozen item classifications; mixed invoices reconcile to their totals.
             invoice_values={'gross':invoice.sub_total+invoice.item_discount_amount,'discount':invoice.discount_amount,
-                'net':invoice.total_amount-returned,'returned':returned,'collected':sum((p.amount for p in invoice.payments),Decimal(0)),
+                'net':invoice.total_amount-returned,'returned':returned,'collected':sum((p.amount for p in invoice.payments if p.status == 'settled'),Decimal(0)),
                 'refunded':invoice.refunded_amount,'due':invoice.due_amount}
             weights={}
             for line in invoice.items:
@@ -192,7 +192,9 @@ class BillingOperations:
                 for key,value in invoice_values.items():
                     amount=value-allocated[key] if index==len(weights)-1 else (value*weight/total_weight).quantize(Decimal('.01')) if total_weight else Decimal(0)
                     target[key]+=amount;allocated[key]+=amount
-            for payment in invoice.payments:methods[payment.payment_method]=methods.get(payment.payment_method,Decimal(0))+payment.amount
+            for payment in invoice.payments:
+                if payment.status == 'settled':
+                    methods[payment.payment_method]=methods.get(payment.payment_method,Decimal(0))+payment.amount
         def serial(value):
             if isinstance(value,Decimal):return str(value)
             if isinstance(value,dict):return {k:serial(v) for k,v in value.items()}

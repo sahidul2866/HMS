@@ -3,12 +3,14 @@ import { Observable, catchError, of, throwError } from 'rxjs';
 
 import { ApiBaseService } from './api-base.service';
 import { ApiCacheService } from './api-cache.service';
+import { LicensingService } from './licensing.service';
 import { User } from '../models/auth.models';
 import { inject } from '@angular/core';
 
 @Injectable({ providedIn: 'root' })
 export class CurrentUserService extends ApiBaseService {
   private readonly cache = inject(ApiCacheService);
+  private readonly licensing = inject(LicensingService);
   private currentUser$?: Observable<User>;
 
   getCurrentUser(): Observable<User> {
@@ -18,7 +20,7 @@ export class CurrentUserService extends ApiBaseService {
           if (error?.status !== 401) {
             return throwError(() => error);
           }
-          return this.http.get<User>(this.url('/patient-auth/me'));
+          return this.licensing.patientAuthFallback(error, () => this.http.get<User>(this.url('/patient-auth/me')));
         })
       )
     );

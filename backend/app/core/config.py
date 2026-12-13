@@ -29,6 +29,10 @@ class Settings(BaseSettings):
 
     app_name: str = Field(default="MediProfit API", alias="APP_NAME")
     app_env: Literal["development", "staging", "production"] = Field(default="development", alias="APP_ENV")
+    hospital_id: str | None = Field(default=None, alias="HOSPITAL_ID")
+    hospital_name: str = Field(default="Hospital", alias="HOSPITAL_NAME")
+    license_public_key: str | None = Field(default=None, alias="LICENSE_PUBLIC_KEY")
+    license_enforcement: bool = Field(default=False, alias="LICENSE_ENFORCEMENT")
     debug: bool | str = Field(default=True, alias="DEBUG")
     # "Today" on operational dashboards follows the hospital's clock, not UTC (Dhaka is UTC+6, so UTC "today" lags until 06:00).
     hospital_timezone: str = Field(default="Asia/Dhaka", alias="HOSPITAL_TIMEZONE")

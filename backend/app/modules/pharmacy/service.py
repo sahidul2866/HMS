@@ -1998,7 +1998,7 @@ class PharmacyService:
 
     def create_investigation_setting(self, payload: PharmacyInvestigationSettingCreate, actor: User, context: dict[str, str | None]) -> PharmacyInvestigationSettingRead:
         self._ensure_setting_uniqueness(payload)
-        item = PharmacyInvestigationSetting(branch_id=actor.branch_id, **payload.model_dump(), code=payload.code.strip().upper(), created_by=actor.id, updated_by=actor.id)
+        item = PharmacyInvestigationSetting(branch_id=actor.branch_id, **payload.model_dump(exclude={"code"}), code=payload.code.strip().upper(), created_by=actor.id, updated_by=actor.id)
         self.repository.create(item)
         self._commit_and_log(actor=actor, action="pharmacy.investigation_setting.create", entity_type="pharmacy_investigation_setting", entity_id=str(item.id), detail={"code": item.code}, context=context)
         self.db.refresh(item)
@@ -2145,10 +2145,14 @@ class PharmacyService:
             if source_order:
                 source_order.status = "in_progress"
                 source_order.updated_by = actor.id
+        self._prepare_investigation_worklists(item, actor)
         self._commit_and_log(actor=actor, action="pharmacy.investigation.create", entity_type="pharmacy_investigation", entity_id=str(item.id), detail={"investigation_number": item.investigation_number}, context=context)
         self.db.refresh(item)
         item = self.repository.get_investigation(item.id)
         return self._serialize_investigation(item)
+
+    def _prepare_investigation_worklists(self, investigation, actor):
+        pass
 
     def get_investigation(self, entity_id, actor: User) -> PharmacyInvestigationRead:
         item = self.repository.get_investigation(entity_id)

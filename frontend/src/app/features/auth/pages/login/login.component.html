@@ -63,7 +63,7 @@
       <div class="input-shell">
         <span class="input-accent" aria-hidden="true"></span>
         <span class="input-icon field-label-icon field-label-icon-mail" aria-hidden="true"></span>
-        <input id="login-identity" type="text" formControlName="username_or_email" placeholder="superadmin or name@hospital.com" />
+        <input id="login-identity" type="text" formControlName="username_or_email" placeholder="Your username or email" autocomplete="username" />
       </div>
     </label>
 
@@ -77,6 +77,7 @@
         <span class="input-icon field-label-icon field-label-icon-lock" aria-hidden="true"></span>
         <input
           id="login-password"
+          autocomplete="current-password"
           [type]="showPassword ? 'text' : 'password'"
           formControlName="password"
           placeholder="Enter your password"

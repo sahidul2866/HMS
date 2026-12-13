@@ -270,6 +270,8 @@ class PharmacyInvestigation(Base, BaseModelMixin):
 
 
 class PharmacyInvestigationItem(Base, BaseModelMixin):
+    lab_order_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True), ForeignKey("lab_orders.id"))
+    radiology_order_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True), ForeignKey("radiology_orders.id"))
     __tablename__ = "pharmacy_investigation_items"
 
     investigation_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), ForeignKey("pharmacy_investigations.id"), nullable=False)

@@ -1,3 +1,4 @@
+import { printHospitalDocument } from '../../../../shared/utils/hospital-branding';
 import { DialogDirective } from '../../../../shared/directives/dialog.directive';
 import { SessionService } from '../../../../core/services/session.service';
 import { CommonModule } from '@angular/common';
@@ -155,7 +156,7 @@ export class OTManagementComponent {
 
   postInvoice(id:string):void{if(this.saving)return;this.saving=true;this.otService.postChargeInvoice(id).subscribe({next:()=>{this.saving=false;this.success='Invoice posted. Open it to collect payment at the cashier.';if(this.selectedSchedule)this.selectSchedule(this.selectedSchedule);},error:e=>{this.saving=false;this.showError(e);}});}
   printCaseSheet(): void {
-    window.print();
+    void printHospitalDocument(window);
   }
 
   formatMoney(value: number | string | null | undefined): string {

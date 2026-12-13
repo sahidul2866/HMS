@@ -18,3 +18,9 @@ coverage/
 .vs/
 .runtime/
 frontend/test-results/
+
+# Vendor secrets and issued hospital license artifacts
+*-private.pem
+*.license
+
+deployment/digitalocean/.env

@@ -82,6 +82,8 @@ def cancellation_plan(db, item, quantity, previously_returned, actor):
                 add(locked(RadiologyOrder, order.radiology_order_id))
         elif link.source_entity_type == 'pharmacy_dispense':
             add(locked(PharmacyDispense, link.source_entity_id))
+        elif link.source_entity_type == 'lab_order':
+            add(locked(LabOrder, link.source_entity_id))
         elif link.source_entity_type == 'radiology_order':
             add(locked(RadiologyOrder, link.source_entity_id))
         elif link.source_entity_type == 'lab_order_item':

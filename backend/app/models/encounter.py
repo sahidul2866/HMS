@@ -25,6 +25,20 @@ class IPDBed(Base, BaseModelMixin):
 
 
 class OPDVisit(Base, BaseModelMixin):
+    @property
+    def signed_prescription(self):
+        from sqlalchemy.orm import object_session
+        from sqlalchemy import select
+        from app.models.prescription import PrescriptionRevision
+        session = object_session(self)
+        if not session: return None
+        row = session.scalar(select(PrescriptionRevision).where(PrescriptionRevision.visit_id == self.id).order_by(PrescriptionRevision.version.desc()).limit(1))
+        return row.snapshot if row else None
+
+    prescription_data: Mapped[dict | None] = mapped_column(JSON)
+    prescription_template_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True), ForeignKey('configuration_profiles.id'))
+    clinical_version: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default='0')
+    consultation_payment_source: Mapped[str] = mapped_column(String(30), nullable=False, default='pending', server_default='pending')
     __tablename__ = "opd_visits"
 
     branch_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True), ForeignKey("branches.id"))
@@ -61,6 +75,7 @@ class OPDVisit(Base, BaseModelMixin):
     consultation_discount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False, default=0)
     consultation_total: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False, default=0)
     consultation_payment_status: Mapped[str] = mapped_column(String(30), nullable=False, default="unpaid")
+    prescription_status: Mapped[str] = mapped_column(String(20), nullable=False, default='draft', server_default='draft')
     consultation_paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     billing_serial_required: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     attendance_status: Mapped[str] = mapped_column(String(30), nullable=False, default="present")
@@ -79,7 +94,10 @@ class OPDVisit(Base, BaseModelMixin):
 
 
 class OPDVisitOrder(Base, BaseModelMixin):
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default='0')
+    request_key: Mapped[str | None] = mapped_column(String(100))
     __tablename__ = "opd_visit_orders"
+    prescription_detail: Mapped[dict | None] = mapped_column(JSON)
 
     visit_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), ForeignKey("opd_visits.id"), nullable=False)
     order_type: Mapped[str] = mapped_column(String(30), nullable=False)

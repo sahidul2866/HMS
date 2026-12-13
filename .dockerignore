@@ -1,0 +1,16 @@
+.git
+**/node_modules
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.angular
+**/dist
+**/.env
+**/*.license
+**/*-private.pem
+**/test-results
+output
+tmp
+deployment/*.zip
+
+.runtime

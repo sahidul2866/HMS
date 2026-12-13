@@ -1,3 +1,4 @@
+import { printHospitalDocument } from './hospital-branding';
 import { buildBarcodeSvg, escapePrintHtml } from './print-layout.utils';
 
 export function printRadiologyEnvelopeLabel(payload: { patientNumber: string; patientName: string; visitNumber: string; studyName: string; reportNumber: string }): boolean {
@@ -10,5 +11,5 @@ export function printRadiologyEnvelopeLabel(payload: { patientNumber: string; pa
   doc.open(); doc.write(html); doc.close();
   const win = iframe.contentWindow;
   if (!win) { document.body.removeChild(iframe); return false; }
-  win.focus(); win.print(); setTimeout(() => iframe.remove(), 1200); return true;
+  win.focus(); void printHospitalDocument(win); setTimeout(() => iframe.remove(), 300000); return true;
 }

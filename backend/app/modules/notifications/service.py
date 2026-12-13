@@ -489,6 +489,13 @@ class NotificationsService:
         clauses: list[Any] = [Notification.recipient_user_id == actor.id, Notification.is_active.is_(True)]
         if actor.branch_id:
             clauses.append(or_(Notification.branch_id == actor.branch_id, Notification.branch_id.is_(None)))
+        from app.core.licensing import DOMAIN_MODULES
+        from app.modules.licensing.service import LicenseService
+        licensing = LicenseService(self.db)
+        if licensing.enforced:
+            modules = licensing.entitlement()
+            blocked = [domain for domain, code in DOMAIN_MODULES.items() if code not in modules]
+            clauses.append(Notification.module.notin_(blocked))
         return tuple(clauses)
 
     def _get_owned(self, notification_id: UUID, actor: User) -> Notification:

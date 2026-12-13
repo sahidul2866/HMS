@@ -4,6 +4,7 @@ import { Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 
+import { LicensingService } from '../../../../core/services/licensing.service';
 import { User } from '../../../../core/models/auth.models';
 import { ActionConfirmationService } from '../../../../core/services/action-confirmation.service';
 import { DoctorDirectoryService } from '../../../../core/services/doctor-directory.service';
@@ -112,6 +113,8 @@ export class ConfigurationWorkspaceComponent {
   private readonly route = inject(ActivatedRoute);
 
   workspace: ConfigurationWorkspace | null = null;
+  private readonly licensing = inject(LicensingService);
+  private licensedModules = new Set<string>();
   profiles: ConfigurationProfile[] = [];
   doctors: User[] = [];
   readonly context = (this.route.snapshot.data['configurationContext'] as ConfigContext) || 'admin';
@@ -144,11 +147,14 @@ export class ConfigurationWorkspaceComponent {
 
   constructor() {
     this.doctorDirectoryService.listDoctors().subscribe((doctors) => (this.doctors = doctors));
-    this.load();
+    this.licensing.access().subscribe({next: access => {
+      this.licensedModules = new Set(access.modules);
+      this.load();
+    }, error: () => { this.licensedModules = new Set(); }});
   }
 
   get visibleProfileTypes(): Array<{ key: ConfigType; label: string; description: string }> {
-    return this.profileTypes.filter((type) => (this.context === 'opd' ? this.opdProfileTypes.includes(type.key) : !this.opdProfileTypes.includes(type.key)));
+    return this.profileTypes.filter(type => this.licensedModules.has(type.key === 'invoice_layout' ? 'M10' : type.key.startsWith('patient_') ? 'M20' : 'M08')).filter((type) => (this.context === 'opd' ? this.opdProfileTypes.includes(type.key) : !this.opdProfileTypes.includes(type.key)));
   }
 
   get heroKicker(): string {

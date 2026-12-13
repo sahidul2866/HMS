@@ -24,6 +24,7 @@ from app.schemas.billing import (
     BillingSettingsUpdate,
     BillingServiceControlsUpdate,
     BillingInvoiceVoidRequest,
+    BillingInvoiceCancelRequest,
     BillingPaymentCreate,
     BillingRefundCreate,
     BillingReturnCreate,
@@ -412,3 +413,44 @@ def payment_options(user=Depends(get_current_user),db:Session=Depends(get_db)):
     stmt=select(BankAccount).where(BankAccount.is_active.is_(True))
     if user.branch_id: stmt=stmt.where(BankAccount.branch_id==user.branch_id)
     return {"mobile_providers":["bkash","nagad","rocket","upay","other"],"bank_accounts":[{"id":str(b.id),"name":b.account_name} for b in db.scalars(stmt)],"manual_recording":True}
+
+
+# Billing policy administration is part of Billing, independent of the full
+# Accounting workspace. Keep legacy settings UI paths compatible.
+from app.schemas.billing_policy import PolicyCreate, SettlementCreate
+from app.modules.billing.policies import FinancialPolicies
+
+
+@router.get('/policies', dependencies=[Depends(require_permissions('billing.view'))])
+def financial_policies(user=Depends(get_current_user), db: Session=Depends(get_db)):
+    return operation_payload(FinancialPolicies(db).list(user))
+
+
+@router.post('/policies', dependencies=[Depends(require_permissions('billing.service.manage'))])
+def create_financial_policy(payload: PolicyCreate, user=Depends(get_current_user), db: Session=Depends(get_db)):
+    return operation_payload(FinancialPolicies(db).create(payload,user))
+
+
+@router.get('/allocations', dependencies=[Depends(require_permissions('reporting.financial.view'))])
+def financial_allocations(user=Depends(get_current_user), db: Session=Depends(get_db)):
+    return operation_payload(FinancialPolicies(db).entries(user))
+
+
+@router.post('/settlements', dependencies=[Depends(require_permissions('billing.service.manage'))])
+def settle_financial_account(payload: SettlementCreate, user=Depends(get_current_user), db: Session=Depends(get_db)):
+    return operation_payload(FinancialPolicies(db).settle(payload,user))
+
+
+@router.get('/referrers', response_model=list[ReferredDoctorRead], dependencies=[Depends(require_permissions('billing.view'))])
+def registered_referrers(user=Depends(get_current_user), db: Session=Depends(get_db)):
+    return BillingServiceManager(db).list_doctors(user)
+
+
+@router.post('/referrers', response_model=ReferredDoctorRead, dependencies=[Depends(require_permissions('billing.service.manage'))])
+def register_referrer(payload: ReferredDoctorCreate, context=Depends(get_request_context), user=Depends(get_current_user), db: Session=Depends(get_db)):
+    return BillingServiceManager(db).create_doctor(payload,user,context)
+
+
+@router.post('/invoices/{invoice_id}/cancel', response_model=BillingInvoiceRead, dependencies=[Depends(require_permissions('billing.invoice.void', 'billing.payment.refund'))])
+def cancel_invoice(invoice_id: UUID, payload: BillingInvoiceCancelRequest, context=Depends(get_request_context), user=Depends(get_current_user), db: Session=Depends(get_db)):
+    return BillingServiceManager(db).cancel_invoice(invoice_id,payload,user,context)

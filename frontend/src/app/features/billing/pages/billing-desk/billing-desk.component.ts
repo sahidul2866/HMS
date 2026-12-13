@@ -1,3 +1,4 @@
+import { hospitalLetterheadHtml, printHospitalDocument } from '../../../../shared/utils/hospital-branding';
 import { SplitPaymentComponent } from '../../components/split-payment.component';
 import { AppointmentHandoverComponent } from '../../../appointments/components/appointment-handover.component';
 import { AppointmentJourneyService } from '../../../appointments/services/appointment-journey.service';
@@ -332,14 +333,7 @@ export class BillingDeskComponent {
     const renderCopy = (copyLabel: string) => `
       <section class="invoice-copy">
         <div class="copy-header">
-          <div class="brand-block">
-            <div class="brand-mark">MP</div>
-            <div class="brand-copy">
-              <p class="clinic-name">MediProfit</p>
-              <p>Address : 461, Firmview Super Market, Firmgate, Dhaka-1205</p>
-              <p>Contact : +8801720981682</p>
-            </div>
-          </div>
+          ${hospitalLetterheadHtml()}
           <div class="copy-tag">${escapePrintHtml(copyLabel)}</div>
         </div>
 
@@ -733,7 +727,7 @@ export class BillingDeskComponent {
       return;
     }
     frameWindow.focus();
-    frameWindow.print();
+    void printHospitalDocument(frameWindow);
   }
 
   printStickerPreview(): void {

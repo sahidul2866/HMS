@@ -4,6 +4,7 @@ import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/ro
 import { filter } from 'rxjs';
 
 import { SessionService } from '../../core/services/session.service';
+import { licensedRoute, LicensingService } from '../../core/services/licensing.service';
 import { ModuleRegistryService } from '../../core/services/module-registry.service';
 import { MenuItem, MenuSection, menuSections } from '../menu.config';
 
@@ -28,9 +29,15 @@ export class SidebarComponent {
   sections: MenuSection[] = [];
   items: MenuItem[] = [];
   expandedGroups = new Set<string>();
-  private enabledModules: Set<string> | null = null;
+  private enabledModules: Set<string> | null = new Set();
 
   constructor() {
+    inject(LicensingService).changed.subscribe(() => {
+      this.moduleRegistry.availability().subscribe({next: modules => {
+        this.enabledModules = new Set(modules.filter(item => item.enabled).map(item => item.module_code));
+        this.refreshNavigation();
+      }, error: () => { this.enabledModules = new Set(); this.refreshNavigation(); }});
+    });
     this.sessionService.state$.subscribe((state) => {
       if (!state.authenticated) {
         this.enabledModules = null;
@@ -44,7 +51,7 @@ export class SidebarComponent {
         },
         error: () => {
           // Navigation must remain usable if the availability endpoint is temporarily unavailable.
-          this.enabledModules = null;
+          this.enabledModules = new Set();
           this.refreshNavigation();
         },
       });
@@ -131,7 +138,7 @@ export class SidebarComponent {
         if (!this.isModuleEnabled(item)) {
           return false;
         }
-        if (item.children?.length) {
+        if (item.children) {
           return item.children.length > 0;
         }
         return item.permissionMode === 'any' ? this.sessionService.hasAnyPermission(item.permissions) : this.sessionService.hasPermission(item.permissions);
@@ -142,34 +149,7 @@ export class SidebarComponent {
     if (!this.enabledModules || !item.route) {
       return true;
     }
-    const route = item.route.split('?')[0];
-    const moduleByRoute: Array<[string, string]> = [
-      ['/opd/nursing', 'M07'],
-      ['/appointments', 'M05'],
-      ['/patients', 'M03'],
-      ['/opd', 'M08'],
-      ['/queue', 'M06'],
-      ['/billing', 'M10'],
-      ['/accounting', 'M12'],
-      ['/laboratory', 'M16'],
-      ['/radiology', 'M18'],
-      ['/pharmacy', 'M19'],
-      ['/portal', 'M20'],
-      ['/telemedicine', 'M21'],
-      ['/er', 'M22'],
-      ['/ipd', 'M29'],
-      ['/ot', 'M35'],
-      ['/blood-bank', 'M36'],
-      ['/catering', 'M38'],
-      ['/transport', 'M40'],
-      ['/inventory', 'M43'],
-      ['/hr', 'M46'],
-      ['/reporting', 'M49'],
-      ['/configuration', 'M01'],
-      ['/admin', 'M01'],
-    ];
-    const match = moduleByRoute.find(([prefix]) => route === prefix || route.startsWith(`${prefix}/`));
-    return !match || this.enabledModules.has(match[1]);
+    return licensedRoute(item.route, this.enabledModules);
   }
 
   private refreshNavigation(): void {

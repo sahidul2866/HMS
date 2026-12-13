@@ -48,7 +48,7 @@ export class DiagnosticWorkflowService extends ApiBaseService {
   }
 
   deliverReport(payload: {
-    invoice_id: string;
+    invoice_id: string | null;
     patient_id: string;
     report_number: string;
     report_type: 'laboratory' | 'radiology';

@@ -167,6 +167,7 @@
         </div>
 
         <form class="modal-grid" [formGroup]="form" (ngSubmit)="submit()">
+          @if (hrEnabled) {
           <label class="field field--wide">
             <span>Existing Employee</span>
             <select formControlName="employee_id" (change)="onEmployeeChanged()">
@@ -177,6 +178,8 @@
             </select>
             <small class="field-hint">Selecting an employee fills identity details from HR so admin only chooses username, role, and temporary password.</small>
           </label>
+
+          }
 
           @if (selectedEmployee) {
             <div class="employee-lock field--wide">

@@ -7,6 +7,8 @@
         <div class="page-subtitle">Manage laboratory and radiology investigation orders with patient, billing, room, and report context.</div>
       </div>
       <div class="toolbar-row">
+        @if (labEnabled) { <button class="secondary-btn" type="button" (click)="clinicalWorklist('laboratory')">Laboratory worklist</button> }
+        @if (radiologyEnabled) { <button class="secondary-btn" type="button" (click)="clinicalWorklist('radiology')">Radiology worklist</button> }
         <button class="primary-btn" type="button" (click)="openCreate()">New Order</button>
       </div>
     </div>
@@ -88,6 +90,7 @@
               <td><span class="pill">{{ item.status }}</span></td>
               <td>{{ item.total_amount }}</td>
               <td class="action-cell">
+                @if (billingEnabled) { <button class="secondary-btn" type="button" [disabled]="!!invoicePending" (click)="bill(item)">Bill / collect</button> }
                 <button class="secondary-btn" type="button" (click)="selectInvestigation(item)">Edit</button>
                 <button class="danger-btn" type="button" (click)="remove(item)">Delete</button>
               </td>
@@ -146,10 +149,10 @@
         }
 
         <form class="form-grid" [formGroup]="form" (ngSubmit)="submit()">
-          <label class="field"><span>Customer</span><select formControlName="customer_id"><option value="">Optional customer</option>@for (item of customers; track item.id) {<option [value]="item.id">{{ item.customer_number }} · {{ item.name }}</option>}</select></label>
-          <label class="field"><span>Patient</span><select formControlName="patient_id"><option value="">Optional patient</option>@for (item of patients; track item.id) {<option [value]="item.id">{{ item.patient_number }} · {{ item.first_name }} {{ item.last_name }}</option>}</select></label>
+          @if (pharmacyEnabled) { <label class="field"><span>Customer</span><select formControlName="customer_id"><option value="">Optional customer</option>@for (item of customers; track item.id) {<option [value]="item.id">{{ item.customer_number }} · {{ item.name }}</option>}</select></label> }
+          <label class="field"><span>Patient</span><select formControlName="patient_id"><option value="">Select registered patient</option>@for (item of patients; track item.id) {<option [value]="item.id">{{ item.patient_number }} · {{ item.first_name }} {{ item.last_name }}</option>}</select></label>
           <label class="field"><span>Ordered At</span><input type="date" formControlName="ordered_at" /></label>
-          <label class="field"><span>Status</span><select formControlName="status"><option value="ordered">Ordered</option><option value="collected">Collected</option><option value="processing">Processing</option><option value="completed">Completed</option><option value="verified">Verified</option></select></label>
+          <label class="field"><span>Intake status</span><input formControlName="status" readonly /></label>
           <label class="field"><span>Discount Amount</span><input type="number" min="0" step="0.01" formControlName="discount_amount" /></label>
           <label class="field"><span>Report Title</span><input type="text" formControlName="report_title" /></label>
           <label class="field field--wide"><span>Printable Schema</span><textarea rows="2" formControlName="printable_schema" placeholder="Reserved for future printable report JSON/layout metadata"></textarea></label>
@@ -160,32 +163,26 @@
           <div class="line-items field--wide" formArrayName="items">
             <div class="line-items__head">
               <h3>Selected Tests</h3>
-              <button class="secondary-btn" type="button" (click)="addItem()">Add Test</button>
+              @if (!selectedInvestigation) { <button class="secondary-btn" type="button" (click)="addItem()">Add Test</button> }
             </div>
             @for (group of items.controls; track $index; let index = $index) {
               <div class="line-item-card" [formGroupName]="index">
                 <div class="line-item-card__head">
                   <strong>Test {{ index + 1 }}</strong>
-                  <button class="danger-btn" type="button" (click)="removeItem(index)">Remove</button>
+                  @if (!selectedInvestigation) { <button class="danger-btn" type="button" (click)="removeItem(index)">Remove</button> }
                 </div>
                 <div class="line-item">
-                  <select formControlName="setting_id" (change)="onSettingChanged(index)">
+                  <select formControlName="setting_id" [attr.disabled]="selectedInvestigation ? true : null" (change)="onSettingChanged(index)">
                     <option value="">Select test</option>
                     @for (item of settings; track item.id) {
                       <option [value]="item.id">{{ item.code }} · {{ item.test_name }} · {{ item.category_name }}</option>
                     }
                   </select>
-                  <select formControlName="status">
-                    <option value="ordered">Ordered</option>
-                    <option value="collected">Collected</option>
-                    <option value="processing">Processing</option>
-                    <option value="completed">Completed</option>
-                    <option value="verified">Verified</option>
-                  </select>
-                  <input type="number" min="0" step="0.01" formControlName="fee" placeholder="Fee" />
+                  <input formControlName="status" readonly aria-label="Intake test status" />
+                  <input type="number" min="0" step="0.01" formControlName="fee" [readOnly]="!!selectedInvestigation" placeholder="Fee" />
                 </div>
                 <div class="line-item line-item--detail">
-                  <textarea rows="2" formControlName="result_text" placeholder="Result entry"></textarea>
+                  <p class="muted-line">Collect samples and enter or verify findings in the laboratory or radiology worklist.</p>
                   <textarea rows="2" formControlName="note" placeholder="Technician note"></textarea>
                 </div>
               </div>

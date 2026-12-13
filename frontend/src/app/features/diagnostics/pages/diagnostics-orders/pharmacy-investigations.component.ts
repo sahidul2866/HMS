@@ -1,3 +1,4 @@
+import { LicensingService } from '../../../../core/services/licensing.service';
 import { CommonModule } from '@angular/common';
 import { Component, inject } from '@angular/core';
 import { FormArray, FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -20,12 +21,18 @@ import { PharmacyService } from '../../../pharmacy/services/pharmacy.service';
 export class PharmacyInvestigationsComponent {
   private readonly fb = inject(FormBuilder);
   private readonly pharmacyService = inject(PharmacyService);
+  private readonly licensing = inject(LicensingService);
   private readonly patientService = inject(PatientService);
   private readonly notificationService = inject(NotificationService);
   private readonly confirmationService = inject(ActionConfirmationService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
+  billingEnabled = false;
+  pharmacyEnabled = false;
+  labEnabled = false;
+  radiologyEnabled = false;
+  invoicePending: string | null = null;
   investigations: PharmacyInvestigation[] = [];
   settings: PharmacyInvestigationSetting[] = [];
   customers: PharmacyCustomer[] = [];
@@ -49,7 +56,7 @@ export class PharmacyInvestigationsComponent {
 
   readonly form = this.fb.group({
     customer_id: [''],
-    patient_id: [''],
+    patient_id: ['', Validators.required],
     source_visit_id: [''],
     ordered_at: [new Date().toISOString().slice(0, 10), Validators.required],
     status: ['ordered', Validators.required],
@@ -88,9 +95,20 @@ export class PharmacyInvestigationsComponent {
 
   loadReferenceData(): void {
     this.pharmacyService.listInvestigationSettings({ page: 1, page_size: 100, is_active: 'true' }).subscribe((response) => (this.settings = response.items));
-    this.pharmacyService.listCustomers({ page: 1, page_size: 100 }).subscribe((response) => (this.customers = response.items));
+    this.licensing.access().subscribe(access => { this.billingEnabled = access.modules.includes('M10'); this.pharmacyEnabled = access.modules.includes('M19'); this.labEnabled = access.modules.includes('M16'); this.radiologyEnabled = access.modules.includes('M18'); if (this.pharmacyEnabled) this.pharmacyService.listCustomers({ page: 1, page_size: 100 }).subscribe(response => this.customers = response.items); });
     this.patientService.list().subscribe((patients) => (this.patients = patients));
   }
+
+  bill(item: PharmacyInvestigation): void {
+    if (!this.billingEnabled || this.invoicePending) return;
+    this.invoicePending = item.id;
+    this.pharmacyService.invoiceInvestigation(item.id).subscribe({
+      next: invoice => { this.invoicePending = null; void this.router.navigate(['/billing/list'], {queryParams: {invoiceId: invoice.invoice_id}}); },
+      error: () => { this.invoicePending = null; }
+    });
+  }
+
+  clinicalWorklist(area: string): void { void this.router.navigate([area === 'radiology' ? '/radiology' : '/laboratory']); }
 
   loadPage(): void {
     this.pharmacyService
@@ -153,6 +171,7 @@ export class PharmacyInvestigationsComponent {
   }
 
   openCreate(): void {
+    this.loadReferenceData();
     this.resetForm(false);
     this.editorOpen = true;
   }
@@ -197,7 +216,6 @@ export class PharmacyInvestigationsComponent {
     this.selectedInvestigation = null;
     this.draftMessage = '';
     this.items.clear();
-    this.addItem();
     this.form.reset({
       customer_id: '',
       patient_id: '',
@@ -211,6 +229,7 @@ export class PharmacyInvestigationsComponent {
       report_footer_note: '',
       printable_schema: '',
     });
+    this.addItem();
     if (clearRoute) {
       void this.router.navigate([], { relativeTo: this.route, queryParams: { opdVisitId: null }, queryParamsHandling: 'merge' });
     }

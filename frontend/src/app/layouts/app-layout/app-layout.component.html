@@ -62,11 +62,12 @@
           </button>
         </div>
         <div class="topbar-actions">
-          <app-global-scanner module="global" action="lookup"></app-global-scanner>
+          <a routerLink="/subscription">Hospital subscription</a>
+          @if (sessionService.hasPermission('scanner.use')) {<app-global-scanner module="global" action="lookup"></app-global-scanner>}
           @if (!isMobileViewport) {
             <ng-container [ngTemplateOutlet]="displayOptions"></ng-container>
           }
-          <app-notification-center></app-notification-center>
+          @if (sessionService.hasPermission('notification.view')) {<app-notification-center></app-notification-center>}
           <div class="account-menu" [class.open]="accountMenuOpen">
             <button class="account-menu-trigger" type="button" (click)="toggleAccountMenu()" aria-label="Open account menu" [attr.aria-expanded]="accountMenuOpen" aria-controls="account-menu-panel">
               <span class="account-avatar compact">{{ userInitials() || 'U' }}</span>

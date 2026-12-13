@@ -4,6 +4,7 @@ from decimal import Decimal
 from zoneinfo import ZoneInfo
 from sqlalchemy import select, or_, func
 from app.core.exceptions import AppException
+from app.core.licensing import domain_allowed
 from app.models.encounter import Appointment, OPDVisit, DoctorSlotBooking
 from app.models.billing import BillingInvoice, BillingPayment
 from app.models.patient import Patient
@@ -16,6 +17,9 @@ from app.schemas.encounter import OPDVisitCreate
 
 class AppointmentJourney:
     def __init__(self, db): self.db = db
+
+    def financial_ready(self, visit):
+        return bool(visit) and (not domain_allowed(self.db, "billing") or visit.consultation_payment_status == "paid")
 
     def accessible(self, appointment_id, actor, patient_id=None, lock=False):
         stmt=select(Appointment).where(Appointment.id==appointment_id)
@@ -47,6 +51,8 @@ class AppointmentJourney:
                 consulting_doctor_name=appointment.doctor.full_name,department_name=appointment.doctor.department.name if appointment.doctor.department else "General OPD",
                 chief_complaint=appointment.reason,visit_type=appointment.visit_type or "new",note=appointment.note),actor,{},source_appointment_id=appointment.id,
                 commit=False,defer_arrival=True,validate_slot_schedule=False,create_slot_booking=False)
+        if not domain_allowed(self.db,"billing"):
+            self.sync_serial(visit,actor)
         invoice=self.invoice(visit)
         self.db.commit()
         return {"appointment_id":appointment.id,"patient_id":appointment.patient_id,"visit_id":visit.id,"invoice_id":invoice.id if invoice else None}
@@ -99,7 +105,7 @@ class AppointmentJourney:
         self.db.flush()
         self.db.refresh(visit,with_for_update={"of":OPDVisit})
         token=self.db.scalar(select(QueueToken).where(QueueToken.visit_id==visit.id,QueueToken.queue_scope=="opd"))
-        eligible=visit.consultation_payment_status=="paid"
+        eligible=self.financial_ready(visit)
         if not eligible:
             if token and token.status not in {"in_progress","completed","cancelled"}: token.status="billing_hold"; visit.queue_status="billing_hold"
             if visit.status not in {"in_consultation","completed","prescribed","cancelled"}: visit.status="awaiting_billing"
@@ -125,7 +131,7 @@ class AppointmentJourney:
     def assess(self, appointment_id, vitals, actor, current_problem=None, history=None, allergy=None):
         appointment=self.accessible(appointment_id,actor,lock=True)
         visit=self.visit(appointment)
-        if appointment.status in {"cancelled", "completed"} or not visit or not visit.billing_serial_required or visit.status == "cancelled" or visit.consultation_payment_status!="paid":
+        if appointment.status in {"cancelled", "completed"} or not visit or not visit.billing_serial_required or visit.status == "cancelled" or not self.financial_ready(visit):
             raise AppException(409,"nursing_not_ready","Complete consultation payment first")
         if not visit.nursing_assessed_at:
             visit.vital_signs=vitals.strip()
@@ -143,7 +149,8 @@ class AppointmentJourney:
         return self.confirmation(appointment_id,actor)
 
     def nursing_queue(self, actor):
-        stmt=select(OPDVisit).where(OPDVisit.billing_serial_required.is_(True),OPDVisit.consultation_payment_status=="paid",OPDVisit.nursing_assessed_at.is_(None),OPDVisit.status!="cancelled")
+        stmt=select(OPDVisit).where(OPDVisit.billing_serial_required.is_(True),OPDVisit.nursing_assessed_at.is_(None),OPDVisit.status!="cancelled")
+        if domain_allowed(self.db,"billing"): stmt=stmt.where(OPDVisit.consultation_payment_status=="paid")
         if actor.branch_id: stmt=stmt.where(OPDVisit.branch_id==actor.branch_id)
         return [self.confirmation(v.source_appointment_id,actor) for v in self.db.scalars(stmt)]
 
@@ -159,7 +166,7 @@ class AppointmentJourney:
             data=profile.payload or {}
             for key in ["hospital_name","hospital_address","hospital_phone"]:
                 if not contact.get(key) and isinstance(data.get(key),str): contact[key]=data[key]
-        eligible=bool(invoice and invoice.status!="void" and invoice.due_amount<=0 and visit and visit.consultation_payment_status=="paid")
+        eligible=bool(visit and (not domain_allowed(self.db,"billing") or (invoice and invoice.status!="void" and invoice.due_amount<=0 and self.financial_ready(visit))))
         return {"appointment_id":a.id,"appointment_number":a.appointment_number,"patient_id":a.patient_id,"patient_name":" ".join(filter(None,[a.patient.first_name,a.patient.last_name])),"patient_number":a.patient.patient_number,
             "doctor_name":a.doctor.full_name,"department":a.doctor.department.name if a.doctor.department else "General OPD","specialization":a.doctor.opd_prescription_header_specialty,
             "appointment_at":a.appointment_at,"slot_end_at":booking.slot_end_at if booking else None,"branch_name":a.branch.name if a.branch else contact.get("hospital_name"),

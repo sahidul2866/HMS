@@ -1,3 +1,4 @@
+import { printHospitalDocument } from './hospital-branding';
 import { barcodeSvg } from './barcode';
 export interface ScanPrintPayload {
   title: string;
@@ -41,12 +42,13 @@ export function printScanLabel(payload: ScanPrintPayload): void {
           <div class="barcode" aria-label="Barcode">${barcode}</div>
           ${lines}
         </section>
-        <script>window.print(); window.close();</script>
+
       </body>
     </html>`;
   const popup = window.open('', '_blank', 'width=420,height=520');
   popup?.document.write(html);
   popup?.document.close();
+  if (popup) void printHospitalDocument(popup);
 }
 
 export function code39Svg(value: string): string {

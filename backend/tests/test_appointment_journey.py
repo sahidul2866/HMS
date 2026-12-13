@@ -104,11 +104,11 @@ def test_paid_appointment_enters_vitals_and_opd_queue_without_checkin(db):
     confirmation = journey.confirmation(a.id,actor)
     assert confirmation["attendance_status"] == "not_arrived"
     assert confirmation["queue_status"] == "waiting_nursing"
-    assert any(item.appointment_id == a.id for item in journey.nursing_queue(actor))
+    assert any(item["appointment_id"] == a.id for item in journey.nursing_queue(actor))
 
     journey.assess(a.id,"BP: 120/80 mmHg",actor)
     assert journey.confirmation(a.id,actor)["queue_status"] == "waiting"
-    assert not any(item.appointment_id == a.id for item in journey.nursing_queue(actor))
+    assert not any(item["appointment_id"] == a.id for item in journey.nursing_queue(actor))
 
     from app.modules.opd.service import OPDService
     visit_id = journey.confirmation(a.id,actor)["visit_id"]

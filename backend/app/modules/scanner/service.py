@@ -294,6 +294,9 @@ class ScannerService:
         return ScanResolvedRecord(record_type=record_type, record_id=record_id, display=display, module=module, permission=permission, route=route, query_params=query_params, data=data, status=data.get("status"), safety=safety or {})
 
     def _can_access(self, record: ScanResolvedRecord, user, permissions: set[str]) -> bool:
+        from app.core.licensing import domain_allowed
+        if not domain_allowed(self.db, record.data.get('queue_scope') if record.record_type == 'queue_token' else record.module):
+            return False
         allowed = record.permission in permissions or (record.record_type == "queue_token" and record.data.get("queue_scope") == "opd" and "opd.queue.view" in permissions)
         if not allowed:
             return False

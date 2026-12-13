@@ -4,7 +4,7 @@ from app.utils.accounting_time import today_local
 from app.core.exceptions import AppException
 from app.modules.accounting.controls import policy_for
 
-DEFAULT_CHANNELS={'patient_advance':'2210','cash':'1001','bank_transfer':'1020','bank':'1020','bkash':'1031','nagad':'1032','rocket':'1033','card':'1034'}
+DEFAULT_CHANNELS={'cheque':'1020','bangla_qr':'1035','patient_advance':'2210','cash':'1001','bank_transfer':'1020','bank':'1020','bkash':'1031','nagad':'1032','rocket':'1033','card':'1034'}
 
 
 def collection_account(db,actor,method,provider=None,on_date=None):

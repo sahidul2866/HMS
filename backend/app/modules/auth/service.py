@@ -38,7 +38,8 @@ class AuthService:
         for role in user.roles:
             if role.is_active:
                 permissions.update(permission.code for permission in role.permissions if permission.is_active)
-        return sorted(permissions)
+        from app.modules.licensing.service import LicenseService
+        return LicenseService(self.db).filter_permissions(permissions)
 
     def to_current_user(self, user: User) -> CurrentUserRead:
         base_payload = UserRead.model_validate(user, from_attributes=True)

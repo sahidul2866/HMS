@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -7,10 +7,14 @@ const projectRoot = resolve(__dirname, '..');
 const outputPath = resolve(projectRoot, 'src/assets/app-config.json');
 const apiBaseUrl = process.env.MEDIPROFIT_API_BASE_URL || process.env.HMS_API_BASE_URL || 'http://localhost:8000/api/v1';
 
+const hospitalProfile = process.env.HMS_HOSPITAL_PROFILE
+  ? JSON.parse(readFileSync(resolve(process.env.HMS_HOSPITAL_PROFILE), 'utf8'))
+  : null;
+const hospitalBranding = hospitalProfile?.branding;
 mkdirSync(dirname(outputPath), { recursive: true });
 writeFileSync(
   outputPath,
-  `${JSON.stringify({ apiBaseUrl }, null, 2)}\n`,
+  `${JSON.stringify({ apiBaseUrl, ...(hospitalBranding ? {hospitalBranding} : {}) }, null, 2)}\n`,
   'utf8'
 );
 

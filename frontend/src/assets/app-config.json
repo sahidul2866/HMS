@@ -1,3 +1,12 @@
 {
-  "apiBaseUrl": "http://localhost:8000/api/v1"
+  "apiBaseUrl": "http://localhost:8000/api/v1",
+  "hospitalBranding": {
+    "name": "Save On Health Care",
+    "nameBn": "সেভ অন হেলথ কেয়ার",
+    "tagline": "ডায়াগনস্টিক ও কনসালটেশন সেন্টার।",
+    "address": "প্লট #১১, মেইন রোড–১, মিরপুর–১০, ঢাকা–১২১৬।",
+    "directions": "মিরপুর ১০ নম্বর গোলচত্বর থেকে ১০০ গজ পূর্বে, মিরপুর গার্লস আইডিয়াল স্কুলের বিপরীতে।",
+    "phones": [],
+    "logoUrl": "/assets/hospital/saveon-logo.png"
+  }
 }

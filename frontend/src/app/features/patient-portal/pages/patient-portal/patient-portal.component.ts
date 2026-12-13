@@ -1,3 +1,4 @@
+import { printHospitalDocument } from '../../../../shared/utils/hospital-branding';
 import { AppointmentConfirmationComponent } from '../../../appointments/components/appointment-confirmation/appointment-confirmation.component';
 import { CommonModule } from '@angular/common';
 import { afterNextRender, Component, DestroyRef, ElementRef, inject, Injector, ViewChild } from '@angular/core';
@@ -581,7 +582,7 @@ export class PatientPortalComponent {
 
   printDocument(document: PortalDocument): void {
     this.portalMessage = `${document.title} is ready for browser print.`;
-    window.setTimeout(() => window.print(), 50);
+    window.setTimeout(() => void printHospitalDocument(window), 50);
   }
 
   savePreference(key: 'preferredDepartment' | 'preferredLanguage', value: string): void {

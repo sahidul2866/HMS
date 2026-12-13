@@ -1,3 +1,4 @@
+import { printHospitalDocument } from '../../../../shared/utils/hospital-branding';
 import { SessionService } from '../../../../core/services/session.service';
 import { DialogDirective } from '../../../../shared/directives/dialog.directive';
 import { CommonModule } from '@angular/common';
@@ -285,7 +286,7 @@ export class HRPayrollComponent {
   }
 
   printPayslip(): void {
-    window.print();
+    void printHospitalDocument(window);
   }
 
   canPay(run: HRPayrollRun): boolean {

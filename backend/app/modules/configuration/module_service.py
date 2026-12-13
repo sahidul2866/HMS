@@ -30,7 +30,21 @@ class ModuleRegistryService:
         for row in rows:
             if row.branch_id == actor.branch_id or row.module_code not in by_code:
                 by_code[row.module_code] = row
-        return [self._read(definition, by_code.get(definition.code)) for definition in MODULE_CATALOG]
+        from app.modules.licensing.service import LicenseService
+        license_service = LicenseService(self.db)
+        allowed = license_service.entitlement() if license_service.enforced else None
+        result = []
+        for definition in MODULE_CATALOG:
+            row = by_code.get(definition.code)
+            item = self._read(definition, row)
+            if allowed is not None:
+                from app.core.licensing import MODULE_INCLUSIONS
+                item.dependencies = sorted(MODULE_INCLUSIONS.get(definition.code, set()))
+                item.enabled = definition.code in allowed and (row.enabled if row else True)
+                if definition.code not in allowed:
+                    item.activation_status = 'unlicensed'
+            result.append(item)
+        return result
 
     def availability(self, actor: User) -> list[ModuleAvailabilityRead]:
         return [
@@ -40,6 +54,9 @@ class ModuleRegistryService:
 
     def request(self, module_code: str, enabled: bool, reason: str, actor: User, context: dict[str, str | None]) -> ModuleRegistryRead:
         definition = self._definition(module_code)
+        from app.modules.licensing.service import LicenseService
+        if enabled:
+            LicenseService(self.db).assert_module(definition.code)
         row = self._row(actor.branch_id, definition.code)
         if row is None:
             row = self._new_row(definition, actor.branch_id)
@@ -66,14 +83,22 @@ class ModuleRegistryService:
             raise AppException(409, "module_activation_not_pending", "No pending module activation request exists")
         if row.activation_requested_by == actor.id:
             raise AppException(409, "module_two_person_rule", "A different authorized reviewer must approve this module change")
+        from app.modules.licensing.service import LicenseService
+        licensing = LicenseService(self.db)
         if row.requested_enabled:
-            missing = [dependency for dependency in definition.dependencies if not self.is_enabled(dependency, actor)]
-            if missing:
-                raise AppException(409, "module_dependency_disabled", f"Enable dependencies first: {', '.join(missing)}")
-        else:
-            active_dependents = [item.code for item in MODULE_CATALOG if definition.code in item.dependencies and self.is_enabled(item.code, actor)]
-            if active_dependents:
-                raise AppException(409, "module_has_active_dependents", f"Disable dependent modules first: {', '.join(active_dependents)}")
+            licensing.assert_module(definition.code)
+        # Commercial bundle resolution already includes required infrastructure.
+        # Legacy cross-department dependencies must not prevent independent
+        # licensed combinations or create OPD/prescription activation cycles.
+        if not licensing.enforced:
+            if row.requested_enabled:
+                missing = [dependency for dependency in definition.dependencies if not self.is_enabled(dependency, actor)]
+                if missing:
+                    raise AppException(409, "module_dependency_disabled", f"Enable dependencies first: {', '.join(missing)}")
+            else:
+                active_dependents = [item.code for item in MODULE_CATALOG if definition.code in item.dependencies and self.is_enabled(item.code, actor)]
+                if active_dependents:
+                    raise AppException(409, "module_has_active_dependents", f"Disable dependent modules first: {', '.join(active_dependents)}")
         row.enabled = bool(row.requested_enabled)
         row.activation_status = "active" if row.enabled else "disabled"
         row.approved_by = actor.id
@@ -87,6 +112,10 @@ class ModuleRegistryService:
     def is_enabled(self, module_code: str, actor: User) -> bool:
         definition = self._definition(module_code)
         row = self._row(actor.branch_id, definition.code)
+        from app.modules.licensing.service import LicenseService
+        licensing = LicenseService(self.db)
+        if licensing.enforced:
+            return definition.code in licensing.entitlement() and (row.enabled if row else True)
         return row.enabled if row is not None else definition.default_enabled
 
     def _row(self, branch_id: UUID | None, module_code: str) -> ModuleRegistryEntry | None:

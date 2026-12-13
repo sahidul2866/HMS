@@ -1,3 +1,4 @@
+import { printHospitalDocument } from './hospital-branding';
 import { buildBarcodeSvg } from './print-layout.utils';
 
 export interface InvestigationSticker {
@@ -67,7 +68,7 @@ export function printInvestigationStickers(stickers: InvestigationSticker[], tit
           .sticker + .sticker { page-break-before: always; }
           .sticker-head { display: flex; justify-content: space-between; align-items: center; font-size: 9px; font-weight: 700; color: #1e3a8a; text-transform: uppercase; letter-spacing: .3px; margin-bottom: 1mm; }
           .barcode-wrap { margin-bottom: 1mm; }
-          .barcode-wrap .id-barcode-svg { width: 100%; height: 12.5mm; border: 1px dashed #94a3b8; border-radius: 1.5mm; }
+          .barcode-wrap .id-barcode-svg { width: 100%; height: 8mm; border: 1px dashed #94a3b8; border-radius: 1.5mm; }
           .patient { font-size: 10.5px; font-weight: 700; margin-bottom: .6mm; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
           .test { font-size: 9px; font-weight: 600; margin-bottom: .6mm; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
           .meta-row { display: flex; gap: 1mm; justify-content: space-between; font-size: 7.2px; color: #334155; }
@@ -84,12 +85,12 @@ export function printInvestigationStickers(stickers: InvestigationSticker[], tit
       return;
     }
     printWindow.focus();
-    printWindow.print();
+    void printHospitalDocument(printWindow);
     window.setTimeout(() => {
       if (iframe.parentNode) {
         iframe.parentNode.removeChild(iframe);
       }
-    }, 300);
+    }, 300000);
   };
   return true;
 }
