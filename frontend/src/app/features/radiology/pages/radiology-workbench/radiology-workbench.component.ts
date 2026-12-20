@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 
@@ -14,6 +14,7 @@ import { RadiologyServiceApi } from '../../services/radiology.service';
   standalone: true,
   imports: [CommonModule, ReactiveFormsModule, PatientContextPanelComponent],
   templateUrl: './radiology-workbench.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./radiology-workbench.component.scss'],
 })
 export class RadiologyWorkbenchComponent {

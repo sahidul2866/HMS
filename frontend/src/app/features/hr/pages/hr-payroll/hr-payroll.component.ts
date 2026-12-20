@@ -2,7 +2,7 @@ import { printHospitalDocument } from '../../../../shared/utils/hospital-brandin
 import { SessionService } from '../../../../core/services/session.service';
 import { DialogDirective } from '../../../../shared/directives/dialog.directive';
 import { CommonModule } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 
@@ -33,6 +33,7 @@ type HRTab = 'dashboard' | 'employees' | 'attendance' | 'roster' | 'leave' | 'do
   standalone: true,
   imports: [DialogDirective, CommonModule, FormsModule],
   templateUrl: './hr-payroll.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./hr-payroll.component.scss'],
 })
 export class HRPayrollComponent {

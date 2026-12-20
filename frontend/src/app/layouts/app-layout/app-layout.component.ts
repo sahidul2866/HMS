@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, HostListener, inject } from '@angular/core';
+import { Component, HostListener, inject, ChangeDetectionStrategy } from '@angular/core';
 import { Router, RouterLink, RouterOutlet } from '@angular/router';
 
 import { PERMISSIONS } from '../../core/constants/permissions';
@@ -26,6 +26,7 @@ type ChromeDensity = 'full' | 'compact' | 'focus';
   standalone: true,
   imports: [CommonModule, RouterLink, RouterOutlet, SidebarComponent, TabStripComponent, BreadcrumbsComponent, FloatingAssistantComponent, GlobalScannerComponent, CommandPaletteComponent, NotificationCenterComponent],
   templateUrl: './app-layout.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './app-layout.component.scss',
 })
 export class AppLayoutComponent {

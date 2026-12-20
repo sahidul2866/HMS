@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 
@@ -94,6 +94,7 @@ type VitalDraft = {
 
     </section>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: [
     `.panel{background:white;border:1px solid #cbdde3;border-radius:14px;padding:24px}.heading{display:flex;justify-content:space-between;gap:20px;align-items:flex-start}.eyebrow{margin:0;color:#39727f;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}.search{display:flex;gap:12px;flex-wrap:wrap;margin:18px 0}.search input{flex:1;min-width:280px}.guide{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:12px 14px;margin:18px 0;background:#f1f8f9;border-radius:10px;color:#285663}.guide span,.guide em{padding:4px 8px;background:white;border:1px solid #d4e7ea;border-radius:999px;font-size:12px;font-style:normal}.guide em{color:#8a4b19;background:#fff7ed;border-color:#f3d5b2}.queue{margin-top:20px}.queue-heading{display:flex;justify-content:space-between;gap:12px;align-items:center}.queue h3{font-size:16px;margin-bottom:10px}.table-meta{color:#667b82;font-size:12px}.table-wrap{overflow-x:auto}.queue-table{width:100%;min-width:1180px;border-collapse:collapse;background:#fff}.queue-table th,.queue-table td{padding:12px 10px;border-bottom:1px solid #e2ecee;text-align:left;vertical-align:top;white-space:nowrap}.queue-table th{background:#f5fafb;color:#3d5d65;font-size:12px;text-transform:uppercase;letter-spacing:.04em}.queue-table td strong,.queue-table td small{display:block}.queue-table td small{margin-top:3px;color:#667b82;font-size:12px}.queue-table tbody tr:hover{background:#f8fcfc}.table-empty-cell{text-align:center!important;color:#667b82;background:#f7fafb}.vital-entry-cell{min-width:520px;white-space:normal!important}.vital-input-grid{display:grid;grid-template-columns:repeat(5,minmax(74px,1fr));gap:7px}.vital-input-grid label{display:grid;gap:3px;color:#52666c;font-size:11px;font-weight:600}.vital-input-grid input,.vital-input-grid select{width:100%;min-width:0;padding:6px 7px;border:1px solid #cbdde3;border-radius:6px;background:#fff;font-size:12px}.compact{padding:7px 10px;font-size:12px;white-space:nowrap}.refresh{white-space:nowrap}@media(max-width:700px){.heading{display:block}.refresh{margin-top:10px}.vital-input-grid{grid-template-columns:repeat(3,minmax(74px,1fr))}}`,
   ],

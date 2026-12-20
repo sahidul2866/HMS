@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { HospitalSubscription, LicensingService } from '../../core/services/licensing.service';
 import { SessionService } from '../../core/services/session.service';
@@ -36,6 +36,7 @@ import { SessionService } from '../../core/services/session.service';
         @if (message) { <p role="status">{{message}}</p><button class="secondary-btn" type="button" (click)="refresh()">Refresh application</button> }
       } @else { <p>Loading hospital subscription…</p> }
     </section>`,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: [`:host{display:block;padding:1.5rem}.subscription{max-width:960px;margin:auto;padding:2rem}textarea{display:block;width:100%;margin:.5rem 0 1rem;font-family:monospace}form{border-top:1px solid #ddd;margin-top:2rem;padding-top:1rem}.modules{columns:2}.error{color:#a41919}code{overflow-wrap:anywhere}@media(max-width:650px){.modules{columns:1}}`]
 })
 export class SubscriptionComponent {

@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AppointmentJourneyService, AppointmentHandoverMatch } from '../services/appointment-journey.service';
 import { AppointmentConfirmationComponent } from './appointment-confirmation/appointment-confirmation.component';
@@ -10,6 +10,7 @@ import { AppointmentConfirmationComponent } from './appointment-confirmation/app
  <div class="search"><input id="handover-search" class="no-smart-input" name="query" [(ngModel)]="query" autocomplete="off"><button type="submit" class="primary-btn" [disabled]="busy || !query.trim()">Find appointment / খুঁজুন</button></div></form>
  <p role="status">{{message}}</p><ul><li *ngFor="let row of matches"><button type="button" class="secondary-btn" (click)="selected = row.id">{{row.appointment_number}} · {{row.patient_name}} · {{row.patient_number}} · {{row.doctor_name}} · {{row.appointment_at | date:'medium'}} · {{row.status}}</button></li></ul>
  </section><app-appointment-confirmation *ngIf="selected" [appointmentId]="selected" (closed)="selected = ''"></app-appointment-confirmation>`,
+ changeDetection: ChangeDetectionStrategy.Eager,
  styles: [`.panel{padding:20px;background:white;border:1px solid #cbdde3;border-radius:14px;margin:16px 0}.search{display:flex;gap:12px;flex-wrap:wrap;margin-top:8px}input{flex:1;min-width:200px}ul{list-style:none;padding:0}li{margin:8px 0}li button{text-align:left;white-space:normal}`]})
 export class AppointmentHandoverComponent {
  private readonly api = inject(AppointmentJourneyService);

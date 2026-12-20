@@ -1,7 +1,7 @@
 import { DialogDirective } from '../../../../shared/directives/dialog.directive';
 import { SessionService } from '../../../../core/services/session.service';
 import { CommonModule } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { combineLatest } from 'rxjs';
 import { ActivatedRoute } from '@angular/router';
@@ -30,6 +30,7 @@ type InventoryTab = 'dashboard' | 'items' | 'stock' | 'stores' | 'requisitions' 
   standalone: true,
   imports: [DialogDirective, CommonModule, FormsModule],
   templateUrl: './inventory-management.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./inventory-management.component.scss'],
 })
 export class InventoryManagementComponent {

@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, RouterOutlet } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -10,12 +10,14 @@ import { NotificationService } from '../core/services/notification.service';
 import { SessionService } from '../core/services/session.service';
 import { BreadcrumbsComponent } from '../shared/components/breadcrumbs/breadcrumbs.component';
 
-@Component({ standalone: true, template: 'Page' })
+@Component({ standalone: true, changeDetection: ChangeDetectionStrategy.Eager,
+ template: 'Page' })
 class PageComponent {}
 
 @Component({
   standalone: true,
   imports: [BreadcrumbsComponent, RouterOutlet],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: '<app-breadcrumbs /><router-outlet />',
 })
 class ShellComponent {}

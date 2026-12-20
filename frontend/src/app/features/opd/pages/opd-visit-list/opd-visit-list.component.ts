@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, HostListener, OnDestroy, inject } from '@angular/core';
+import { Component, HostListener, OnDestroy, inject, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 
@@ -70,6 +70,7 @@ const DEFAULT_PRESCRIPTION_SECTIONS: PrescriptionSectionView[] = [
   standalone: true,
   imports: [CommonModule, FormsModule],
   templateUrl: './opd-visit-list.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./opd-visit-list.component.scss'],
 })
 export class OPDVisitListComponent implements OnDestroy {

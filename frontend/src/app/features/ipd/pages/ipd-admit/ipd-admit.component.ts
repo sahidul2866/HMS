@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { debounceTime, distinctUntilChanged } from 'rxjs';
@@ -20,6 +20,7 @@ import { OPDService } from '../../../opd/services/opd.service';
   standalone: true,
   imports: [CommonModule, ReactiveFormsModule, PatientContextPanelComponent],
   templateUrl: './ipd-admit.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./ipd-admit.component.scss'],
 })
 export class IPDAdmitComponent {

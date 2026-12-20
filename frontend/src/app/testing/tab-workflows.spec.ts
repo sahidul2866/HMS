@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { NavigationEnd, provideRouter, Router, RouterOutlet, RouteReuseStrategy } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -22,13 +22,16 @@ describe('connected module navigation',()=>{
  });
 });
 
-@Component({ standalone: true, imports: [RouterOutlet], template: '<router-outlet />' })
+@Component({ standalone: true, imports: [RouterOutlet], changeDetection: ChangeDetectionStrategy.Eager,
+ template: '<router-outlet />' })
 class WorkspaceLayout {}
 
-@Component({ standalone: true, template: '<input aria-label="Draft">' })
+@Component({ standalone: true, changeDetection: ChangeDetectionStrategy.Eager,
+ template: '<input aria-label="Draft">' })
 class WorkspacePage {}
 
-@Component({ standalone: true, template: 'Sign in' })
+@Component({ standalone: true, changeDetection: ChangeDetectionStrategy.Eager,
+ template: 'Sign in' })
 class SignInPage {}
 
 describe('workspace tab reuse', () => {

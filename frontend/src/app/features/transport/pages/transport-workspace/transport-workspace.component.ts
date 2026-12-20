@@ -1,6 +1,6 @@
 import { DialogDirective } from '../../../../shared/directives/dialog.directive';
 import { CommonModule, KeyValue } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 
@@ -32,6 +32,7 @@ type TransportTab = 'dashboard' | 'requests' | 'dispatch' | 'trips' | 'vehicles'
   standalone: true,
   imports: [DialogDirective, CommonModule, FormsModule],
   templateUrl: './transport-workspace.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./transport-workspace.component.scss'],
 })
 export class TransportWorkspaceComponent {

@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 
@@ -15,6 +15,7 @@ import { LaboratoryServiceApi } from '../../services/laboratory.service';
   standalone: true,
   imports: [CommonModule, ReactiveFormsModule, PatientContextPanelComponent],
   templateUrl: './laboratory-workbench.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./laboratory-workbench.component.scss'],
 })
 export class LaboratoryWorkbenchComponent {

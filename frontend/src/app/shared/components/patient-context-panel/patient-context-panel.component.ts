@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, Input, OnChanges, SimpleChanges, inject } from '@angular/core';
+import { Component, Input, OnChanges, SimpleChanges, inject, ChangeDetectionStrategy } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import {
@@ -16,6 +16,7 @@ import { PatientService } from '../../../features/patients/services/patient.serv
   standalone: true,
   imports: [CommonModule, RouterLink],
   templateUrl: './patient-context-panel.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./patient-context-panel.component.scss'],
 })
 export class PatientContextPanelComponent implements OnChanges {

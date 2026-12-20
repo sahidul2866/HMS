@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { SessionService } from '../../../../core/services/session.service';
 import { PharmacyService } from '../../services/pharmacy.service';
@@ -9,7 +9,8 @@ interface Receipt { id:string;dispense_id:string;medicine_name:string;quantity:s
 interface Legacy { dispense_id:string;medicine_name:string;unallocated_quantity:string;sources:Array<{id:string;batch_no:string|null;returnable:string}>; }
 interface Batch { id:string;item_name:string;batch_no:string;quantity:string;store:string; }
 interface Workspace { reviews:Review[];pending_disposals:Receipt[];legacy_returns:Legacy[];batches:Batch[]; }
-@Component({selector:'app-stock-review',standalone:true,imports:[CommonModule,FormsModule],templateUrl:'./stock-review.component.html',styleUrls:['./stock-review.component.scss']})
+@Component({selector:'app-stock-review',standalone:true,imports:[CommonModule,FormsModule],templateUrl:'./stock-review.component.html',changeDetection: ChangeDetectionStrategy.Eager,
+styleUrls:['./stock-review.component.scss']})
 export class StockReviewComponent {
  readonly session=inject(SessionService);private readonly api=inject(PharmacyService);
  data:Workspace={reviews:[],pending_disposals:[],legacy_returns:[],batches:[]};

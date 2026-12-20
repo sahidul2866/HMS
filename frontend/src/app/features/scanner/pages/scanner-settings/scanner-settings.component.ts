@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
 import { ScanSetting } from '../../models/scanner.models';
@@ -10,6 +10,7 @@ import { ScannerService } from '../../services/scanner.service';
   standalone: true,
   imports: [CommonModule, FormsModule],
   templateUrl: './scanner-settings.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./scanner-settings.component.scss'],
 })
 export class ScannerSettingsComponent {

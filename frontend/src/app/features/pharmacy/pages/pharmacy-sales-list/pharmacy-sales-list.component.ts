@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule, ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 
@@ -13,6 +13,7 @@ import { PharmacyService } from '../../services/pharmacy.service';
   standalone: true,
   imports: [CommonModule, FormsModule, ReactiveFormsModule],
   templateUrl: './pharmacy-sales-list.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./pharmacy-sales-list.component.scss'],
 })
 export class PharmacySalesListComponent {

@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { Router } from '@angular/router';
 
 import {
@@ -17,6 +17,7 @@ import { PharmacyService } from '../../services/pharmacy.service';
   standalone: true,
   imports: [CommonModule],
   templateUrl: './pharmacy-overview.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./pharmacy-overview.component.scss'],
 })
 export class PharmacyOverviewComponent {

@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, HostListener, OnDestroy, inject } from '@angular/core';
+import { Component, HostListener, OnDestroy, inject, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { interval, Subscription } from 'rxjs';
@@ -17,6 +17,7 @@ import { QueueService } from '../../services/queue.service';
   standalone: true,
   imports: [CommonModule, FormsModule],
   templateUrl: './queue-workspace.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./queue-workspace.component.scss'],
 })
 export class QueueWorkspaceComponent implements OnDestroy {

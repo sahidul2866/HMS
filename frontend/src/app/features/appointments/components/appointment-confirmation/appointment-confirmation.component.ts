@@ -1,6 +1,6 @@
 import { printHospitalDocument } from '../../../../shared/utils/hospital-branding';
 import { CommonModule } from '@angular/common';
-import { afterNextRender, Injector, AfterViewInit, Component, ElementRef, EventEmitter, Input, OnDestroy, Output, ViewChild, inject } from '@angular/core';
+import { afterNextRender, Injector, AfterViewInit, Component, ElementRef, EventEmitter, Input, OnDestroy, Output, ViewChild, inject, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Subscription } from 'rxjs';
@@ -10,6 +10,7 @@ import { AppointmentConfirmation, AppointmentJourneyService, VitalReportPayload 
 
 @Component({selector: 'app-appointment-confirmation', standalone: true,
   imports: [CommonModule, FormsModule], templateUrl: './appointment-confirmation.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./appointment-confirmation.component.scss']})
 export class AppointmentConfirmationComponent implements AfterViewInit, OnDestroy {
   @Input({required: true}) appointmentId = '';

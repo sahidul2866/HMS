@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 
 import { DataSyncService } from '../../../core/services/data-sync.service';
 
@@ -17,6 +17,7 @@ import { DataSyncService } from '../../../core/services/data-sync.service';
       <button type="button" class="ghost" (click)="dataSync.dismissAll()">Dismiss</button>
     </aside>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: [
     '.sync-banner { position: fixed; right: 1rem; bottom: 1rem; z-index: 2600; display: flex; gap: .75rem; align-items: center; max-width: min(620px, calc(100vw - 2rem)); border: 1px solid color-mix(in srgb, var(--primary) 28%, var(--border)); border-radius: 8px; padding: .75rem; background: var(--surface); color: var(--text); box-shadow: 0 18px 42px rgba(15, 23, 42, .18); }',
     '.sync-banner div { display: grid; gap: .1rem; min-width: 0; }',

@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, effect, inject, signal } from '@angular/core';
+import { Component, DestroyRef, effect, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 
 import { ConnectionStateService } from '../../../core/services/connection-state.service';
 import { LoadingService } from '../../../core/services/loading.service';
@@ -9,6 +9,7 @@ import { LoadingService } from '../../../core/services/loading.service';
   standalone: true,
   imports: [CommonModule],
   templateUrl: './global-loader.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './global-loader.component.scss',
 })
 export class GlobalLoaderComponent {

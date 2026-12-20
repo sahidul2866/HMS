@@ -1,7 +1,7 @@
 import { printHospitalDocument } from '../../../../shared/utils/hospital-branding';
 import { AppointmentConfirmationComponent } from '../../../appointments/components/appointment-confirmation/appointment-confirmation.component';
 import { CommonModule } from '@angular/common';
-import { afterNextRender, Component, DestroyRef, ElementRef, inject, Injector, ViewChild } from '@angular/core';
+import { afterNextRender, Component, DestroyRef, ElementRef, inject, Injector, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { finalize, Subscription } from 'rxjs';
@@ -98,6 +98,7 @@ interface PatientPreferences {
   standalone: true,
   imports: [AppointmentConfirmationComponent, CommonModule, FormsModule, ReactiveFormsModule, DialogDirective],
   templateUrl: './patient-portal.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./patient-portal.component.scss'],
 })
 export class PatientPortalComponent {

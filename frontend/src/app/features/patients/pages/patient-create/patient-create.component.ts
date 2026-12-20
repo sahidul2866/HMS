@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { debounceTime, distinctUntilChanged } from 'rxjs';
@@ -15,6 +15,7 @@ import { PatientService } from '../../services/patient.service';
   standalone: true,
   imports: [CommonModule, ReactiveFormsModule],
   templateUrl: './patient-create.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./patient-create.component.scss'],
 })
 export class PatientCreateComponent {

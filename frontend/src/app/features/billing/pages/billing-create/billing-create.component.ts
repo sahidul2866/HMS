@@ -1,7 +1,7 @@
 import { SplitPaymentComponent } from '../../components/split-payment.component';
 import { PatientIntakeComponent } from '../../../patients/components/patient-intake/patient-intake.component';
 import { CommonModule } from '@angular/common';
-import { Component, ViewChild, inject } from '@angular/core';
+import { Component, ViewChild, inject, ChangeDetectionStrategy } from '@angular/core';
 import { FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { debounceTime, distinctUntilChanged } from 'rxjs';
@@ -59,6 +59,7 @@ interface BillingCatalogOption {
   standalone: true,
   imports: [SplitPaymentComponent, PatientIntakeComponent, CommonModule, ReactiveFormsModule, PatientContextPanelComponent],
   templateUrl: './billing-create.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./billing-create.component.scss'],
 })
 export class BillingCreateComponent {

@@ -2,7 +2,7 @@ import { printHospitalDocument } from '../../../../shared/utils/hospital-brandin
 import { DialogDirective } from '../../../../shared/directives/dialog.directive';
 import { SessionService } from '../../../../core/services/session.service';
 import { CommonModule } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
@@ -19,6 +19,7 @@ type OTTab = 'dashboard' | 'bookings' | 'calendar' | 'rooms' | 'checklist' | 'an
   standalone: true,
   imports: [DialogDirective, CommonModule, FormsModule, RouterLink],
   templateUrl: './ot-management.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./ot-management.component.scss'],
 })
 export class OTManagementComponent {

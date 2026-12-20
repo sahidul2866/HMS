@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
 import { Permission } from '../../../../core/models/auth.models';
@@ -18,6 +18,7 @@ interface PermissionGroup {
   standalone: true,
   imports: [CommonModule, ReactiveFormsModule, FormsModule],
   templateUrl: './role-management.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./role-management.component.scss'],
 })
 export class RoleManagementComponent {

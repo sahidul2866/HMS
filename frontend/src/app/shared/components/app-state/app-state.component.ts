@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, ElementRef, ViewChild, effect, inject } from '@angular/core';
+import { Component, ElementRef, ViewChild, effect, inject, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ConnectionStateService } from '../../../core/services/connection-state.service';
 import { AuthService } from '../../../core/services/auth.service';
@@ -45,6 +45,7 @@ import { NotificationService } from '../../../core/services/notification.service
       }
     </dialog>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: [`
     .feedback-stack { position: fixed; top: 1rem; right: 1rem; z-index: 2800; width: min(400px, calc(100vw - 2rem)); display: grid; gap: .6rem; max-height: 70vh; overflow: auto; pointer-events: none; }
     .feedback { pointer-events: auto; display: flex; gap: 1rem; align-items: start; padding: 1rem; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-left: 4px solid var(--primary); border-radius: 10px; box-shadow: 0 8px 30px #0f172a22; }

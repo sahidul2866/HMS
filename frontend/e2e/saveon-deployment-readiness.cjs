@@ -20,6 +20,7 @@ const http=require('node:http');
   await page.route(/http:\/\/(localhost|127\.0\.0\.1):8000\//,r=>r.continue({url:r.request().url().replace(/http:\/\/(localhost|127\.0\.0\.1):8000/,api)}));
   page.on('pageerror',e=>evidence.pageErrors.push(e.message));
   page.on('response',r=>{if(r.url().includes('/api/v1/')&&r.status()>=400&&!allowFailure)evidence.errors.push({path:new URL(r.url()).pathname,status:r.status()});});
+  function observeResponse(predicate){const pending=page.waitForResponse(predicate);pending.catch(()=>{});return pending;}
   async function go(route,title){await page.goto(base+'/?readinessNavigation='+Date.now()+'/#'+route,{waitUntil:'networkidle'});if(title)await page.getByRole('heading',{name:title,exact:true}).first().waitFor();else await page.locator('.page-title').first().waitFor();evidence.pages.push(route);}
   async function request(route,method='GET',body,expected=200){const result=await page.evaluate(async({route,method,body})=>{const response=await fetch('http://localhost:8000/api/v1'+route,{method,headers:{'Authorization':'Bearer '+localStorage.getItem('hms.accessToken'),'Content-Type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})});return {status:response.status,data:await response.json()};},{route,method,body});assert.equal(result.status,expected,method+' '+route+': '+JSON.stringify(result.data));return result.data;}
   await page.addInitScript(()=>{if(!sessionStorage.getItem('readiness-initialized')){sessionStorage.setItem('readiness-initialized','1');localStorage.setItem('hms.accessToken','readiness-stale-token');localStorage.setItem('hms.refreshToken','readiness-stale-refresh');}});
@@ -27,11 +28,11 @@ const http=require('node:http');
   await page.goto(base+'/#/auth/login',{waitUntil:'networkidle'});
   assert.equal(await page.locator('#login-identity').inputValue(),'');
   await page.locator('#login-identity').fill(credentials.username);await page.locator('#login-password').fill('Intentionally-Wrong-Readiness-Password');
-  let response=page.waitForResponse(r=>r.url().endsWith('/auth/login')&&r.request().method()==='POST');await page.getByRole('button',{name:'Sign In',exact:true}).click();assert.equal((await response).status(),401);
-  await page.locator('#login-password').fill(credentials.password);response=page.waitForResponse(r=>r.url().endsWith('/auth/login')&&r.request().method()==='POST');await page.getByRole('button',{name:'Sign In',exact:true}).click();assert.equal((await response).status(),200);
+  let response=observeResponse(r=>r.url().endsWith('/auth/login')&&r.request().method()==='POST');await page.getByRole('button',{name:'Sign In',exact:true}).click();assert.equal((await response).status(),401);
+  await page.locator('#login-password').fill(credentials.password);response=observeResponse(r=>r.url().endsWith('/auth/login')&&r.request().method()==='POST');await page.getByRole('button',{name:'Sign In',exact:true}).click();assert.equal((await response).status(),200);
   await page.getByRole('heading',{name:'Reset temporary password',exact:true}).waitFor();
   await page.locator('input[formControlName="new_password"]').fill(credentials.new_password);
-  response=page.waitForResponse(r=>r.url().endsWith('/auth/reset-password')&&r.request().method()==='POST');await page.getByRole('button',{name:'Update Password',exact:true}).click();assert.equal((await response).status(),200);await page.waitForURL(url=>!url.hash.includes('/auth/login'));
+  response=observeResponse(r=>r.url().endsWith('/auth/reset-password')&&r.request().method()==='POST');await page.getByRole('button',{name:'Update Password',exact:true}).click();assert.equal((await response).status(),200);await page.waitForURL(url=>!url.hash.includes('/auth/login'));
   allowFailure=false;
   evidence.checks.push('Real production login, invalid-password rejection, forced password reset and authenticated navigation');
   allowFailure=true;await request('/lis/machines','GET',undefined,503);await request('/radiology/simulator/machines','GET',undefined,503);allowFailure=false;
@@ -52,17 +53,17 @@ const http=require('node:http');
   await page.locator('input[formControlName="phone"]').fill('01800009991');
   await page.locator('input[formControlName="full_name"]').fill('Synthetic Readiness Patient');
   await page.locator('input[formControlName="reported_age_value"]').fill('30');await page.locator('select[formControlName="gender"]').selectOption('male');
-  response=page.waitForResponse(r=>r.url().endsWith('/patients')&&r.request().method()==='POST');await page.getByRole('button',{name:'Create Patient',exact:true}).click();const patientResponse=await response;assert.equal(patientResponse.status(),200);const patient=await patientResponse.json();
+  response=observeResponse(r=>r.url().endsWith('/patients')&&r.request().method()==='POST');await page.getByRole('button',{name:'Create Patient',exact:true}).click();const patientResponse=await response;assert.equal(patientResponse.status(),200);const patient=await patientResponse.json();
   evidence.checks.push('Patient registration through the real browser form');
   const settingIds=[];
   for(const area of ['laboratory','radiology']){
    await go('/diagnostics/settings',null);await page.getByRole('button',{name:'Add Setting',exact:true}).click();const form=page.locator('.modal-card');
    await form.getByLabel('Category',{exact:true}).fill('Synthetic readiness');await form.getByLabel('Test Name',{exact:true}).fill('Readiness '+area);await form.getByLabel('Code',{exact:true}).fill('READY-'+area.toUpperCase());await form.locator('select[formControlName="service_area"]').selectOption(area);await form.getByLabel('Fee',{exact:true}).fill(area==='laboratory'?'150':'250');
-   response=page.waitForResponse(r=>r.url().endsWith('/diagnostics/settings')&&r.request().method()==='POST');await form.getByRole('button',{name:'Save Setting',exact:true}).click();const saved=await response;assert.equal(saved.status(),200);settingIds.push((await saved.json()).id);
+   response=observeResponse(r=>r.url().endsWith('/diagnostics/settings')&&r.request().method()==='POST');await form.getByRole('button',{name:'Save Setting',exact:true}).click();const saved=await response;assert.equal(saved.status(),200);settingIds.push((await saved.json()).id);
   }
   await go('/diagnostics/orders',null);await page.getByRole('button',{name:'New Order',exact:true}).click();let form=page.locator('.modal-card');await form.locator('select[formControlName="patient_id"]').selectOption(patient.id);await form.locator('select[formControlName="setting_id"]').selectOption(settingIds[0]);await form.getByRole('button',{name:'Add Test',exact:true}).click();await form.locator('select[formControlName="setting_id"]').nth(1).selectOption(settingIds[1]);
-  response=page.waitForResponse(r=>r.url().endsWith('/diagnostics/orders')&&r.request().method()==='POST');await form.getByRole('button',{name:'Save Investigation Order',exact:true}).click();const savedIntake=await response;assert.equal(savedIntake.status(),200);const intake=await savedIntake.json();
-  response=page.waitForResponse(r=>r.url().endsWith('/diagnostics/orders/'+intake.id+'/invoice'));await page.getByRole('row').filter({hasText:intake.investigation_number}).getByRole('button',{name:'Bill / collect',exact:true}).click();const savedInvoice=await response;assert.equal(savedInvoice.status(),200);const invoice=await savedInvoice.json();await page.waitForURL(url=>url.hash.includes(invoice.invoice_id));
+  response=observeResponse(r=>r.url().endsWith('/diagnostics/orders')&&r.request().method()==='POST');await form.getByRole('button',{name:'Save Investigation Order',exact:true}).click();const savedIntake=await response;assert.equal(savedIntake.status(),200);const intake=await savedIntake.json();
+  response=observeResponse(r=>r.url().endsWith('/diagnostics/orders/'+intake.id+'/invoice'));await page.getByRole('row').filter({hasText:intake.investigation_number}).getByRole('button',{name:'Bill / collect',exact:true}).click();const savedInvoice=await response;assert.equal(savedInvoice.status(),200);const invoice=await savedInvoice.json();await page.waitForURL(url=>url.hash.includes(invoice.invoice_id));
   evidence.checks.push('Lab/radiology catalog, combined diagnostic intake and linked invoice through browser forms');
   const bill=await request('/billing/invoices/'+invoice.invoice_id);assert.equal(Number(bill.total_amount),400);
   await request('/billing/invoices/'+invoice.invoice_id+'/payments','POST',{amount:400,payment_method:'cash'});
@@ -73,12 +74,12 @@ const http=require('node:http');
    await go('/'+area+'/workbench/'+item.order_id,area==='laboratory'?'Bench Workspace':'Reporting Workspace');await page.locator('select[formControlName="status"]').selectOption('verified');await page.locator('textarea[formControlName="result_text"]').fill('Synthetic readiness findings: verified end-to-end.');
    await page.locator('textarea[formControlName="result_text"]').press('Tab');
    assert.equal(await page.locator('select[formControlName="status"]').inputValue(),'verified');
-   response=page.waitForResponse(r=>r.url().includes('/'+area+'/worklist/'+item.order_id)&&r.request().method()==='PUT');await page.getByRole('button',{name:area==='laboratory'?'Save Laboratory Update':'Save Radiology Update',exact:true}).click();const updated=await response;assert.equal(updated.status(),200);assert.equal(updated.request().postDataJSON().status,'verified',area+' submitted status');const savedResult=await updated.json();assert.equal(savedResult.status,'verified');assert(savedResult.result_text.includes('Synthetic readiness')); 
+   response=observeResponse(r=>r.url().includes('/'+area+'/worklist/'+item.order_id)&&r.request().method()==='PUT');await page.getByRole('button',{name:area==='laboratory'?'Save Laboratory Update':'Save Radiology Update',exact:true}).click();const updated=await response;assert.equal(updated.status(),200);assert.equal(updated.request().postDataJSON().status,'verified',area+' submitted status');const savedResult=await updated.json();assert.equal(savedResult.status,'verified');assert(savedResult.result_text.includes('Synthetic readiness'));
   }
   const lookup=await request('/diagnostic-workflow/deliveries/lookup?query='+patient.id);assert.equal(lookup.reports.length,2);
   for(const report of lookup.reports){assert.equal(report.report_release_status,'ready');await request('/diagnostic-workflow/deliveries','POST',{invoice_id:invoice.invoice_id,patient_id:patient.id,report_number:report.report_number,report_type:report.report_type,lab_order_id:report.lab_order_id,radiology_order_id:report.radiology_order_id,delivered_to:'Synthetic receiver'});}
   evidence.checks.push('Lab and radiology result verification through browser forms; authenticated report delivery');
-  await go('/billing/operations','Billing Operations');response=page.waitForResponse(r=>r.url().includes('/billing/reports/operations')&&r.request().method()==='GET');await page.getByRole('button',{name:'Generate saved report',exact:true}).click();const report=await (await response).json();assert.equal(Number(report.totals.collected),400);assert.equal(Number(report.totals.due),0);await page.screenshot({path:output+'/production-billing-reports.png',fullPage:true});
+  await go('/billing/operations','Billing Operations');response=observeResponse(r=>r.url().includes('/billing/reports/operations')&&r.request().method()==='GET');await page.getByRole('button',{name:'Generate saved report',exact:true}).click();const report=await (await response).json();assert.equal(Number(report.totals.collected),400);assert.equal(Number(report.totals.due),0);await page.screenshot({path:output+'/production-billing-reports.png',fullPage:true});
   evidence.checks.push('Saved billing report reconciles to 400 settled collection and zero due');
   const adminTokens=await page.evaluate(()=>({access_token:localStorage.getItem('hms.accessToken'),refresh_token:localStorage.getItem('hms.refreshToken')}));
   const doctorPassword='Synthetic-Doctor-Readiness-2026';
@@ -99,9 +100,9 @@ const http=require('node:http');
   await page.evaluate(tokens=>{localStorage.setItem('hms.accessToken',tokens.access_token);localStorage.setItem('hms.refreshToken',tokens.refresh_token)},doctorLogin.tokens);
   if(doctorLogin.user.must_reset_password)await request('/auth/reset-password','POST',{current_password:doctorPassword,new_password:'Synthetic-Doctor-Changed-2026'});
   await go('/opd/visits?openVisit='+visit.id,'Visit List');
-  response=page.waitForResponse(r=>r.url().includes('/opd/visits/'+visit.id+'/status')&&r.request().method()==='PUT');await page.getByRole('button',{name:'Start Visit',exact:true}).last().click();assert.equal((await response).status(),200);
+  response=observeResponse(r=>r.url().includes('/opd/visits/'+visit.id+'/status')&&r.request().method()==='PUT');await page.getByRole('button',{name:'Start Visit',exact:true}).last().click();assert.equal((await response).status(),200);
   await page.getByPlaceholder('Final diagnosis',{exact:true}).fill('Synthetic readiness consultation');
-  response=page.waitForResponse(r=>r.url().endsWith('/opd/visits/'+visit.id+'/finalize')&&r.request().method()==='POST');await page.getByRole('button',{name:'Finalize Prescription',exact:true}).click();const signed=await response;assert.equal(signed.status(),200);const signedData=await signed.json();assert.equal(signedData.prescription_status,'finalized');
+  response=observeResponse(r=>r.url().endsWith('/opd/visits/'+visit.id+'/finalize')&&r.request().method()==='POST');await page.getByRole('button',{name:'Finalize Prescription',exact:true}).click();const signed=await response;assert.equal(signed.status(),200);const signedData=await signed.json();assert.equal(signedData.prescription_status,'finalized');
   await page.screenshot({path:output+'/production-opd-prescription.png',fullPage:true});
   evidence.checks.push('Real authenticated appointment, consultation invoice, nursing and assigned-doctor browser prescription signing');
   await page.evaluate(tokens=>{localStorage.setItem('hms.accessToken',tokens.access_token);localStorage.setItem('hms.refreshToken',tokens.refresh_token)},adminTokens);
@@ -109,6 +110,6 @@ const http=require('node:http');
   await page.screenshot({path:output+'/production-invoice-preview.png',fullPage:true});
   assert.deepEqual(evidence.errors,[]);assert.deepEqual(evidence.pageErrors,[]);
   evidence.passed=true;console.log('PASS: real production-container authentication, '+evidence.pages.length+' screen visits, clinical/financial workflows and print-header preview.');
- }catch(error){evidence.passed=false;evidence.failure=error.message;if(page)await page.screenshot({path:output+'/production-browser-failure.png',fullPage:true}).catch(()=>{});throw error;}
+ }catch(error){evidence.passed=false;evidence.failure=error.message;evidence.failure_url=page?.url();if(page)await page.screenshot({path:output+'/production-browser-failure.png',fullPage:true}).catch(()=>{});throw error;}
  finally{await fs.writeFile(output+'/production-browser.json',JSON.stringify(evidence,null,2));await browser.close();await new Promise(resolve=>server.close(resolve));}
 })().catch(error=>{console.error(error);process.exitCode=1});

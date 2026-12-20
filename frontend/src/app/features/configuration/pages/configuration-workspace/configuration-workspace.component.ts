@@ -1,6 +1,6 @@
 import { PrescriptionField, PrescriptionFieldsComponent } from '../../../../shared/prescription-fields.component';
 import { CommonModule } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 
@@ -103,6 +103,7 @@ const SECTION_LIBRARY: PrescriptionSection[] = [
   standalone: true,
   imports: [CommonModule, FormsModule, PrescriptionFieldsComponent],
   templateUrl: './configuration-workspace.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./configuration-workspace.component.scss'],
 })
 export class ConfigurationWorkspaceComponent {

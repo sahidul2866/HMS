@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
@@ -13,6 +13,7 @@ import { Patient } from '../../models/patient.models';
   standalone: true,
   imports: [CommonModule, FormsModule, RouterLink, HasPermissionDirective],
   templateUrl: './patient-list.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./patient-list.component.scss'],
 })
 export class PatientListComponent {

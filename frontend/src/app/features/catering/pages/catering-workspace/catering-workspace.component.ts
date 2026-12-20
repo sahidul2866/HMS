@@ -1,7 +1,7 @@
 import { SessionService } from '../../../../core/services/session.service';
 import { DialogDirective } from '../../../../shared/directives/dialog.directive';
 import { CommonModule, KeyValue } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 
@@ -30,6 +30,7 @@ type CateringTab = 'dashboard' | 'diet-orders' | 'kitchen' | 'schedule' | 'deliv
   standalone: true,
   imports: [DialogDirective, CommonModule, FormsModule, RouterLink],
   templateUrl: './catering-workspace.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./catering-workspace.component.scss'],
 })
 export class CateringWorkspaceComponent {

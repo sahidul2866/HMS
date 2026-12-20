@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { afterNextRender, Component, ElementRef, inject, Injector, ViewChild } from '@angular/core';
+import { afterNextRender, Component, ElementRef, inject, Injector, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 
@@ -16,6 +16,7 @@ type WorklistSortField = 'visit_date' | 'patient_name' | 'item_name' | 'status' 
   standalone: true,
   imports: [CommonModule, FormsModule, PatientContextPanelComponent],
   templateUrl: './laboratory-overview.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./laboratory-overview.component.scss'],
 })
 export class LaboratoryOverviewComponent {

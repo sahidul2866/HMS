@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { Component, NgZone, inject } from '@angular/core';
+import { Component, NgZone, inject, ChangeDetectionStrategy } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 
 import { ConnectionStateService } from './core/services/connection-state.service';
@@ -13,6 +13,7 @@ import { SyncUpdateBannerComponent } from './shared/components/sync-update-banne
   host: { '[class.light-view]': 'connection.lightMode()' },
   standalone: true,
   imports: [AppStateComponent, RouterOutlet, GlobalLoaderComponent, SyncUpdateBannerComponent],
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './app.component.html',
 })
 export class AppComponent {

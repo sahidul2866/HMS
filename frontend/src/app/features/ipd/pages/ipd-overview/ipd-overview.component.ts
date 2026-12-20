@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, HostListener, inject } from '@angular/core';
+import { Component, HostListener, inject, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Observable, finalize } from 'rxjs';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -18,6 +18,7 @@ import { IPDService } from '../../services/ipd.service';
   standalone: true,
   imports: [CommonModule, ReactiveFormsModule],
   templateUrl: './ipd-overview.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./ipd-overview.component.scss'],
 })
 export class IPDOverviewComponent {

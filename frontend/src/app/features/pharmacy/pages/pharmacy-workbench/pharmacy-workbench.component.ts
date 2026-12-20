@@ -1,7 +1,7 @@
 import { forkJoin, of } from 'rxjs';
 import { SessionService } from '../../../../core/services/session.service';
 import { CommonModule } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -18,6 +18,7 @@ import { PharmacyService } from '../../services/pharmacy.service';
   standalone: true,
   imports: [CommonModule, FormsModule, ReactiveFormsModule, PatientContextPanelComponent],
   templateUrl: './pharmacy-workbench.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./pharmacy-workbench.component.scss'],
 })
 export class PharmacyWorkbenchComponent {

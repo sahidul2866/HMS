@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, EventEmitter, HostListener, Input, Output, OnDestroy, inject } from '@angular/core';
+import { Component, EventEmitter, HostListener, Input, Output, OnDestroy, inject, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 
@@ -13,6 +13,7 @@ import { printScanLabel } from '../../utils/scan-print.utils';
   standalone: true,
   imports: [CommonModule, FormsModule],
   templateUrl: './global-scanner.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./global-scanner.component.scss'],
 })
 export class GlobalScannerComponent implements OnDestroy {

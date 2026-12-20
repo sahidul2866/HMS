@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, Input, Output, EventEmitter } from '@angular/core';
+import { Component, Input, Output, EventEmitter, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
 export interface PrescriptionField {
@@ -38,7 +38,8 @@ export interface PrescriptionField {
   }
 </div>
 <ng-template #rows let-field><div *ngFor="let row of rowValues(field.key);let index=index" class="repeat-row"><input aria-label="Entry" [ngModel]="row.name" (ngModelChange)="updateRow(field.key,index,'name',$event)" [disabled]="readonly"><input aria-label="Instructions" [ngModel]="row.instructions" (ngModelChange)="updateRow(field.key,index,'instructions',$event)" [disabled]="readonly"><button type="button" (click)="removeRow(field.key,index)" [disabled]="readonly">Remove</button></div><button type="button" (click)="addRow(field.key)" [disabled]="readonly">Add row</button></ng-template>
-`,styles:[`:host{display:block}.clinical-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.wide{grid-column:1/-1}label{display:block;font-weight:600}input:not([type=checkbox]):not([type=radio]),textarea,select{width:100%}.repeat-row{display:flex;gap:6px;margin:6px 0}@media(max-width:760px){.clinical-fields{grid-template-columns:1fr}}`]})
+`,changeDetection: ChangeDetectionStrategy.Eager,
+styles:[`:host{display:block}.clinical-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.wide{grid-column:1/-1}label{display:block;font-weight:600}input:not([type=checkbox]):not([type=radio]),textarea,select{width:100%}.repeat-row{display:flex;gap:6px;margin:6px 0}@media(max-width:760px){.clinical-fields{grid-template-columns:1fr}}`]})
 export class PrescriptionFieldsComponent {
   @Input() fields: PrescriptionField[]=[]; @Input() values: Record<string,any>={}; @Input() readonly=false;
   @Input() medicines: any[]=[]; @Input() investigations:any[]=[];

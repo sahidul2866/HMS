@@ -1,9 +1,10 @@
 import { CommonModule } from '@angular/common';
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { TestBed, fakeAsync, flushMicrotasks } from '@angular/core/testing';
 import { DialogDirective } from '../shared/directives/dialog.directive';
 
-@Component({standalone:true,imports:[CommonModule,DialogDirective],template:`
+@Component({standalone:true,imports:[CommonModule,DialogDirective],changeDetection: ChangeDetectionStrategy.Eager,
+template:`
   <button id="opener" (click)="open=true">Open editor</button>
   <section *ngIf="open" appDialog (appDialogClose)="open=false"><h2>Review patient</h2><button id="first" (click)="open=false">Close</button><input disabled><input id="last" aria-label="Note"></section>
 `})

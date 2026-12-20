@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { Router } from '@angular/router';
 
 import { FloatingAssistantComponent } from '../../../../shared/components/floating-assistant/floating-assistant.component';
@@ -26,6 +26,7 @@ type DashboardBar = {
   standalone: true,
   imports: [CommonModule, FloatingAssistantComponent],
   templateUrl: './opd-overview.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./opd-overview.component.scss'],
 })
 export class OPDOverviewComponent {

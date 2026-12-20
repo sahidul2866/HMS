@@ -1,6 +1,6 @@
 import { SessionService } from '../../../../core/services/session.service';
 import { CommonModule } from '@angular/common';
-import { Component, inject, OnDestroy } from '@angular/core';
+import { Component, inject, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Subscription } from 'rxjs';
 import { DialogDirective } from '../../../../shared/directives/dialog.directive';
@@ -15,6 +15,7 @@ import { BillingServiceApi } from '../../services/billing.service';
   standalone: true,
   imports: [CommonModule, FormsModule, DialogDirective, FloatingAssistantComponent],
   templateUrl: './billing-overview.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./billing-overview.component.scss'],
 })
 export class BillingOverviewComponent implements OnDestroy {

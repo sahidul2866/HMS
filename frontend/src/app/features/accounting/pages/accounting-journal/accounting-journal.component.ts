@@ -1,6 +1,6 @@
 import { AccountingControlsComponent } from './accounting-controls.component';
 import { CommonModule } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 
@@ -17,6 +17,7 @@ type AccountingTab = 'dashboard' | 'accounts' | 'ledger' | 'vouchers' | 'collect
   standalone: true,
   imports: [CommonModule, FormsModule, RouterLink, AccountingControlsComponent],
   templateUrl: './accounting-journal.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./accounting-journal.component.scss'],
 })
 export class AccountingJournalComponent {

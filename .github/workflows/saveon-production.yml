@@ -86,6 +86,7 @@ jobs:
             .runtime/saveon-readiness/*.log
             .runtime/saveon-readiness/deployment-check.json
             .runtime/saveon-readiness/production-browser.json
+            .runtime/saveon-readiness/*.png
           retention-days: 1
           if-no-files-found: ignore
   deploy:

@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, Input, Output, EventEmitter, OnChanges, OnDestroy, inject } from '@angular/core';
+import { Component, Input, Output, EventEmitter, OnChanges, OnDestroy, inject, ChangeDetectionStrategy } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { Patient, PatientClinicalHistory } from '../../patients/models/patient.models';
@@ -22,7 +22,8 @@ import { PatientContextPanelComponent } from '../../../shared/components/patient
     <details><summary>Visits, admissions & clinical history</summary><app-patient-context-panel [patient]="patient" [history]="history" [compact]="true"></app-patient-context-panel></details>
   }
 </section>
-`,styles:[`.summary-card{padding:20px;border:1px solid #dce4ec;border-radius:12px;background:var(--surface,#fff)}.summary-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}h2{margin:0}p{color:#526177}.totals{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:20px 0}.totals article{display:flex;flex-direction:column;gap:8px;padding:16px;background:#f4f7fb;border-radius:8px}.totals strong{font-size:1.25rem}.due{color:#a43120}.table-scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;text-align:left}th,td{padding:12px;border-bottom:1px solid #e0e6ec;white-space:nowrap}details{margin-top:20px}summary{cursor:pointer;font-weight:600}`]})
+`,changeDetection: ChangeDetectionStrategy.Eager,
+styles:[`.summary-card{padding:20px;border:1px solid #dce4ec;border-radius:12px;background:var(--surface,#fff)}.summary-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}h2{margin:0}p{color:#526177}.totals{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:20px 0}.totals article{display:flex;flex-direction:column;gap:8px;padding:16px;background:#f4f7fb;border-radius:8px}.totals strong{font-size:1.25rem}.due{color:#a43120}.table-scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;text-align:left}th,td{padding:12px;border-bottom:1px solid #e0e6ec;white-space:nowrap}details{margin-top:20px}summary{cursor:pointer;font-weight:600}`]})
 export class BillingPatientSummaryComponent implements OnChanges,OnDestroy {
  private readonly patients=inject(PatientService);private request?:Subscription;
  @Input({required:true}) patient!:Patient;@Output() newBilling=new EventEmitter<void>();

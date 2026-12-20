@@ -1,4 +1,4 @@
-import { Component,inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AccountingService } from '../../services/accounting.service';
@@ -38,7 +38,8 @@ import { NotificationService } from '../../../../core/services/notification.serv
 @for(row of legacy;track row.id){<p>{{row.journal_number}} · {{row.reference}} · Debit ৳ {{row.debit_amount}} · Credit ৳ {{row.credit_amount}} · {{row.resolved?'Reconciled':'Review required'}} @if(!row.resolved){<button type="button" (click)="resolveLegacy(row)">Link reviewed voucher</button>}</p>}
 </section>}
 </details>
-`,styles:[`summary{font-weight:700;cursor:pointer}section{border-top:1px solid #ccd;margin-top:12px;padding:12px 0}label{display:inline-flex;flex-direction:column;margin:6px;max-width:100%}input{max-width:100%}button{margin:6px}`]})
+`,changeDetection: ChangeDetectionStrategy.Eager,
+styles:[`summary{font-weight:700;cursor:pointer}section{border-top:1px solid #ccd;margin-top:12px;padding:12px 0}label{display:inline-flex;flex-direction:column;margin:6px;max-width:100%}input{max-width:100%}button{margin:6px}`]})
 export class AccountingOperationsComponent {
  private readonly api=inject(AccountingService);readonly session=inject(SessionService);private readonly notices=inject(NotificationService);
  private transferIntent='';private transferRequestKey='';

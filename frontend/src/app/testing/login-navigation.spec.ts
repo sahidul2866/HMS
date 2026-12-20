@@ -1,6 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -14,7 +14,8 @@ import { TabRouteReuseStrategy } from '../core/services/tab-route-reuse.strategy
 import { TokenStorageService } from '../core/services/token-storage.service';
 import { LoginComponent } from '../features/auth/pages/login/login.component';
 
-@Component({ standalone: true, template: 'Workspace' })
+@Component({ standalone: true, changeDetection: ChangeDetectionStrategy.Eager,
+ template: 'Workspace' })
 class WorkspaceComponent {}
 
 describe('login navigation', () => {

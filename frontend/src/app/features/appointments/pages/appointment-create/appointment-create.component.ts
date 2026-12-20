@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { debounceTime, distinctUntilChanged, finalize } from 'rxjs';
@@ -20,6 +20,7 @@ import { DoctorSlotAvailability } from '../../models/appointment.models';
   standalone: true,
   imports: [CommonModule, ReactiveFormsModule, PatientContextPanelComponent],
   templateUrl: './appointment-create.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./appointment-create.component.scss'],
 })
 export class AppointmentCreateComponent {

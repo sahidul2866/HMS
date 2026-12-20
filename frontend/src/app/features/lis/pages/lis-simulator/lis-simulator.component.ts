@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 
 import { NotificationService } from '../../../../core/services/notification.service';
 import { LISMachine, LISQueueItem, LISSimulationResult } from '../../models/lis.models';
@@ -10,6 +10,7 @@ import { LISServiceApi } from '../../services/lis.service';
   standalone: true,
   imports: [CommonModule],
   templateUrl: './lis-simulator.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './lis-simulator.component.scss',
 })
 export class LISSimulatorComponent {

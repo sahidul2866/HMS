@@ -1,7 +1,7 @@
 import { printHospitalDocument } from '../../../../shared/utils/hospital-branding';
 import { AccountingOperationsComponent } from './accounting-operations.component';
 import { escapePrintHtml } from '../../../../shared/utils/print-layout.utils';
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AccountingService } from '../../services/accounting.service';
@@ -38,7 +38,8 @@ import { NotificationService } from '../../../../core/services/notification.serv
 <div style="overflow:auto"><table><thead><tr><th>Account</th><th>Debit</th><th>Credit</th><th>Debit − credit balance</th></tr></thead><tbody>@for(row of book.trial_balance;track row.account_id){<tr><td>{{row.code}} {{row.name}}</td><td>{{row.debit}}</td><td>{{row.credit}}</td><td>{{row.signed_balance}}</td></tr>}</tbody></table></div>}
 </section>}
 </details>
-`,styles:[`summary{cursor:pointer;font-weight:700}label{display:inline-flex;flex-direction:column;margin:6px}label:has(input[type=checkbox]){display:block}button{margin:6px}.panels{display:grid;grid-template-columns:1fr 1fr;gap:16px}table{width:100%}td,th{text-align:left;padding:8px;border-bottom:1px solid #ccd}@media(max-width:800px){.panels{grid-template-columns:1fr}}`]})
+`,changeDetection: ChangeDetectionStrategy.Eager,
+styles:[`summary{cursor:pointer;font-weight:700}label{display:inline-flex;flex-direction:column;margin:6px}label:has(input[type=checkbox]){display:block}button{margin:6px}.panels{display:grid;grid-template-columns:1fr 1fr;gap:16px}table{width:100%}td,th{text-align:left;padding:8px;border-bottom:1px solid #ccd}@media(max-width:800px){.panels{grid-template-columns:1fr}}`]})
 export class AccountingControlsComponent {
   private readonly api=inject(AccountingService);readonly session=inject(SessionService);private readonly notices=inject(NotificationService);
   advancedSettingsJson='{}';

@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 
 import { PERMISSIONS } from '../../../../core/constants/permissions';
@@ -15,6 +15,7 @@ import { PatientService } from '../../services/patient.service';
   standalone: true,
   imports: [CommonModule, PatientContextPanelComponent],
   templateUrl: './patient-detail.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./patient-detail.component.scss'],
 })
 export class PatientDetailComponent {

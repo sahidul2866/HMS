@@ -1,5 +1,5 @@
 import { CommonModule, KeyValue } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 
@@ -22,6 +22,7 @@ type TelemedicineTab = 'dashboard' | 'appointments' | 'waiting-room' | 'consulta
   standalone: true,
   imports: [CommonModule, FormsModule],
   templateUrl: './telemedicine-workspace.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./telemedicine-workspace.component.scss'],
 })
 export class TelemedicineWorkspaceComponent {

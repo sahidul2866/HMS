@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { BillingServiceApi } from '../../services/billing.service';
@@ -9,7 +9,8 @@ import { NotificationService } from '../../../../core/services/notification.serv
 
 interface Handover {id:string;number:string;collector_id:string;receiver_id:string;expected_amount:string;declared_amount:string;variance:string;status:string;created_at:string;note:string;acceptance_note?:string;}
 interface Stats {snapshot_id:string;generated_at:string;totals:Record<string,string|number>;departments:Record<string,Record<string,string>>;payment_methods:Record<string,string>;creators:Record<string,Record<string,string>>;}
-@Component({selector:'app-billing-operations',standalone:true,imports:[CommonModule,FormsModule,RouterLink],templateUrl:'./billing-operations.component.html',styles:[`
+@Component({selector:'app-billing-operations',standalone:true,imports:[CommonModule,FormsModule,RouterLink],templateUrl:'./billing-operations.component.html',changeDetection: ChangeDetectionStrategy.Eager,
+styles:[`
 :host{display:block}.operations-tabs{display:flex;flex-wrap:wrap;gap:.5rem}.operations-content{min-width:0}.operations-content .page-card{max-width:1040px;margin-inline:auto} .table{display:table;min-width:640px}td:not(:first-child),th{white-space:nowrap}td:first-child{overflow-wrap:anywhere} form.form-grid{grid-template-columns:repeat(2,minmax(0,1fr)) auto;align-items:end}@media(max-width:640px){form.form-grid{grid-template-columns:minmax(0,1fr)}}.operations-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}.stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:.7rem}.stat{padding:.8rem;border:1px solid var(--border);border-radius:10px;display:grid;gap:.3rem}.stat span{text-transform:capitalize;color:var(--text-muted)}.table-wrap{overflow:auto;max-width:100%}form{display:grid;gap:.8rem}input,select,textarea{width:100%;min-width:0}.panel-head{display:flex;gap:1rem;justify-content:space-between;flex-wrap:wrap}details>summary{cursor:pointer;font-weight:650;padding:.8rem 0}td,th{white-space:normal;min-width:90px}.history{display:grid;gap:.8rem}.history article{padding:.8rem;border:1px solid var(--border);border-radius:8px}.variance{color:var(--danger,#b91c1c)}@media(max-width:850px){.operations-grid{grid-template-columns:1fr}}
 `]})
 export class BillingOperationsComponent {

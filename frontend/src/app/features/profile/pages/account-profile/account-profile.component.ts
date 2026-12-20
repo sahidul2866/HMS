@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { Router } from '@angular/router';
 
 import { AuthService } from '../../../../core/services/auth.service';
@@ -11,6 +11,7 @@ import { SessionService } from '../../../../core/services/session.service';
   standalone: true,
   imports: [CommonModule],
   templateUrl: './account-profile.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './account-profile.component.scss',
 })
 export class AccountProfileComponent {

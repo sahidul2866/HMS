@@ -1,6 +1,6 @@
 import { printHospitalDocument } from '../../../../shared/utils/hospital-branding';
 import { CommonModule } from '@angular/common';
-import { Component, OnDestroy, inject } from '@angular/core';
+import { Component, OnDestroy, inject, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 
@@ -295,6 +295,7 @@ type TriageDraft = {
       </section>
     </section>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: [
     '.er-command { display: grid; gap: 1rem; }',
     '.er-hero { display: flex; justify-content: space-between; gap: 1rem; align-items: center; }',

@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { BillingServiceApi } from '../../services/billing.service';
 import { NotificationService } from '../../../../core/services/notification.service';
@@ -8,6 +8,7 @@ interface Policy { id: string; scope: string; selector: string; effective_from: 
 interface Allocation { id: string; participant_key: string; component: string; amount: string; state: string; reason: string; }
 @Component({
   selector: 'app-financial-policies', standalone: true, imports: [CommonModule, FormsModule],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
   <section class="page-card">
     <h2>Financial policies and settlements</h2>

@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 
 import { RoleExperienceService } from '../../../../core/services/role-experience.service';
 import { SessionService } from '../../../../core/services/session.service';
@@ -14,6 +14,7 @@ interface ShortcutGroup {
   standalone: true,
   imports: [CommonModule],
   templateUrl: './shortcut-settings.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./shortcut-settings.component.scss'],
 })
 export class ShortcutSettingsComponent {

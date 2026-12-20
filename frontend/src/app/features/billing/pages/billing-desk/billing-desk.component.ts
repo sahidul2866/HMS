@@ -4,7 +4,7 @@ import { AppointmentHandoverComponent } from '../../../appointments/components/a
 import { AppointmentJourneyService } from '../../../appointments/services/appointment-journey.service';
 import { AppointmentConfirmationComponent } from '../../../appointments/components/appointment-confirmation/appointment-confirmation.component';
 import { CommonModule } from '@angular/common';
-import { Component, ElementRef, ViewChild, inject } from '@angular/core';
+import { Component, ElementRef, ViewChild, inject, ChangeDetectionStrategy } from '@angular/core';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { FormsModule, FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -31,6 +31,7 @@ import { BillingServiceApi } from '../../services/billing.service';
   standalone: true,
   imports: [SplitPaymentComponent, AppointmentHandoverComponent, AppointmentConfirmationComponent, CommonModule, ReactiveFormsModule, FormsModule],
   templateUrl: './billing-desk.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./billing-desk.component.scss'],
 })
 export class BillingDeskComponent {

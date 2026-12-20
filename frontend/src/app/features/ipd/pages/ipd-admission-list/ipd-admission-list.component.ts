@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 
@@ -13,6 +13,7 @@ import { IPDService } from '../../services/ipd.service';
   standalone: true,
   imports: [CommonModule, FormsModule],
   templateUrl: './ipd-admission-list.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./ipd-admission-list.component.scss'],
 })
 export class IPDAdmissionListComponent {

@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
 import { StaffBotAdminSetting, StaffBotService } from '../../../../core/services/staff-bot.service';
@@ -9,6 +9,7 @@ import { StaffBotAdminSetting, StaffBotService } from '../../../../core/services
   standalone: true,
   imports: [CommonModule, FormsModule],
   templateUrl: './ai-settings.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./ai-settings.component.scss'],
 })
 export class AiSettingsComponent {

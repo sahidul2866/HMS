@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 
 import { TabService } from '../../../core/services/tab.service';
 
@@ -7,6 +7,7 @@ import { TabService } from '../../../core/services/tab.service';
   selector: 'app-tab-strip',
   standalone: true,
   imports: [CommonModule],
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './tab-strip.component.html',
 })
 export class TabStripComponent {

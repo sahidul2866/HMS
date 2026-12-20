@@ -1,6 +1,6 @@
 import { AppointmentConfirmationComponent } from '../../../features/appointments/components/appointment-confirmation/appointment-confirmation.component';
 import { CommonModule } from '@angular/common';
-import { Component, ElementRef, HostBinding, HostListener, Input, inject } from '@angular/core';
+import { Component, ElementRef, HostBinding, HostListener, Input, inject, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NavigationEnd, Router } from '@angular/router';
 import { filter } from 'rxjs';
@@ -27,6 +27,7 @@ const DRAG_THRESHOLD_PX = 5;
   standalone: true,
   imports: [AppointmentConfirmationComponent, CommonModule, FormsModule],
   templateUrl: './floating-assistant.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./floating-assistant.component.scss'],
 })
 export class FloatingAssistantComponent {

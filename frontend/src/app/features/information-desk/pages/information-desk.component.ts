@@ -1,6 +1,6 @@
 import { printHospitalDocument } from '../../../shared/utils/hospital-branding';
 import { CommonModule } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 
 import { NotificationService } from '../../../core/services/notification.service';
 import { InformationDeskService } from '../services/information-desk.service';
@@ -24,6 +24,7 @@ type DoctorSchedule = { doctor_user_id: string; weekday: number; start_time: str
       }
     </section>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: [`:host{display:block}.hero-row{display:flex;justify-content:space-between;gap:16px;align-items:center}.table-wrap{overflow:auto}.table-wrap table{width:100%;border-collapse:collapse;min-width:820px}.table-wrap th,.table-wrap td{padding:10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.table-wrap small{display:block;color:var(--muted);margin-top:3px}.error-note{color:#b91c1c;font-weight:600}@media(max-width:800px){.hero-row{align-items:flex-start;flex-direction:column}}`],
 })
 export class InformationDeskComponent {

@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { AfterViewInit, Component, ElementRef, EventEmitter, Input, OnDestroy, OnInit, Output, inject } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, EventEmitter, Input, OnDestroy, OnInit, Output, inject, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Subscription } from 'rxjs';
 import { Patient, PatientLookupResult, PartnerProgram } from '../../models/patient.models';
@@ -8,7 +8,8 @@ import { calculateAgeFromDob, normalizePatientAge } from '../../../../shared/uti
 
 @Component({
   selector: 'app-patient-intake', standalone: true, imports: [CommonModule, ReactiveFormsModule],
-  templateUrl: './patient-intake.component.html', styleUrls: ['./patient-intake.component.scss'],
+  templateUrl: './patient-intake.component.html', changeDetection: ChangeDetectionStrategy.Eager,
+ styleUrls: ['./patient-intake.component.scss'],
 })
 export class PatientIntakeComponent implements AfterViewInit, OnDestroy, OnInit {
   private readonly api = inject(PatientService);

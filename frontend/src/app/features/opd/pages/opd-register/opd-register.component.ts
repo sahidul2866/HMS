@@ -1,6 +1,6 @@
 import { PatientIntakeComponent } from '../../../patients/components/patient-intake/patient-intake.component';
 import { CommonModule } from '@angular/common';
-import { Component, ViewChild, inject, OnDestroy } from '@angular/core';
+import { Component, ViewChild, inject, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { debounceTime, distinctUntilChanged, finalize, Subscription } from 'rxjs';
@@ -24,6 +24,7 @@ type PatientSearchContext = 'lookup' | 'phone' | 'email' | null;
   standalone: true,
   imports: [PatientIntakeComponent, CommonModule, FormsModule, ReactiveFormsModule, PatientContextPanelComponent],
   templateUrl: './opd-register.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./opd-register.component.scss'],
 })
 export class OPDRegisterComponent implements OnDestroy {

@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
 import { HmsNotificationService, NotificationSetting } from '../../../../core/services/hms-notification.service';
@@ -9,6 +9,7 @@ import { HmsNotificationService, NotificationSetting } from '../../../../core/se
   standalone: true,
   imports: [CommonModule, FormsModule],
   templateUrl: './notification-settings.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./notification-settings.component.scss'],
 })
 export class NotificationSettingsComponent {

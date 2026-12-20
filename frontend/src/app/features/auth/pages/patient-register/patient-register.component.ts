@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../../core/services/auth.service';
@@ -12,6 +12,7 @@ import { calculateAgeFromDob, normalizePatientAge, todayInDhaka } from '../../..
   standalone: true,
   imports: [CommonModule, ReactiveFormsModule, RouterLink],
   templateUrl: './patient-register.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './patient-register.component.scss',
 })
 export class PatientRegisterComponent {

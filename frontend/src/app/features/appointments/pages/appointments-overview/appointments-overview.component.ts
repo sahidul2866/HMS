@@ -1,6 +1,6 @@
 import { AppointmentConfirmationComponent } from '../../components/appointment-confirmation/appointment-confirmation.component';
 import { CommonModule } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -19,6 +19,7 @@ import { AppointmentJourneyService } from '../../services/appointment-journey.se
   standalone: true,
   imports: [AppointmentConfirmationComponent, CommonModule, FormsModule, ReactiveFormsModule],
   templateUrl: './appointments-overview.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./appointments-overview.component.scss'],
 })
 export class AppointmentsOverviewComponent {

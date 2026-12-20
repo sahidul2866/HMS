@@ -1,6 +1,6 @@
 import { FinancialPoliciesComponent } from './financial-policies.component';
 import { CommonModule } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 
 import { NotificationService } from '../../../../core/services/notification.service';
@@ -12,6 +12,7 @@ import { BillingServiceApi } from '../../services/billing.service';
   standalone: true,
   imports: [CommonModule, FormsModule, ReactiveFormsModule, FinancialPoliciesComponent],
   templateUrl: './billing-settings.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./billing-settings.component.scss'],
 })
 export class BillingSettingsComponent {

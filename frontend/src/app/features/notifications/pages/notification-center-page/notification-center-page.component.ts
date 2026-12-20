@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 
@@ -10,6 +10,7 @@ import { HmsNotification, HmsNotificationService, NotificationListResponse } fro
   standalone: true,
   imports: [CommonModule, FormsModule],
   templateUrl: './notification-center-page.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./notification-center-page.component.scss'],
 })
 export class NotificationCenterPageComponent {

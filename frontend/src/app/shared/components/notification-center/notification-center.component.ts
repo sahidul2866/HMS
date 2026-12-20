@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, ElementRef, HostListener, OnDestroy, OnInit, Renderer2, inject } from '@angular/core';
+import { Component, ElementRef, HostListener, OnDestroy, OnInit, Renderer2, inject, ChangeDetectionStrategy } from '@angular/core';
 import { NavigationStart, Router } from '@angular/router';
 import { Subscription, interval, startWith, switchMap } from 'rxjs';
 
@@ -12,6 +12,7 @@ import { SessionService } from '../../../core/services/session.service';
   standalone: true,
   imports: [CommonModule],
   templateUrl: './notification-center.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./notification-center.component.scss'],
 })
 export class NotificationCenterComponent implements OnInit, OnDestroy {

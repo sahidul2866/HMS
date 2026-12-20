@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
 import { NotificationService } from '../../../../core/services/notification.service';
@@ -11,6 +11,7 @@ import { PatientService } from '../../services/patient.service';
   standalone: true,
   imports: [CommonModule, FormsModule],
   templateUrl: './patient-id-card-settings.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./patient-id-card-settings.component.scss'],
 })
 export class PatientIdCardSettingsComponent {

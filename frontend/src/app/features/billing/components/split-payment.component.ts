@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
+import { Component, EventEmitter, Input, Output, inject, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { BillingServiceApi } from '../services/billing.service';
 
@@ -8,7 +8,8 @@ export interface PaymentEntry {
  reference_number?: string; cash_received?: number|null; bank_account_id?: string; bank_name?: string;
  cheque_date?: string; transfer_date?: string;
 }
-@Component({selector:'app-split-payment',standalone:true,imports:[CommonModule,FormsModule],templateUrl:'./split-payment.component.html',styleUrls:['./split-payment.component.scss']})
+@Component({selector:'app-split-payment',standalone:true,imports:[CommonModule,FormsModule],templateUrl:'./split-payment.component.html',changeDetection: ChangeDetectionStrategy.Eager,
+styleUrls:['./split-payment.component.scss']})
 export class SplitPaymentComponent {
  @Input() total = 0; @Input() previouslyPaid = 0; @Input() existingPending = 0; @Input() disabled = false;
  @Output() changed = new EventEmitter<void>();

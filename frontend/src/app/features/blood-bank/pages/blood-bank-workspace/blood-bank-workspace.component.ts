@@ -2,7 +2,7 @@ import { PatientService } from '../../../patients/services/patient.service';
 import { Patient } from '../../../patients/models/patient.models';
 import { SessionService } from '../../../../core/services/session.service';
 import { CommonModule } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { Observable, forkJoin, of } from 'rxjs';
@@ -20,6 +20,7 @@ type TabKey = 'dashboard' | 'queue' | 'donors' | 'screening' | 'collection' | 't
   standalone: true,
   imports: [CommonModule, FormsModule, HasPermissionDirective],
   templateUrl: './blood-bank-workspace.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./blood-bank-workspace.component.scss'],
 })
 export class BloodBankWorkspaceComponent {
