@@ -21,7 +21,7 @@ def main():
             with partial.open('xb') as output:
                 producer=subprocess.Popen(['docker','compose','--project-name','saveon-production','--env-file',str(BASE/'production.env'),'-f',str(release/'deployment/digitalocean/compose.production.yml'),'exec','-T','db','pg_dump','-U','saveon','-d','saveon','-Fc'],env=env,stdout=subprocess.PIPE)
                 try:
-                    subprocess.run(['age','--recipients-file',str(BASE/'backup-recipient.txt')],stdin=producer.stdout,stdout=output,check=True)
+                    subprocess.run(['/usr/local/bin/age','--recipients-file',str(BASE/'backup-recipient.txt')],stdin=producer.stdout,stdout=output,check=True)
                     producer.stdout.close()
                     if producer.wait() != 0: raise RuntimeError('Database dump failed')
                 finally:

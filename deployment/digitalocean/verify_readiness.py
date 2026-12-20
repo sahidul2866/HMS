@@ -60,7 +60,7 @@ def main():
     (OUTPUT/'api.env').write_text('\n'.join(k+'='+json.dumps(v) for k,v in api_environment.items())+'\n');(OUTPUT/'api.env').chmod(0o600)
     for name,content in [('stack.env','\n'.join(k+'='+json.dumps(v) for k,v in environment.items())+'\n'),('credentials.json',json.dumps(credentials))]:
         (OUTPUT/name).write_text(content);(OUTPUT/name).chmod(0o600)
-    (OUTPUT/'override.yml').write_text(f'services:\n  api:\n    build:\n      context: {ROOT}\n      dockerfile: backend/Dockerfile\n    env_file: !override\n      - {OUTPUT}/api.env\n    ports:\n      - "127.0.0.1:18080:8000"\n')
+    (OUTPUT/'override.yml').write_text(f'services:\n  db:\n    build:\n      context: {ROOT}\n      dockerfile: deployment/digitalocean/postgres.Dockerfile\n  api:\n    build:\n      context: {ROOT}\n      dockerfile: backend/Dockerfile\n    env_file: !override\n      - {OUTPUT}/api.env\n    ports:\n      - "127.0.0.1:18080:8000"\n')
     compose=['docker','compose','-p',PROJECT,'--env-file',str(OUTPUT/'stack.env'),'-f',str(ROOT/'deployment/digitalocean/compose.production.yml'),'-f',str(OUTPUT/'override.yml')]
     summary={'started_at':datetime.now(timezone.utc).isoformat(),'checks':[],'release_blockers':[], 'unverified_release_checks':['Production frontend image with the official logo','DNS/HTTPS on the target DigitalOcean Droplet','Confirmed doctor roster, local-time schedules and service prices']}
     if subprocess.check_output(['git','status','--porcelain'],cwd=ROOT,text=True).strip():

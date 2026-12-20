@@ -1,7 +1,7 @@
 name: saveon-production
 services:
   db:
-    image: postgres:17-alpine
+    image: saveon-db:${RELEASE_SHA:?Required}
     environment:
       POSTGRES_DB: saveon
       POSTGRES_USER: saveon
@@ -58,7 +58,7 @@ services:
     restart: unless-stopped
     logging: *logging
   gateway:
-    image: caddy:2.11.9-alpine
+    image: saveon-gateway:${RELEASE_SHA:?Required}
     ports: ["80:80", "443:443"]
     environment:
       SAVEON_ADDRESS: ${SAVEON_ADDRESS:?Required}

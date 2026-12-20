@@ -60,7 +60,9 @@ jobs:
         run: |
           docker build -f backend/Dockerfile -t saveon-api:${GITHUB_SHA} .
           docker build -f deployment/digitalocean/frontend.Dockerfile -t saveon-web:${GITHUB_SHA} .
-          docker save saveon-api:${GITHUB_SHA} saveon-web:${GITHUB_SHA} | gzip -1 > /tmp/saveon-images.tar.gz
+          docker build -f deployment/digitalocean/postgres.Dockerfile -t saveon-db:${GITHUB_SHA} .
+          docker build -f deployment/digitalocean/gateway.Dockerfile -t saveon-gateway:${GITHUB_SHA} .
+          docker save saveon-api:${GITHUB_SHA} saveon-web:${GITHUB_SHA} saveon-db:${GITHUB_SHA} saveon-gateway:${GITHUB_SHA} | gzip -1 > /tmp/saveon-images.tar.gz
       - name: Production database roles, migrations and real browser acceptance
         env:
           SECRET_KEY: ci-only-nonproduction-secret-key-2026
@@ -69,7 +71,7 @@ jobs:
       - name: Scan runtime images for fixable high and critical vulnerabilities
         run: |
           scan_failed=0
-          for image in saveon-api:${GITHUB_SHA} saveon-web:${GITHUB_SHA} postgres:17-alpine caddy:2.11.9-alpine; do
+          for image in saveon-api:${GITHUB_SHA} saveon-web:${GITHUB_SHA} saveon-db:${GITHUB_SHA} saveon-gateway:${GITHUB_SHA}; do
             if ! docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy_cache:/root/.cache/ aquasec/trivy:0.77.0 image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress "$image"; then
               scan_failed=1
             fi

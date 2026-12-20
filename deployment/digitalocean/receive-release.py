@@ -46,7 +46,7 @@ def deploy(sha):
                     raise RuntimeError('Image bundle exceeds 800 MiB limit')
                 output.write(chunk)
         run(['docker','load','--input',str(bundle)])
-        for name in ['saveon-api','saveon-web']:
+        for name in ['saveon-api','saveon-web','saveon-db','saveon-gateway']:
             run(['docker','image','inspect',f'{name}:{sha}'], stdout=subprocess.DEVNULL)
         archive = staging/'source.tar.gz'
         with urllib.request.urlopen(f'https://codeload.github.com/{REPOSITORY}/tar.gz/{sha}',timeout=60) as response, archive.open('wb') as output:
@@ -60,7 +60,6 @@ def deploy(sha):
         current = BASE/'current'
         previous = current.resolve() if current.exists() else None
         compose(release, 'config', '--quiet')
-        compose(release, 'pull', 'db', 'gateway')
         if previous:
             stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')
             backup = BASE/'backups'/f'before-{stamp}-{sha[:12]}.dump.age'
@@ -68,7 +67,7 @@ def deploy(sha):
             producer = compose(previous,'exec','-T','db','pg_dump','-U','saveon','-d','saveon','-Fc',stdout=subprocess.PIPE,background=True)
             try:
                 with partial.open('xb') as output:
-                    run(['age','--recipients-file',str(BASE/'backup-recipient.txt')],stdin=producer.stdout,stdout=output)
+                    run(['/usr/local/bin/age','--recipients-file',str(BASE/'backup-recipient.txt')],stdin=producer.stdout,stdout=output)
                 producer.stdout.close()
                 if producer.wait() != 0: raise RuntimeError('Database backup failed; deployment aborted')
                 partial.replace(backup)
