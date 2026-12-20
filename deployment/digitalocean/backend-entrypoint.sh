@@ -14,5 +14,5 @@ fi
 python -m alembic upgrade head
 python -m app.scripts.provision_hospital --profile /app/hospital.json
 export DATABASE_URL="$RUNTIME_DATABASE_URL"
-unset HMS_MIGRATION_DATABASE_URL RUNTIME_DATABASE_URL
+unset HMS_MIGRATION_DATABASE_URL RUNTIME_DATABASE_URL HMS_ADMIN_PASSWORD
 exec python -m uvicorn app.main:app --host 0.0.0.0 --port "${PORT:-8000}"
