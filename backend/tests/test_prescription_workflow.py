@@ -307,8 +307,8 @@ def test_follow_up_is_new_record_with_prior_signed_history(db):
 
 def test_direct_receipt_cannot_be_duplicated_or_exceed_consultation_balance(db):
     _,doctors,_,current,_=scenario(db);workflow=PrescriptionWorkflow(db)
-    workflow.external_payment(current.id,DirectConsultationPayment(kind='doctor_direct',amount=300,reason='First part direct receipt',request_key='partial-direct-001'),doctors[0])
-    with pytest.raises(AppException):workflow.external_payment(current.id,DirectConsultationPayment(kind='doctor_direct',amount=201,reason='Excess direct collection',request_key='partial-direct-002'),doctors[0])
+    workflow.external_payment(current.id,DirectConsultationPayment(kind='doctor_direct',amount=300,reason='First part direct receipt',request_key='partial-direct-001'),doctors[0])  # gitleaks:allow -- synthetic idempotency key, not a credential
+    with pytest.raises(AppException):workflow.external_payment(current.id,DirectConsultationPayment(kind='doctor_direct',amount=201,reason='Excess direct collection',request_key='partial-direct-002'),doctors[0])  # gitleaks:allow -- synthetic idempotency key, not a credential
     assert db.scalar(select(func.sum(OPDExternalPayment.amount)))==300
 
 

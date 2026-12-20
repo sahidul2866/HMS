@@ -1,3 +1,4 @@
+import os
 import requests
 import json
 
@@ -5,7 +6,7 @@ def sendDataToServer(message):
     url = "http://182.160.105.218/CPH/APIResponse/"
 
     message = {"Result_1": 92, "Result_2": "Data 2"}
-    payload = {'api_key': 'R448Jj5a6pGtSPlq3YIWR612efHXPK8tvdQwFOYResUlT',
+    payload = {'api_key': os.environ["SMS_API_KEY"],
     'type': 'Central LIS',
     'contacts': 'Harun',
     'senderid': 'SYS_MEX_1000', # Machine Name

@@ -1,3 +1,4 @@
+import os
 from API_CONNECTION.commonMessage import *
 import requests
 import json
@@ -6,7 +7,7 @@ url = "http://103.237.37.108:9561/CPH/APIResponse/"
 
 
 def getTestNameWithId():
-    payload = {'api_key': 'R448Jj5a6pGtSPlq3YIWR612efHXPK8tvdQwFOYInvEstiGATtIoN'}
+    payload = {'api_key': os.environ["LIS_API_KEY"]}
     files = [
     ]
     headers = {}
@@ -18,7 +19,7 @@ def getTestNameWithId():
 
 
 def getBarcodeData(barcodeId):
-    payload = {'api_key': 'R44BaRCodeStatusGtSPlq3YIWR612efHXPK8tvdQwFOYInvEstiGATtIoN',
+    payload = {'api_key': os.environ["LIS_API_KEY"],
                'barcode_id': barcodeId}
     files = [
     ]
@@ -31,7 +32,7 @@ def getBarcodeData(barcodeId):
 
 
 def worklistGotSendStatus(barcodeId, status):
-    payload = {'api_key': 'BaRCodeStatusResponseGtSPlq3YIWR612efHXPK8tvdQwFOYInvEstiGATtIoN',
+    payload = {'api_key': os.environ["LIS_API_KEY"],
                'barcode_id': barcodeId,
                'status': status}
     files = [
@@ -47,7 +48,7 @@ def worklistGotSendStatus(barcodeId, status):
 def resultSendToServer(sentFrom, resultMessage):
     try:
         # resultData = {"Result_1": 92, "Result_2": "Data 2"}
-        payload = {'api_key': 'R448Jj5a6pGtSPlq3YIWR612efHXPK8tvdQwFOYResUlT',
+        payload = {'api_key': os.environ["SMS_API_KEY"],
                    'type': 'HL7 Data',
                    'contacts': 'Doel E Services',
                    'senderid': sentFrom,
@@ -68,7 +69,7 @@ def resultSendToServer(sentFrom, resultMessage):
 
 def getWorkList(barcodeId):
     try:
-        payload = {'api_key': 'R44BaRCodeStatusGtSPlq3YIWR612efHXPK8tvdFOYSingInvEstiGATtIoN',
+        payload = {'api_key': os.environ["LIS_API_KEY"],
                    'barcode_id': barcodeId}
         files = [
         ]
