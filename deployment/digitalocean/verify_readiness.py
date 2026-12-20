@@ -13,6 +13,8 @@ import subprocess
 import time
 from uuid import uuid4
 
+from alembic.config import Config
+from alembic.script import ScriptDirectory
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 import jwt
@@ -71,7 +73,11 @@ def main():
         command(compose+['up','-d','--build','--wait','--wait-timeout','180','db','api'],'containers.log')
         baseline=sql("SELECT json_build_object('migration',(SELECT version_num FROM alembic_version),'users',(SELECT count(*) FROM users),'departments',(SELECT count(*) FROM departments),'patients',(SELECT count(*) FROM patients),'invoices',(SELECT count(*) FROM billing_invoices))")
         baseline=json.loads(baseline)
-        assert baseline=={'migration':'20261212_0087','users':1,'departments':5,'patients':0,'invoices':0}, baseline
+        migration_config=Config(str(ROOT/'backend/alembic.ini'))
+        migration_config.set_main_option('script_location',str(ROOT/'backend/alembic'))
+        heads=ScriptDirectory.from_config(migration_config).get_heads()
+        assert len(heads)==1, 'Merge Alembic heads before releasing'
+        assert baseline=={'migration':heads[0],'users':1+len(profile.get('doctors',[])),'departments':len(profile['departments']),'patients':0,'invoices':0}, baseline
         summary['baseline']=baseline;summary['checks'].append('Empty PostgreSQL database migrated and production seed completed')
         role_check = "from app.core.database import engine; from sqlalchemy import text; from sqlalchemy.exc import DBAPIError; import pathlib; c=engine.connect(); assert c.scalar(text('select current_user'))=='saveon_app'; assert not c.scalar(text(\"select has_schema_privilege(current_user,'public','CREATE')\")); assert b'HMS_MIGRATION_DATABASE_URL=' not in pathlib.Path('/proc/1/environ').read_bytes(); print('Least-privilege application role and migration credential removal verified')"
         command(['docker','exec',PROJECT+'-api-1','python','-c',role_check],'containers.log')

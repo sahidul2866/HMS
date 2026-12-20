@@ -50,6 +50,7 @@ jobs:
           python -m pip install pip-audit==2.10.1
           python -m pip_audit -r backend/requirements.lock
           cd backend
+          PYTHONPATH=. python -m alembic upgrade head
           PYTHONPATH=. python -m pytest -q
       - name: Audit frontend dependencies
         run: |
@@ -76,6 +77,17 @@ jobs:
           path: /tmp/saveon-images.tar.gz
           compression-level: 0
           retention-days: 1
+      - name: Preserve non-secret acceptance diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: saveon-readiness-diagnostics
+          path: |
+            .runtime/saveon-readiness/*.log
+            .runtime/saveon-readiness/deployment-check.json
+            .runtime/saveon-readiness/production-browser.json
+          retention-days: 1
+          if-no-files-found: ignore
   deploy:
     needs: build
     runs-on: ubuntu-24.04

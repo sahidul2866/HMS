@@ -9,7 +9,7 @@ const http=require('node:http');
  const output=path.resolve(__dirname,'../../.runtime/saveon-readiness');
  const credentials=JSON.parse(await fs.readFile(output+'/credentials.json','utf8'));
  const root=path.resolve(__dirname,'../dist/mediprofit-frontend/browser');
- const mime={'.js':'application/javascript','.json':'application/json','.css':'text/css','.png':'image/png','.svg':'image/svg+xml'};
+ const mime={'.js':'application/javascript','.json':'application/json','.css':'text/css','.png':'image/png','.jpg':'image/jpeg','.svg':'image/svg+xml'};
  const server=http.createServer(async(req,res)=>{try{const file=path.resolve(root,'.'+new URL(req.url,base).pathname);if(!file.startsWith(root+'/')&&file!==root){res.writeHead(403).end();return;}const target=file===root?file+'/index.html':file;res.setHeader('Content-Type',mime[path.extname(target)]||'text/html');res.end(await fs.readFile(target));}catch{res.writeHead(404).end();}});
  await new Promise(resolve=>server.listen(18100,'127.0.0.1',resolve));
  const browser=await chromium.launch({channel:'chrome',headless:true});
