@@ -68,9 +68,13 @@ jobs:
         run: python deployment/digitalocean/verify_readiness.py
       - name: Scan runtime images for fixable high and critical vulnerabilities
         run: |
+          scan_failed=0
           for image in saveon-api:${GITHUB_SHA} saveon-web:${GITHUB_SHA} postgres:17-alpine caddy:2.11.9-alpine; do
-            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy_cache:/root/.cache/ aquasec/trivy:0.77.0 image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress "$image"
+            if ! docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy_cache:/root/.cache/ aquasec/trivy:0.77.0 image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress "$image"; then
+              scan_failed=1
+            fi
           done
+          exit "$scan_failed"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: saveon-images
