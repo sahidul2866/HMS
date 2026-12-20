@@ -10,7 +10,7 @@ export interface HospitalBranding {
   logoUrl?: string;
 }
 
-export const runtimeConfig: { apiBaseUrl: string; hospitalBranding?: HospitalBranding } = {
+export const runtimeConfig: { apiBaseUrl: string; lisIntegrationEnabled?: boolean; hospitalBranding?: HospitalBranding } = {
   apiBaseUrl: environment.apiBaseUrl,
 };
 
@@ -23,7 +23,8 @@ export async function loadRuntimeConfig(): Promise<void> {
       return;
     }
 
-    const payload = (await response.json()) as { apiBaseUrl?: string; hospitalBranding?: HospitalBranding };
+    const payload = (await response.json()) as { apiBaseUrl?: string; lisIntegrationEnabled?: boolean; hospitalBranding?: HospitalBranding };
+    runtimeConfig.lisIntegrationEnabled = payload.lisIntegrationEnabled !== false;
     if (payload.apiBaseUrl?.trim()) {
       runtimeConfig.apiBaseUrl = payload.apiBaseUrl.trim();
     }

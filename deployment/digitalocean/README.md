@@ -1,12 +1,43 @@
 # Save On Health Care — DigitalOcean package
 
-This package targets an Ubuntu DigitalOcean Droplet with Docker Compose. It prepares one isolated SAVEON deployment with Billing (`M10`), OPD (`M08`), Laboratory (`M16`) and Radiology (`M18`), PostgreSQL persistence, HTTPS through Caddy, and a shared logo/address on printed documents. It has not been deployed to a live server.
+This package targets an Ubuntu DigitalOcean Droplet with Docker Compose. It prepares one isolated SAVEON deployment with Billing (`M10`), OPD (`M08`), manual Laboratory (`M16`) and Radiology (`M18`) reporting, PostgreSQL persistence, HTTPS through Caddy, and a shared logo/address on printed documents. It has not been deployed to a live server.
+
+## Single-Droplet mode (no external LIS or PACS)
+
+The only services are `db`, `api`, `web` and `gateway`. All run on one Ubuntu Droplet. Compose explicitly sets `PACS_ENABLED=false` and `LIS_INTEGRATION_ENABLED=false`; no Orthanc, DICOM viewer, analyzer bridge, external LIS server or managed database is deployed. Laboratory orders/manual results, radiology reports, sample collection and report delivery remain in this application. Machine simulators/import endpoints and PACS linking/upload/viewer endpoints are unavailable. PACS controls and the LIS Simulator navigation are hidden in this frontend build. Purchased modules remain unchanged.
+
+For initial light usage, start with 2 GB RAM and monitor memory/disk. Production workload capacity has not been load-tested. The deployment script builds images serially; building on a larger machine or CI and transferring images reduces memory pressure. Logs rotate at 10 MB per file with three files per service. Image/database/report growth and backups still need disk monitoring.
+
+## Quick setup
+
+Install Docker Engine with the Compose plugin and Python 3 on the Ubuntu Droplet. Point a domain at its IPv4, permit SSH/80/443 in the cloud firewall, and keep API/PostgreSQL ports private. Copy the repository, official logo, matching public key and renewed signed license to the server. Keep the signing private key on the vendor computer.
+
+From the repository root:
+
+```sh
+python3 deployment/digitalocean/configure.py \
+  --domain hms.YOUR_DOMAIN \
+  --email YOUR_ADMIN_EMAIL \
+  --public-key /secure/vendor-public.pem \
+  --license /secure/saveon.license
+sh deployment/digitalocean/deploy.sh
+```
+
+Configuration prompts for the initial admin password and creates `.env` with mode 0600 and fresh database/application secrets. It refuses to overwrite existing settings. Use the one-year SAVEON license issued by the vendor tooling; provisioning installs its fixed expiry and never extends it on restart. The script checks the official logo before building. Open `https://hms.YOUR_DOMAIN/#/auth/login`, sign in as `saveon_admin`, and change the temporary password.
+
+Back up before updates and copy backups to separate storage:
+
+```sh
+sh deployment/digitalocean/backup.sh /var/backups/saveon
+```
+
+This writes a private PostgreSQL custom-format dump. Keep the `.env` and uploaded assets in your recovery plan too. Restore into a separate test database first using `pg_restore`; never replace a live hospital database without a verified recovery plan. Do not use `down -v` on production.
 
 ## Hospital details
 
 The confirmed English/Bangla name, address and directions are in `deployment/hospitals/saveon.json`. Its fixed hospital ID is `2bede456-25ab-5c0a-bdac-e1b7c78adb1a`. Use this exact ID when the vendor issues the license.
 
-Before release, complete the still-unconfirmed phone numbers and service prices. Place the original supplied logo at `frontend/src/assets/hospital/saveon-logo.png`; the frontend image build deliberately fails if that official asset is absent. Do not substitute a generated or placeholder logo. Doctor accounts and schedules await confirmed onboarding details; the current profile does not invent them.
+Before release, complete the still-unconfirmed phone numbers and service prices. Place the original supplied logo at `frontend/src/assets/hospital/saveon-logo.jpg`; the frontend image build deliberately fails if that official asset is absent. Do not substitute a generated or placeholder logo. Doctor accounts and schedules await confirmed onboarding details; the current profile does not invent them.
 
 ## First deployment
 
@@ -54,8 +85,22 @@ The frontend API URL is `/api/v1` through the same HTTPS origin. Frontend brandi
 - Hospital provisioning tests verify repeatability, unchanged administrator credentials, zero demo transactions, hospital-ID checks, required initial license, and recovery after expiry.
 - The frontend compiles with SAVEON branding.
 - The print-layout harness checks the exact Bangla address, logo-path references, every invoice copy and multipage prescription content. It uses placeholder image bytes only inside the test harness; the real logo asset is still pending.
-- Compose configuration and entrypoint shell syntax validate. Container build/start and live HTTPS checks remain pending the real logo/configuration and access to a running Docker host.
+- Isolated API/database build, empty-database bootstrap, authenticated browser workflows and restart preservation have been tested locally. The production frontend container and live HTTPS remain pending the official logo/domain/configuration. See `docs/SAVEON_DROPLET_DEPLOYMENT.md` for this mode’s latest checks.
 
 ## Vendor administration
 
 Run the separate vendor console described in `docs/HOSPITAL_LICENSING.md` on vendor-controlled infrastructure. Its Super Admin grants/removes modules, changes expiry or suspends a hospital by issuing and optionally delivering a new signed license. Hospital administrators cannot sign grants. Keep the vendor signing key and vendor data directory off the hospital Droplet. The installed grant remains authoritative across restarts; an old `HMS_LICENSE_TOKEN` cannot restore revoked modules.
+
+## Live IP deployment and automatic updates
+
+The production variant is `compose.production.yml`, controlled by the root-owned `/usr/local/sbin/saveon-deploy` on the Droplet. Production environment values live only at `/opt/saveon/production.env` (0600). Its Caddy configuration requests a publicly trusted short-lived certificate for the IP and renews it automatically; no browser certificate exception is needed.
+
+`.github/workflows/saveon-production.yml` runs on pushes to **save_on**. It tests the backend against disposable PostgreSQL, builds amd64 API/frontend images on GitHub-hosted runners, and transfers the compressed images over pinned-host-key SSH. The production environment accepts only that branch. The dedicated SSH credential permits only `deploy <SHA>`, with shell/PTY/forwarding disabled; the controller verifies that SHA is the current remote branch head. No GitHub token, production environment values or license signing private key is installed on the Droplet.
+
+Before every update the controller creates a PostgreSQL dump, starts the immutable commit-tagged images and checks trusted public HTTPS. It switches `/opt/saveon/current` only after success. On failure it attempts the previous application images. **Database migrations are not automatically reversed**; backwards-incompatible migrations require a deliberate compatibility/restore plan. Backups do not replace migration review. Concurrent deployments are serialized.
+
+A root-owned daily backup timer retains fourteen daily dumps in `/opt/saveon/backups`. Pre-release dumps are preserved. These backups are on the same Droplet; configure off-Droplet replication to protect against complete server/disk loss. Monitor disk usage, especially pre-release dumps and Docker images. Production has one server and no high availability.
+
+The administrator username is `admin`; `admin@example.com` is the explicitly approved placeholder. The generated initial password is in a local owner-only credentials file and must be changed at first login. Replace the email before enabling email delivery/password recovery.
+
+The official JPG banner provided by the hospital is now included unchanged as `frontend/src/assets/hospital/saveon-logo.jpg`; it replaces the previously missing PNG path.

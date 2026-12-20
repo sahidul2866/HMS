@@ -1,3 +1,4 @@
+import { runtimeConfig } from '../config/runtime-config';
 import { inject } from '@angular/core';
 import { CanActivateChildFn, Router, RouteReuseStrategy } from '@angular/router';
 import { of } from 'rxjs';
@@ -9,6 +10,7 @@ import { LicensingService, licensedRoute } from '../services/licensing.service';
 export const licenseGuard: CanActivateChildFn = (_route, state) => {
   const router = inject(Router);
   const licensing = inject(LicensingService);
+  if (state.url.split('?')[0] === '/laboratory/lis-simulator' && runtimeConfig.lisIntegrationEnabled === false) return router.createUrlTree(['/laboratory']);
   const reuse = inject(RouteReuseStrategy);
   const cache = inject(ApiCacheService);
   const denied = () => {

@@ -58,10 +58,10 @@ def main():
     summary={'started_at':datetime.now(timezone.utc).isoformat(),'checks':[],'release_blockers':[], 'unverified_release_checks':['Production frontend image with the official logo','DNS/HTTPS on the target DigitalOcean Droplet','Confirmed doctor roster, local-time schedules and service prices']}
     if subprocess.check_output(['git','status','--porcelain'],cwd=ROOT,text=True).strip():
         summary['release_blockers'].append('Release implementation/deployment files have uncommitted or untracked changes')
-    if not (ROOT/'frontend/src/assets/hospital/saveon-logo.png').is_file():summary['release_blockers'].append('Official logo file is missing; production web image build remains blocked')
+    if not (ROOT/'frontend/src/assets/hospital/saveon-logo.jpg').is_file():summary['release_blockers'].append('Official logo file is missing; production web image build remains blocked')
     if not (ROOT/'deployment/digitalocean/.env').is_file():summary['release_blockers'].append('Confirmed production domain, secrets and commercial license environment are not configured')
     try:
-        command(['npm','--prefix','frontend','run','build'],'frontend-build.log',env={**os.environ,'HMS_HOSPITAL_PROFILE':'../deployment/hospitals/saveon.json','MEDIPROFIT_API_BASE_URL':'http://localhost:8000/api/v1'})
+        command(['npm','--prefix','frontend','run','build'],'frontend-build.log',env={**os.environ,'HMS_LIS_INTEGRATION_ENABLED':'false','HMS_HOSPITAL_PROFILE':'../deployment/hospitals/saveon.json','MEDIPROFIT_API_BASE_URL':'http://localhost:8000/api/v1'})
         summary['checks'].append('Frontend production bundle')
         command(compose+['up','-d','--build','--wait','--wait-timeout','180','db','api'],'containers.log')
         baseline=sql("SELECT json_build_object('migration',(SELECT version_num FROM alembic_version),'users',(SELECT count(*) FROM users),'departments',(SELECT count(*) FROM departments),'patients',(SELECT count(*) FROM patients),'invoices',(SELECT count(*) FROM billing_invoices))")
@@ -85,8 +85,10 @@ def main():
         summary['release_ready']=False if summary['release_blockers'] or not summary.get('technical_checks_passed') else None
         (OUTPUT/'deployment-check.json').write_text(json.dumps(summary,indent=2))
         if not args.keep:
-            command(compose+['down','-v','--remove-orphans'],'cleanup.log')
-            (OUTPUT/'stack.env').unlink(missing_ok=True);(OUTPUT/'credentials.json').unlink(missing_ok=True)
+            try:
+                command(compose+['down','-v','--remove-orphans'],'cleanup.log')
+            finally:
+                (OUTPUT/'stack.env').unlink(missing_ok=True);(OUTPUT/'credentials.json').unlink(missing_ok=True)
         print(json.dumps(summary,indent=2))
 
 

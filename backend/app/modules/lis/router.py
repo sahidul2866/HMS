@@ -15,7 +15,9 @@ from app.modules.lis.schemas import (
 )
 from app.modules.lis.service import LISService
 
-router = APIRouter(prefix="/lis", tags=["LIS"])
+from app.dependencies.diagnostic_integrations import require_lis_integration
+
+router = APIRouter(prefix="/lis", tags=["LIS"], dependencies=[Depends(require_lis_integration)])
 
 
 @router.get(

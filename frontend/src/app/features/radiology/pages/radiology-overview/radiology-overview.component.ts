@@ -61,11 +61,11 @@ export class RadiologyOverviewComponent {
   loadAll(): void {
     this.loadSummary();
     this.loadWorklist();
-    this.loadSimulatorMachines();
+
   }
 
   loadSummary(): void {
-    this.radiologyService.getSummary().subscribe((summary) => (this.summary = summary));
+    this.radiologyService.getSummary().subscribe((summary) => { this.summary = summary; if (summary.pacs_enabled !== false) this.loadSimulatorMachines(); });
   }
 
   loadWorklist(): void {
@@ -331,11 +331,11 @@ export class RadiologyOverviewComponent {
   }
 
   get canViewStudy(): boolean {
-    return this.sessionService.hasPermission(['radiology.view']);
+    return this.summary?.pacs_enabled !== false && this.sessionService.hasPermission(['radiology.view']);
   }
 
   get canUploadDicom(): boolean {
-    return this.sessionService.hasPermission(['radiology.order.create']);
+    return this.summary?.pacs_enabled !== false && this.sessionService.hasPermission(['radiology.order.create']);
   }
 
   get canAddReport(): boolean {

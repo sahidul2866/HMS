@@ -14,7 +14,7 @@ const hospitalBranding = hospitalProfile?.branding;
 mkdirSync(dirname(outputPath), { recursive: true });
 writeFileSync(
   outputPath,
-  `${JSON.stringify({ apiBaseUrl, ...(hospitalBranding ? {hospitalBranding} : {}) }, null, 2)}\n`,
+  `${JSON.stringify({ apiBaseUrl, lisIntegrationEnabled: process.env.HMS_LIS_INTEGRATION_ENABLED !== 'false', ...(hospitalBranding ? {hospitalBranding} : {}) }, null, 2)}\n`,
   'utf8'
 );
 

@@ -52,6 +52,8 @@ class Settings(BaseSettings):
     gemini_api_key: str | None = Field(default=None, alias="GEMINI_API_KEY")
     gemini_model: str = Field(default="gemini-2.5-flash", alias="GEMINI_MODEL")
     patient_bot_max_gemini_calls_per_day: int = Field(default=5, alias="PATIENT_BOT_MAX_GEMINI_CALLS_PER_DAY")
+    pacs_enabled: bool = Field(default=True, alias="PACS_ENABLED")
+    lis_integration_enabled: bool = Field(default=True, alias="LIS_INTEGRATION_ENABLED")
     orthanc_base_url: str = Field(default="http://localhost:8042", alias="ORTHANC_BASE_URL")
     orthanc_username: str = Field(default="orthanc", alias="ORTHANC_USERNAME")
     orthanc_password: str = Field(default="orthanc", alias="ORTHANC_PASSWORD")

@@ -19,6 +19,14 @@ def timestamp(value):
     return int(parsed.timestamp())
 
 
+def one_year_expiry(start):
+    """Calendar anniversary; February 29 renews on February 28."""
+    try:
+        return start.replace(year=start.year + 1)
+    except ValueError:
+        return start.replace(year=start.year + 1, day=28)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest='command', required=True)
@@ -27,11 +35,12 @@ def main():
     keys.add_argument('--public-key', type=Path, required=True)
     issue = sub.add_parser('issue')
     issue.add_argument('--private-key', type=Path, required=True)
-    issue.add_argument('--hospital-id', type=UUID, required=True)
-    issue.add_argument('--hospital-name', required=True)
-    issue.add_argument('--modules', nargs='+', required=True, help='Purchased module codes, e.g. M10 M08')
+    issue.add_argument('--profile', type=Path, help='Hospital package with a fixed one-year subscription term')
+    issue.add_argument('--hospital-id', type=UUID)
+    issue.add_argument('--hospital-name')
+    issue.add_argument('--modules', nargs='+', help='Purchased module codes, e.g. M10 M08')
     issue.add_argument('--starts-at', type=timestamp)
-    issue.add_argument('--expires-at', type=timestamp, required=True)
+    issue.add_argument('--expires-at', type=timestamp)
     issue.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
     if args.command == 'keygen':
@@ -47,6 +56,19 @@ def main():
             target.write(key.public_key().public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo))
         print('Vendor key pair created. Keep the private key offline.')
         return
+    if args.profile:
+        if any([args.hospital_id, args.hospital_name, args.modules, args.expires_at]):
+            parser.error('--profile cannot be combined with hospital/module/expiry overrides')
+        profile = json.loads(args.profile.read_text())
+        if profile.get('subscription', {}).get('term_years') != 1:
+            parser.error('Profile must specify subscription.term_years = 1')
+        args.hospital_id = UUID(profile['hospital_id'])
+        args.hospital_name = profile['branding']['name']
+        args.modules = profile['purchased_modules']
+        start = datetime.fromtimestamp(args.starts_at, UTC) if args.starts_at else datetime.now(UTC)
+        args.expires_at = int(one_year_expiry(start).timestamp())
+    if not all([args.hospital_id, args.hospital_name, args.modules, args.expires_at]):
+        parser.error('Provide --profile or hospital ID, name, modules and expiry')
     now = int(datetime.now(UTC).timestamp())
     claims = LicenseClaims(jti=uuid4(), hospital_id=args.hospital_id, hospital_name=args.hospital_name,
                            modules=args.modules, iat=now, nbf=args.starts_at or now, exp=args.expires_at)

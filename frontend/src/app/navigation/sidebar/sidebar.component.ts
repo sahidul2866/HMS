@@ -1,3 +1,4 @@
+import { runtimeConfig } from '../../core/config/runtime-config';
 import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
@@ -146,6 +147,7 @@ export class SidebarComponent {
   }
 
   private isModuleEnabled(item: MenuItem): boolean {
+    if (item.route === '/laboratory/lis-simulator' && runtimeConfig.lisIntegrationEnabled === false) return false;
     if (!this.enabledModules || !item.route) {
       return true;
     }

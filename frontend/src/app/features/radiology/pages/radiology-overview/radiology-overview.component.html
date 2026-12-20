@@ -111,10 +111,12 @@
                 <span class="pill">{{ statusLabel(item.status) }}</span>
                 <span class="pill">{{ item.visit_date | date:'mediumDate' }}</span>
                 <span class="pill">{{ item.consulting_doctor_name }}</span>
+                @if (summary?.pacs_enabled !== false) {
                 @if (item.has_pacs_link && item.pacs_study_uid) {
                   <span class="pill pill--pacs" [title]="item.pacs_study_uid">PACS Linked · {{ shortStudyUid(item.pacs_study_uid) }}</span>
                 } @else {
                   <span class="pill pill--muted">PACS Pending</span>
+                }
                 }
                 @if (item.room_number) {
                   <span class="pill">Room {{ item.room_number }}</span>
@@ -141,7 +143,7 @@
           <div>
             <h2 class="section-title">{{ selectedItem.item_name }}</h2>
             <div class="section-copy">{{ selectedItem.patient_number }} · {{ selectedItem.patient_name }} · {{ selectedItem.visit_number }}</div>
-            <div class="section-copy"><strong>Radiology Machine Simulator</strong> · Feed Study to PACS, open viewer, save note, and print report.</div>
+            <div class="section-copy">Enter findings, verify results and print reports.</div>
           </div>
           <div class="pill-row">
             @if (canPrintReport) {
@@ -155,6 +157,7 @@
           </div>
         </div>
 
+        @if (summary?.pacs_enabled !== false) {
         <div class="detail-grid">
           <label class="field">
             <span>Study UID</span>
@@ -169,6 +172,7 @@
             }
           </div>
         </div>
+        }
 
         @if (canUploadDicom) {
           <div class="detail-grid">

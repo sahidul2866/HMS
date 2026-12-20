@@ -13,6 +13,11 @@ services:
       interval: 5s
       timeout: 5s
       retries: 20
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     restart: unless-stopped
   api:
     build:
@@ -27,6 +32,9 @@ services:
       HOSPITAL_NAME: Save On Health Care
       LICENSE_ENFORCEMENT: "true"
       PORT: "8000"
+      PACS_ENABLED: "false"
+      LIS_INTEGRATION_ENABLED: "false"
+      HOSPITAL_TIMEZONE: Asia/Dhaka
     depends_on:
       db:
         condition: service_healthy
@@ -36,6 +44,11 @@ services:
       timeout: 5s
       retries: 30
       start_period: 60s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     restart: unless-stopped
   web:
     build:
@@ -44,6 +57,11 @@ services:
     depends_on:
       api:
         condition: service_healthy
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     restart: unless-stopped
   gateway:
     image: caddy:2-alpine
@@ -59,6 +77,11 @@ services:
       - caddy_config:/config
     depends_on:
       - web
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     restart: unless-stopped
 volumes:
   postgres_data:

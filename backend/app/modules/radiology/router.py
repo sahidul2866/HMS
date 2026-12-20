@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, File, Form, UploadFile, Query
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.dependencies.diagnostic_integrations import require_pacs
 from app.dependencies.auth import get_current_user, get_request_context
 from app.dependencies.integration import verify_machine_integration_key
 from app.dependencies.permissions import require_any_permissions
@@ -89,7 +90,7 @@ def create_radiology_order(
 @router.post(
     "/pacs/link",
     response_model=PACSUploadResponse,
-    dependencies=[Depends(require_any_permissions("radiology.upload_image", "settings.configuration.manage"))],
+    dependencies=[Depends(require_pacs), Depends(require_any_permissions("radiology.upload_image", "settings.configuration.manage"))],
 )
 def link_pacs_study(
     payload: PACSLinkCreate,
@@ -103,7 +104,7 @@ def link_pacs_study(
 @router.post(
     "/orders/{order_id}/upload-dicom",
     response_model=PACSUploadResponse,
-    dependencies=[Depends(require_any_permissions("radiology.upload_image", "settings.configuration.manage"))],
+    dependencies=[Depends(require_pacs), Depends(require_any_permissions("radiology.upload_image", "settings.configuration.manage"))],
 )
 async def upload_dicom(
     order_id: UUID,
@@ -119,7 +120,7 @@ async def upload_dicom(
 @router.get(
     "/orders/{order_id}/viewer",
     response_model=RadiologyViewerRead,
-    dependencies=[Depends(require_any_permissions("radiology.view", "radiology.manage"))],
+    dependencies=[Depends(require_pacs), Depends(require_any_permissions("radiology.view", "radiology.manage"))],
 )
 def get_viewer_url(
     order_id: UUID,
@@ -160,7 +161,7 @@ def mark_completed(
 @router.get(
     "/simulator/machines",
     response_model=list[RadiologySimulatorMachineRead],
-    dependencies=[Depends(require_any_permissions("radiology.view", "radiology.manage"))],
+    dependencies=[Depends(require_pacs), Depends(require_any_permissions("radiology.view", "radiology.manage"))],
 )
 def list_simulator_machines(db: Session = Depends(get_db)) -> list[RadiologySimulatorMachineRead]:
     return RadiologyService(db).list_simulator_machines()
@@ -169,7 +170,7 @@ def list_simulator_machines(db: Session = Depends(get_db)) -> list[RadiologySimu
 @router.post(
     "/orders/{order_id}/simulate-machine",
     response_model=RadiologySimulatorFeedResponse,
-    dependencies=[Depends(require_any_permissions("radiology.upload_image", "settings.configuration.manage"))],
+    dependencies=[Depends(require_pacs), Depends(require_any_permissions("radiology.upload_image", "settings.configuration.manage"))],
 )
 def simulate_machine_feed(
     order_id: UUID,
@@ -184,7 +185,7 @@ def simulate_machine_feed(
 @router.post(
     "/integration/orders/{order_id}/dicom",
     response_model=RadiologyMachineIngestResponse,
-    dependencies=[Depends(verify_machine_integration_key)],
+    dependencies=[Depends(require_pacs), Depends(verify_machine_integration_key)],
 )
 async def ingest_machine_dicom(
     order_id: UUID,

@@ -105,6 +105,7 @@ class RadiologyService:
         legacy_items = self.legacy_repository.list_investigation_orders("radiology", actor.branch_id)
         legacy_items = [o for o in legacy_items if not o.radiology_order_id]
         return RadiologySummaryRead(
+            pacs_enabled=self.settings.pacs_enabled,
             total_orders=new_counts["total_orders"] + len(legacy_items),
             pending_orders=new_counts["pending_orders"] + len([i for i in legacy_items if i.status == "pending"]),
             ready_orders=new_counts["collected_orders"] + len([i for i in legacy_items if i.status == "collected"]),

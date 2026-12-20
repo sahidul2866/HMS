@@ -1,0 +1,31 @@
+#!/usr/bin/python3
+"""Daily local backup; off-Droplet replication must be configured separately."""
+from datetime import datetime, timezone
+import fcntl
+import os
+from pathlib import Path
+import subprocess
+
+BASE=Path('/opt/saveon')
+
+
+def main():
+    os.umask(0o077)
+    with (BASE/'deployment.lock').open('a') as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX)
+        release=(BASE/'current').resolve(strict=True)
+        env=os.environ.copy();env['RELEASE_SHA']=release.name
+        destination=BASE/'backups'/('daily-'+datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')+'.dump')
+        partial=destination.with_suffix('.partial')
+        try:
+            with partial.open('xb') as output:
+                subprocess.run(['docker','compose','--project-name','saveon-production','--env-file',str(BASE/'production.env'),'-f',str(release/'deployment/digitalocean/compose.production.yml'),'exec','-T','db','pg_dump','-U','saveon','-d','saveon','-Fc'],env=env,stdout=output,check=True)
+            partial.replace(destination)
+        finally:
+            partial.unlink(missing_ok=True)
+        # Retain fourteen daily restore points. Before-release backups are preserved.
+        for old in sorted((BASE/'backups').glob('daily-*.dump'),reverse=True)[14:]:old.unlink()
+        print(destination.name)
+
+
+if __name__=='__main__':main()

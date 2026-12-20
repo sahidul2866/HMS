@@ -95,3 +95,18 @@ Sign in, register the hospital's fixed UUID and HTTPS API base URL (ending `/api
 SAVEON's current profile selects M08/M10/M16/M18: OPD, Billing, laboratory, radiology, sample collection and report delivery. Module dependencies represent supporting features, not every optional integration. OPD can record external investigations without enabling local Diagnostics. Diagnostics-only hospitals can complete and deliver patient-owned reports without a billing invoice; adding Billing restores payment checks. The intake **Bill / collect** action creates or reopens its existing invoice and keeps the original clinical worklists. Lab-only and Radiology-only report lists exclude the other department. Rebuilding the hospital preserves the newest installed vendor grant, even if the original environment token or profile lists older modules.
 
 After a vendor change, hospital users should use **Refresh application** or reload to refresh navigation and permissions. Every API request checks the current grant immediately; an already-open screen cannot retain server access after revocation.
+
+## SAVEON one-year seed package
+
+`deployment/hospitals/saveon.json` specifies `subscription.term_years: 1` for OPD, Billing, Laboratory and Radiology. Issue the deployment seed license on the vendor machine:
+
+```sh
+PYTHONPATH=. .venv/bin/python scripts/hospital_license.py issue \
+  --private-key /secure/vendor-private.pem \
+  --profile ../deployment/hospitals/saveon.json \
+  --output /secure/saveon.license
+```
+
+This fixes expiry at the calendar anniversary of issuance (February 29 uses February 28). Give the hospital the matching public key and this signed token through `LICENSE_PUBLIC_KEY` and `HMS_LICENSE_TOKEN`, or `HMS_LICENSE_FILE` for direct provisioning. DigitalOcean Compose uses the token in its private `.env`. Keep the private key outside the repository and hospital deployment. Restarting or reseeding does not issue another license or extend its term.
+
+The local SAVEON database was renewed on December 20, 2026, through December 20, 2027. Its replacement local vendor signing key and seed token are stored outside the repository in `~/.config/hms/vendor/`; only the public key and signed token are configured in the local backend environment. This local renewal does not update a remote deployment automatically.

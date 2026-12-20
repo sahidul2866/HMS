@@ -1,0 +1,64 @@
+name: saveon-production
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: saveon
+      POSTGRES_USER: saveon
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Required}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U saveon -d saveon"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
+    logging: &logging
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+  api:
+    image: saveon-api:${RELEASE_SHA:?Required}
+    env_file: /opt/saveon/production.env
+    environment:
+      APP_ENV: production
+      DEBUG: "false"
+      AUTO_DB_BOOTSTRAP: "false"
+      AUTO_SEED_SAMPLE_DATA: "false"
+      LICENSE_ENFORCEMENT: "true"
+      PACS_ENABLED: "false"
+      LIS_INTEGRATION_ENABLED: "false"
+      HOSPITAL_TIMEZONE: Asia/Dhaka
+      PORT: "8000"
+    depends_on:
+      db: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://localhost:8000/health/live', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 24
+      start_period: 60s
+    restart: unless-stopped
+    logging: *logging
+  web:
+    image: saveon-web:${RELEASE_SHA:?Required}
+    depends_on:
+      api: {condition: service_healthy}
+    restart: unless-stopped
+    logging: *logging
+  gateway:
+    image: caddy:2.10.2-alpine
+    ports: ["80:80", "443:443"]
+    environment:
+      SAVEON_ADDRESS: ${SAVEON_ADDRESS:?Required}
+    volumes:
+      - ./Caddyfile.production:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [web]
+    restart: unless-stopped
+    logging: *logging
+volumes:
+  postgres_data:
+  caddy_data:
+  caddy_config:

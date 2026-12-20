@@ -34,6 +34,8 @@ const http=require('node:http');
   response=page.waitForResponse(r=>r.url().endsWith('/auth/reset-password')&&r.request().method()==='POST');await page.getByRole('button',{name:'Update Password',exact:true}).click();assert.equal((await response).status(),200);await page.waitForURL(url=>!url.hash.includes('/auth/login'));
   allowFailure=false;
   evidence.checks.push('Real production login, invalid-password rejection, forced password reset and authenticated navigation');
+  allowFailure=true;await request('/lis/machines','GET',undefined,503);await request('/radiology/simulator/machines','GET',undefined,503);allowFailure=false;
+  evidence.checks.push('LIS machine and PACS endpoints disabled; manual diagnostics remain available');
   const me=await request('/auth/me');assert.equal(me.must_reset_password,false);
   const license=await request('/licensing/status');assert.equal(license.enforced,true);assert.equal(license.status,'active');assert.deepEqual(license.purchased_modules.sort(),['M08','M10','M16','M18']);
   allowFailure=true;await request('/pharmacy/summary','GET',undefined,403);await request('/accounting/dashboard','GET',undefined,403);allowFailure=false;
@@ -43,6 +45,9 @@ const http=require('node:http');
    ['/patients','Patients'],['/patients/new','Create Patient Profile'],['/appointments','Appointments'],['/appointments/create','Book Appointment'],['/opd','Outpatient Overview'],['/opd/register','Register Outpatient Visit'],['/opd/visits','Visit List'],['/opd/queue','OPD Queue'],['/opd/nursing','Vitals & Triage / ভাইটালস ও ট্রায়াজ'],['/opd/settings','Doctor Configuration Desk'],['/opd/configuration',null],
    ['/diagnostics/settings',null],['/diagnostics/orders',null],['/sample-collection',null],['/laboratory',null],['/radiology',null],['/report-delivery',null],['/information-desk',null],['/configuration',null],['/admin/users','User Management'],['/admin/roles',null],['/subscription','Hospital subscription']
   ])await go(route,title);
+  assert.equal(await page.getByRole('link',{name:'LIS Simulator',exact:true}).count(),0);
+  assert.equal((await request('/radiology/summary')).pacs_enabled,false);
+  evidence.checks.push('Droplet UI hides LIS simulator and reports PACS disabled');
   await go('/patients/new','Create Patient Profile');
   await page.locator('input[formControlName="phone"]').fill('01800009991');
   await page.locator('input[formControlName="full_name"]').fill('Synthetic Readiness Patient');
@@ -100,7 +105,7 @@ const http=require('node:http');
   await page.screenshot({path:output+'/production-opd-prescription.png',fullPage:true});
   evidence.checks.push('Real authenticated appointment, consultation invoice, nursing and assigned-doctor browser prescription signing');
   await page.evaluate(tokens=>{localStorage.setItem('hms.accessToken',tokens.access_token);localStorage.setItem('hms.refreshToken',tokens.refresh_token)},adminTokens);
-  await go('/billing/list?invoiceId='+invoice.invoice_id,null);await page.getByRole('button',{name:'Print Invoice',exact:true}).click();const frame=page.locator('.invoice-preview-frame');await frame.waitFor();const html=await frame.evaluate(el=>el.contentDocument.documentElement.outerHTML);assert(html.includes('প্লট #১১'));assert(html.includes('Save On Health Care'));evidence.print={address:true,branding:true,official_logo_present:await fs.access(path.resolve(__dirname,'../src/assets/hospital/saveon-logo.png')).then(()=>true).catch(()=>false)};
+  await go('/billing/list?invoiceId='+invoice.invoice_id,null);await page.getByRole('button',{name:'Print Invoice',exact:true}).click();const frame=page.locator('.invoice-preview-frame');await frame.waitFor();const html=await frame.evaluate(el=>el.contentDocument.documentElement.outerHTML);assert(html.includes('প্লট #১১'));assert(html.includes('Save On Health Care'));evidence.print={address:true,branding:true,official_logo_present:await fs.access(path.resolve(__dirname,'../src/assets/hospital/saveon-logo.jpg')).then(()=>true).catch(()=>false)};
   await page.screenshot({path:output+'/production-invoice-preview.png',fullPage:true});
   assert.deepEqual(evidence.errors,[]);assert.deepEqual(evidence.pageErrors,[]);
   evidence.passed=true;console.log('PASS: real production-container authentication, '+evidence.pages.length+' screen visits, clinical/financial workflows and print-header preview.');

@@ -1,5 +1,6 @@
 {
   "apiBaseUrl": "http://localhost:8000/api/v1",
+  "lisIntegrationEnabled": false,
   "hospitalBranding": {
     "name": "Save On Health Care",
     "nameBn": "সেভ অন হেলথ কেয়ার",

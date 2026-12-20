@@ -1,0 +1,72 @@
+name: SAVEON production
+on:
+  push:
+    branches: [save_on]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: saveon-production
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/save_on'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    environment:
+      name: saveon-production
+      url: https://134.209.153.44
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: hms_test
+        ports: [5432:5432]
+        options: >-
+          --health-cmd "pg_isready -U test -d hms_test"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+      - name: Test backend and deployment configuration
+        env:
+          DATABASE_URL: postgresql+psycopg://test:test@localhost:5432/hms_test
+          HMS_TEST_DATABASE_URL: postgresql+psycopg://test:test@localhost:5432/hms_test
+          SECRET_KEY: ci-only-nonproduction-secret-key-2026
+          LICENSE_ENFORCEMENT: 'false'
+          AUTO_DB_BOOTSTRAP: 'false'
+          AUTO_SEED_SAMPLE_DATA: 'false'
+        run: |
+          python -m pip install -r backend/requirements.txt
+          cd backend
+          PYTHONPATH=. python -m pytest -q
+      - name: Build immutable API and frontend images
+        run: |
+          docker build -f backend/Dockerfile -t saveon-api:${GITHUB_SHA} .
+          docker build -f deployment/digitalocean/frontend.Dockerfile -t saveon-web:${GITHUB_SHA} .
+          docker save saveon-api:${GITHUB_SHA} saveon-web:${GITHUB_SHA} | gzip -1 > /tmp/saveon-images.tar.gz
+      - name: Deploy over restricted SSH with pinned host key
+        env:
+          DEPLOY_KEY: ${{ secrets.SAVEON_DEPLOY_KEY }}
+          KNOWN_HOSTS: ${{ secrets.SAVEON_KNOWN_HOSTS }}
+          DEPLOY_HOST: ${{ vars.SAVEON_HOST }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/saveon_deploy
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/saveon_deploy ~/.ssh/known_hosts
+          trap 'rm -f ~/.ssh/saveon_deploy /tmp/saveon-images.tar.gz' EXIT
+          ssh -i ~/.ssh/saveon_deploy -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=10 root@"$DEPLOY_HOST" "deploy $GITHUB_SHA" < /tmp/saveon-images.tar.gz
+      - name: Verify trusted public HTTPS
+        run: |
+          curl --fail --retry 12 --retry-delay 5 https://134.209.153.44/health/live
+          curl --fail https://134.209.153.44/assets/app-config.json | python -c 'import json,sys; v=json.load(sys.stdin); assert v["apiBaseUrl"] == "/api/v1"; assert v["lisIntegrationEnabled"] is False'

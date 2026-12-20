@@ -18,7 +18,7 @@ This proves commit inclusion and file presence, not identical contents: main als
 
 ## Release inputs
 
-The official logo file is absent at `frontend/src/assets/hospital/saveon-logo.png`; the production frontend Dockerfile intentionally rejects this. The profile has no confirmed doctor roster or service prices. Production domain/TLS configuration and a confirmed commercial license term have not been supplied. These are release blockers, independent of test results.
+The official logo file is absent at `frontend/src/assets/hospital/saveon-logo.jpg`; the production frontend Dockerfile intentionally rejects this. The profile has no confirmed doctor roster or service prices. Production domain/TLS configuration and a confirmed commercial license term have not been supplied. These are release blockers, independent of test results.
 
 ## Verification results
 

@@ -5,6 +5,7 @@ from pydantic import BaseModel
 
 
 class RadiologySummaryRead(BaseModel):
+    pacs_enabled: bool = True
     total_orders: int
     pending_orders: int
     ready_orders: int

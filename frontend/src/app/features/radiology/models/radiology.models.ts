@@ -58,6 +58,7 @@ export interface InvestigationResultPayload {
 }
 
 export interface RadiologySummary {
+  pacs_enabled?: boolean;
   total_orders: number;
   pending_orders: number;
   ready_orders: number;

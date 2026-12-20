@@ -3,10 +3,12 @@ import json
 from urllib import parse, request
 
 from app.core.config import get_settings
+from app.dependencies.diagnostic_integrations import require_pacs
 
 
 class OrthancPACSService:
     def __init__(self) -> None:
+        require_pacs()
         self.settings = get_settings()
         self.base_url = self.settings.orthanc_base_url
         self.auth_header = self._basic_auth(self.settings.orthanc_username, self.settings.orthanc_password)
