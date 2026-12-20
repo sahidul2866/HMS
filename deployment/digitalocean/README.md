@@ -1,5 +1,7 @@
 # Save On Health Care — DigitalOcean package
 
+**Live production uses `compose.production.yml` and GitHub Actions; see `docs/SAVEON_PRODUCTION.md`. Do not run the separate, earlier manual Compose project against the live deployment.**
+
 This package targets an Ubuntu DigitalOcean Droplet with Docker Compose. It prepares one isolated SAVEON deployment with Billing (`M10`), OPD (`M08`), manual Laboratory (`M16`) and Radiology (`M18`) reporting, PostgreSQL persistence, HTTPS through Caddy, and a shared logo/address on printed documents. It has not been deployed to a live server.
 
 ## Single-Droplet mode (no external LIS or PACS)

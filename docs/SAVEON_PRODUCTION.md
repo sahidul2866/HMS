@@ -2,7 +2,7 @@
 
 Target: `https://134.209.153.44` (Bangalore, Ubuntu 24.04, 1 vCPU / 1 GB RAM with 2 GB swap).
 
-Status: deployment being verified. See `deployment/digitalocean/README.md` for architecture, automatic update and recovery behavior.
+Status: **live over trusted HTTPS**. First automatic release `1e1a9813aa10a42c603adf26fe3f1adb80da4757` deployed on December 20, 2026 at 20:37 UTC. See `deployment/digitalocean/README.md` for architecture, automatic update and recovery behavior.
 
 Production contains frontend, FastAPI, PostgreSQL and Caddy only. External LIS and PACS are disabled; manual diagnostics remain available. The subscription is fixed through December 20, 2027. The hospital-provided JPG is included unchanged.
 
@@ -27,3 +27,14 @@ Both images are rebuilt for every push. The API startup runs `alembic upgrade he
 Validation after dependency updates: 546 backend tests passed, 14 optional checks skipped; frontend production build passed; Python and npm dependency audits reported zero known findings. The older Karma unit target contains stale OPD/prescription test contracts from before the merged frontend changes and currently does not compile. It has not been represented as passing; real authenticated browser acceptance is a separate release gate for current workflows.
 
 Source scanning identified hard-coded API/SMS keys in unused `LIS/LIS_CPH_Code` examples. Current source now requires `LIS_API_KEY`/`SMS_API_KEY` from the operator environment instead. These legacy examples are not in the hospital images. If the original values were active external-service credentials, their owner must revoke/rotate them; historical public Git commits still contain the original values. Repository history was not rewritten. Two scanner matches in a backend test were synthetic payment idempotency keys and have narrow inline scanner annotations.
+
+
+## Live verification
+
+[Successful automatic release](https://github.com/sahidul2866/HMS/actions/runs/50675686176): backend tests, migrations, credential scanning, dependency audits, 38 real authenticated browser screen visits, restart preservation and all four runtime-image security gates passed before deployment. All four live images are tagged with that commit. On the Droplet, both database roles are non-superuser and cannot create roles/databases; the running API environment contains neither migration credentials nor the initial administrator password. External probes confirmed PostgreSQL (5432), API (8000) and gateway administration (2019) are not publicly reachable.
+
+Initial production data: one administrator, zero patients and zero invoices. The daily encrypted backup timer is active. An encrypted production dump was copied off-server, restored into an isolated local test database and verified; the temporary database and plaintext dump were removed. Continuous off-server replication remains unconfigured.
+
+This recipient requires age 1.4 or newer at `/usr/local/bin/age`. The installed official archive was verified against its GitHub release checksum. Keep the private recovery identity safe.
+
+Migrated-database and deployment acceptance tests derive the expected revision from the repository's Alembic head. Future migrations do not require editing an old hard-coded revision. Multiple heads must be merged before release.

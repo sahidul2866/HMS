@@ -291,7 +291,12 @@ def test_migrated_postgres_license_and_receipt_with_database_triggers(signing_ke
     monkeypatch.setattr(settings, 'hospital_id', str(uuid4()))
     monkeypatch.setattr(settings, 'license_public_key', signing_keys[1])
     with engine.connect() as connection:
-        assert connection.scalar(text('SELECT version_num FROM alembic_version')) == '20261212_0087'
+        from pathlib import Path
+        from alembic.config import Config
+        from alembic.script import ScriptDirectory
+        config = Config()
+        config.set_main_option('script_location', str(Path(__file__).resolve().parents[1]/'alembic'))
+        assert connection.scalar(text('SELECT version_num FROM alembic_version')) == ScriptDirectory.from_config(config).get_current_head()
         transaction = connection.begin_nested()
         with Session(connection, expire_on_commit=False, join_transaction_mode='create_savepoint') as session:
             from app.models.branch import Branch
