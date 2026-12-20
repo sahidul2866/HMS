@@ -22,10 +22,11 @@ def run(args, **kwargs):
     return subprocess.run(args, check=True, **kwargs)
 
 
-def compose(release, *args):
+def compose(release, *args, background=False, **kwargs):
     env = os.environ.copy()
     env['RELEASE_SHA'] = release.name
-    return run(['docker', 'compose', '--project-name', 'saveon-production', '--env-file', str(BASE/'production.env'), '-f', str(release/'deployment/digitalocean/compose.production.yml'), *args], env=env)
+    command = ['docker', 'compose', '--project-name', 'saveon-production', '--env-file', str(BASE/'production.env'), '-f', str(release/'deployment/digitalocean/compose.production.yml'), *args]
+    return subprocess.Popen(command, env=env, **kwargs) if background else run(command, env=env, **kwargs)
 
 
 def deploy(sha):
@@ -59,12 +60,21 @@ def deploy(sha):
         current = BASE/'current'
         previous = current.resolve() if current.exists() else None
         compose(release, 'config', '--quiet')
+        compose(release, 'pull', 'db', 'gateway')
         if previous:
             stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')
-            backup = BASE/'backups'/f'before-{stamp}-{sha[:12]}.dump'
-            with backup.open('xb') as output:
-                compose(previous,'exec','-T','db','pg_dump','-U','saveon','-d','saveon','-Fc',stdout=output)
-            backup.chmod(0o600)
+            backup = BASE/'backups'/f'before-{stamp}-{sha[:12]}.dump.age'
+            partial = backup.with_suffix('.partial')
+            producer = compose(previous,'exec','-T','db','pg_dump','-U','saveon','-d','saveon','-Fc',stdout=subprocess.PIPE,background=True)
+            try:
+                with partial.open('xb') as output:
+                    run(['age','--recipients-file',str(BASE/'backup-recipient.txt')],stdin=producer.stdout,stdout=output)
+                producer.stdout.close()
+                if producer.wait() != 0: raise RuntimeError('Database backup failed; deployment aborted')
+                partial.replace(backup)
+            finally:
+                if producer.poll() is None: producer.kill(); producer.wait()
+                partial.unlink(missing_ok=True)
         try:
             compose(release,'up','-d','--wait','--wait-timeout','300','--remove-orphans')
             for attempt in range(60):

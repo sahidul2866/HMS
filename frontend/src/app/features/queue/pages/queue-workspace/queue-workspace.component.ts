@@ -277,8 +277,8 @@ export class QueueWorkspaceComponent implements OnDestroy {
   }
 
   @HostListener('window:hms:data-refresh-request', ['$event'])
-  onDataRefresh(event: CustomEvent): void {
-    const modules = event.detail?.modules || [];
+  onDataRefresh(event: Event): void {
+    const modules = (event as CustomEvent).detail?.modules || [];
     if (modules.includes('queue') || modules.includes('opd') || modules.includes('appointments')) this.loadAll();
   }
 

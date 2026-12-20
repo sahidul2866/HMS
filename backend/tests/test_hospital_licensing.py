@@ -5,11 +5,12 @@ from uuid import uuid4
 from unittest.mock import Mock
 
 import pytest
+from route_helpers import api_routes
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from jose import jwt
+import jwt
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
@@ -69,7 +70,7 @@ def test_signature_and_algorithm_cannot_be_forged(signing_keys, licensed_setting
     token = signed_token(signing_keys, licensed_settings)
     header, payload, signature = token.split('.')
     with pytest.raises(AppException): service.decode(header+'.'+payload+'.'+signature[::-1])
-    claims = jwt.get_unverified_claims(token)
+    claims = jwt.decode(token, options={"verify_signature": False})
     with pytest.raises(AppException): service.decode(jwt.encode(claims, 'fake-secret', algorithm='HS256'))
     assert service.decode(token).modules == ['M08', 'M10']
 
@@ -110,7 +111,7 @@ def test_permissions_filter_does_not_bypass_for_superadmin(signing_keys, license
 def test_all_existing_api_routes_have_a_module_or_recovery_assignment():
     from app.main import app
     prefix = get_settings().api_v1_prefix
-    for route in app.routes:
+    for route in api_routes(app):
         if not route.path.startswith(prefix+'/'): continue
         path = route.path[len(prefix):]
         if path.startswith(('/auth/', '/licensing/')): continue
@@ -129,7 +130,7 @@ def test_real_activation_renewal_and_stale_replacement(signing_keys, licensed_se
         assert service.activate(token, actor, {})['status'] == 'active'
         assert service.activate(token, actor, {})['status'] == 'active'
         with pytest.raises(AppException, match='newly issued'):
-            service.activate(signed_token(signing_keys, licensed_settings, iat=jwt.get_unverified_claims(token)["iat"]-1), actor, {})
+            service.activate(signed_token(signing_keys, licensed_settings, iat=jwt.decode(token, options={"verify_signature": False})["iat"]-1), actor, {})
         new = signed_token(signing_keys, licensed_settings, modules=['M19'], iat=int(datetime.now(UTC).timestamp())-1)
         assert service.activate(new, actor, {})['purchased_modules'] == ['M19']
         assert 'M10' not in service.entitlement()
@@ -216,7 +217,7 @@ def test_postgres_every_unpurchased_route_rejects_before_handler(db, subscriptio
     checked = 0
     try:
         with TestClient(app) as client:
-            for route in app.routes:
+            for route in api_routes(app):
                 prefix = get_settings().api_v1_prefix
                 if not route.path.startswith(prefix+'/'): continue
                 module = api_module(route.path[len(prefix):])
@@ -410,7 +411,7 @@ def test_vendor_grants_are_signed_bound_revisioned_and_revocable(db, subscriptio
     original=app.dependency_overrides.copy()
     app.dependency_overrides[get_db]=lambda:db
     existing=LicenseService(db).current()
-    prior=jwt.get_unverified_claims(existing.token)
+    prior=jwt.decode(existing.token, options={"verify_signature": False})
     issued=int(datetime.now(UTC).timestamp())
     first=signed_token(signing_keys,settings,iat=issued,revision=20,modules=['M16','M18'])
     second=signed_token(signing_keys,settings,iat=issued,revision=21,modules=['M10'])

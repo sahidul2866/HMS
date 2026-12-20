@@ -14,3 +14,9 @@ tmp
 deployment/*.zip
 
 .runtime
+
+backend/tests
+**/.env.*
+!**/.env.example
+**/*.key
+**/admin-credentials.json

@@ -5,7 +5,7 @@ from unittest.mock import Mock
 
 import pytest
 from fastapi.testclient import TestClient
-from jose import jwt
+import jwt
 
 from app import vendor_console as vendor
 from app.scripts import provision_vendor as bootstrap
@@ -57,7 +57,7 @@ def test_vendor_can_issue_change_remove_and_suspend_modules(console):
     assert [item['revision'] for item in issued] == [1,2,3,4,5]
     response = client.post(f'/api/hospitals/{hospital_id}/license',headers=headers,json={'modules':[],'expires_at':expiry,'status':'suspended'})
     assert response.status_code == 200 and response.json()['included_modules'] == []
-    assert jwt.get_unverified_claims(response.json()['token'])['status'] == 'suspended'
+    assert jwt.decode(response.json()['token'], options={"verify_signature": False})['status'] == 'suspended'
     assert client.get(f'/api/hospitals/{hospital_id}/license').text == response.json()['token']
     assert client.post(f'/api/hospitals/{hospital_id}/license',headers=headers,json={'modules':['M23'],'expires_at':expiry}).status_code == 422
     assert client.post(f'/api/hospitals/{hospital_id}/license',headers=headers,json={'modules':[],'expires_at':expiry}).status_code == 422

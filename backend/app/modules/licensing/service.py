@@ -2,7 +2,8 @@ from datetime import UTC, datetime
 from typing import Literal
 from uuid import UUID
 
-from jose import JOSEError, jwt
+import jwt
+from jwt import PyJWTError as JOSEError
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 from sqlalchemy import select, text
 
@@ -63,8 +64,8 @@ class LicenseService:
             data = jwt.decode(token, key, algorithms=['RS256'], audience='mediprofit-hospital',
                               issuer='mediprofit-licensing', options={
                                   'verify_exp': check_dates, 'verify_nbf': check_dates,
-                                  'require_exp': check_dates, 'require_iat': True, 'require_nbf': check_dates,
-                                  'require_aud': True, 'require_iss': True, 'require_jti': True,
+                                  'require': ['iat', 'aud', 'iss', 'jti'] + (['exp', 'nbf'] if check_dates else []),
+                                  'verify_iat': check_dates,
                               })
             claims = LicenseClaims.model_validate(data)
             if claims.hospital_id != UUID(self.settings.hospital_id):

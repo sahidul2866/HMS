@@ -53,8 +53,8 @@ def test_saveon_licensed_pages_and_report_reconciliation(database, signing_keys,
         manager.create_payment(invoice.id,BillingPaymentCreate(amount=200,payment_method='cheque',reference_number='BROWSER-CHQ',bank_name='Browser test bank',cheque_date='2026-12-12',status='pending'),actor,{})
         session.commit()
         patient_id=patient.id
-        from jose import jwt
-        issued = jwt.get_unverified_claims(LicenseService(session).current().token)["iat"]
+        import jwt
+        issued = jwt.decode(LicenseService(session).current().token, options={"verify_signature": False})["iat"]
         LicenseService(session).activate(signed_token(signing_keys,settings,modules=modules,iat=issued,revision=2),actor,{})
     def test_db():
         with Session(engine,expire_on_commit=False) as session:yield session

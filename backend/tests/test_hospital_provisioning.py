@@ -63,7 +63,7 @@ from test_hospital_licensing import signing_keys, signed_token
 
 
 def test_expired_existing_license_allows_restart_for_recovery(db, profile, monkeypatch, signing_keys):
-    from jose import jwt
+    import jwt
     from datetime import UTC, datetime
     from app.modules.licensing.service import LicenseService
     settings = get_settings()
@@ -71,7 +71,7 @@ def test_expired_existing_license_allows_restart_for_recovery(db, profile, monke
     monkeypatch.setattr(settings, 'license_public_key', signing_keys[1])
     token = signed_token(signing_keys, settings, modules=profile['purchased_modules'])
     provision(db, profile, admin_email='admin@saveon.example', admin_password='Setup-Test-Password-123', license_token=token)
-    claims = jwt.get_unverified_claims(token)
+    claims = jwt.decode(token, options={"verify_signature": False})
     now = int(datetime.now(UTC).timestamp())
     claims.update(iat=now-100, nbf=now-100, exp=now-1)
     expired = jwt.encode(claims, signing_keys[0], algorithm='RS256')
@@ -89,8 +89,8 @@ def test_vendor_changes_survive_redeploy_with_original_environment_token(db, pro
     monkeypatch.setattr(settings, 'license_public_key', signing_keys[1])
     original = signed_token(signing_keys, settings, modules=profile['purchased_modules'])
     provision(db, profile, admin_email='admin@saveon.example', admin_password='Setup-Test-Password-123', license_token=original)
-    from jose import jwt
-    issued = jwt.get_unverified_claims(original)['iat']
+    import jwt
+    issued = jwt.decode(original, options={"verify_signature": False})['iat']
     revoked = signed_token(signing_keys, settings, modules=['M16'], iat=issued, revision=2)
     LicenseService(db).activate(revoked, None, {})
     provision(db, profile, admin_email='admin@saveon.example', license_token=original)

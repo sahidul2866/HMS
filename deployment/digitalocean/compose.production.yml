@@ -6,20 +6,29 @@ services:
       POSTGRES_DB: saveon
       POSTGRES_USER: saveon
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Required}
+      HMS_DB_OWNER_PASSWORD: ${HMS_DB_OWNER_PASSWORD:?Required}
+      HMS_DB_APP_PASSWORD: ${HMS_DB_APP_PASSWORD:?Required}
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - ./postgres-init.sh:/docker-entrypoint-initdb.d/10-saveon-roles.sh:ro
     healthcheck:
       test: [CMD-SHELL, "pg_isready -U saveon -d saveon"]
       interval: 5s
       timeout: 5s
       retries: 30
+    security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
     logging: &logging
       driver: json-file
       options: {max-size: "10m", max-file: "3"}
   api:
     image: saveon-api:${RELEASE_SHA:?Required}
-    env_file: /opt/saveon/production.env
+    read_only: true
+    cap_drop: [ALL]
+    pids_limit: 128
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    env_file: /opt/saveon/api.env
     environment:
       APP_ENV: production
       DEBUG: "false"
@@ -38,16 +47,18 @@ services:
       timeout: 5s
       retries: 24
       start_period: 60s
+    security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
     logging: *logging
   web:
     image: saveon-web:${RELEASE_SHA:?Required}
     depends_on:
       api: {condition: service_healthy}
+    security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
     logging: *logging
   gateway:
-    image: caddy:2.10.2-alpine
+    image: caddy:2.11.9-alpine
     ports: ["80:80", "443:443"]
     environment:
       SAVEON_ADDRESS: ${SAVEON_ADDRESS:?Required}
@@ -56,6 +67,7 @@ services:
       - caddy_data:/data
       - caddy_config:/config
     depends_on: [web]
+    security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
     logging: *logging
 volumes:

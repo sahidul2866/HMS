@@ -1,5 +1,6 @@
 """Seeded roles must hold the permissions their routes demand for the work the role owns."""
 from fastapi.routing import APIRoute
+from route_helpers import api_routes
 
 from app.main import app
 from app.utils.seed_data import ROLE_CATALOG
@@ -10,7 +11,7 @@ def role(name: str) -> set[str]:
 
 
 def declared(path: str, method: str):
-    route = next(r for r in app.routes if isinstance(r, APIRoute) and r.path == path and method in r.methods)
+    route = next(r for r in api_routes(app) if r.path == path and method in r.methods)
     all_of, any_of = set(), []
     stack = list(route.dependant.dependencies)
     while stack:

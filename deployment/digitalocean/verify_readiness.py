@@ -15,7 +15,7 @@ from uuid import uuid4
 
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
-from jose import jwt
+import jwt
 
 ROOT = Path(__file__).resolve().parents[2]
 OUTPUT = ROOT/'.runtime/saveon-readiness'
@@ -51,10 +51,15 @@ def main():
     credentials=dict(username='readiness_admin',password=secrets.token_urlsafe(24),new_password=secrets.token_urlsafe(24))
     database_password=secrets.token_urlsafe(24)
     environment=dict(POSTGRES_PASSWORD=database_password,DATABASE_URL=f'postgresql+psycopg://saveon:{database_password}@db:5432/saveon',SECRET_KEY=secrets.token_urlsafe(48),HOSPITAL_ID=profile['hospital_id'],LICENSE_PUBLIC_KEY=public,HMS_LICENSE_TOKEN=token,HMS_ADMIN_USERNAME=credentials['username'],HMS_ADMIN_EMAIL='readiness@example.test',HMS_ADMIN_PASSWORD=credentials['password'],FRONTEND_ORIGINS='http://127.0.0.1:18100',SAVEON_DOMAIN='readiness.invalid',ACME_EMAIL='readiness@example.test',GEMINI_API_KEY='',AZURE_SPEECH_KEY='')
+    environment.update(RELEASE_SHA='readiness',SAVEON_ADDRESS='127.0.0.1',HMS_DB_OWNER_PASSWORD=secrets.token_urlsafe(24),HMS_DB_APP_PASSWORD=secrets.token_urlsafe(24))
+    environment['DATABASE_URL']='postgresql+psycopg://saveon_app:'+environment['HMS_DB_APP_PASSWORD']+'@db:5432/saveon'
+    environment['HMS_MIGRATION_DATABASE_URL']='postgresql+psycopg://saveon_owner:'+environment['HMS_DB_OWNER_PASSWORD']+'@db:5432/saveon'
+    api_environment={k:v for k,v in environment.items() if k not in ['POSTGRES_PASSWORD','HMS_DB_OWNER_PASSWORD','HMS_DB_APP_PASSWORD']}
+    (OUTPUT/'api.env').write_text('\n'.join(k+'='+json.dumps(v) for k,v in api_environment.items())+'\n');(OUTPUT/'api.env').chmod(0o600)
     for name,content in [('stack.env','\n'.join(k+'='+json.dumps(v) for k,v in environment.items())+'\n'),('credentials.json',json.dumps(credentials))]:
         (OUTPUT/name).write_text(content);(OUTPUT/name).chmod(0o600)
-    (OUTPUT/'override.yml').write_text(f'services:\n  api:\n    env_file: !override\n      - {OUTPUT}/stack.env\n    ports:\n      - "127.0.0.1:18080:8000"\n')
-    compose=['docker','compose','-p',PROJECT,'--env-file',str(OUTPUT/'stack.env'),'-f',str(ROOT/'deployment/digitalocean/compose.yml'),'-f',str(OUTPUT/'override.yml')]
+    (OUTPUT/'override.yml').write_text(f'services:\n  api:\n    build:\n      context: {ROOT}\n      dockerfile: backend/Dockerfile\n    env_file: !override\n      - {OUTPUT}/api.env\n    ports:\n      - "127.0.0.1:18080:8000"\n')
+    compose=['docker','compose','-p',PROJECT,'--env-file',str(OUTPUT/'stack.env'),'-f',str(ROOT/'deployment/digitalocean/compose.production.yml'),'-f',str(OUTPUT/'override.yml')]
     summary={'started_at':datetime.now(timezone.utc).isoformat(),'checks':[],'release_blockers':[], 'unverified_release_checks':['Production frontend image with the official logo','DNS/HTTPS on the target DigitalOcean Droplet','Confirmed doctor roster, local-time schedules and service prices']}
     if subprocess.check_output(['git','status','--porcelain'],cwd=ROOT,text=True).strip():
         summary['release_blockers'].append('Release implementation/deployment files have uncommitted or untracked changes')
@@ -68,6 +73,9 @@ def main():
         baseline=json.loads(baseline)
         assert baseline=={'migration':'20261212_0087','users':1,'departments':5,'patients':0,'invoices':0}, baseline
         summary['baseline']=baseline;summary['checks'].append('Empty PostgreSQL database migrated and production seed completed')
+        role_check = "from app.core.database import engine; from sqlalchemy import text; from sqlalchemy.exc import DBAPIError; import pathlib; c=engine.connect(); assert c.scalar(text('select current_user'))=='saveon_app'; assert not c.scalar(text(\"select has_schema_privilege(current_user,'public','CREATE')\")); assert b'HMS_MIGRATION_DATABASE_URL=' not in pathlib.Path('/proc/1/environ').read_bytes(); print('Least-privilege application role and migration credential removal verified')"
+        command(['docker','exec',PROJECT+'-api-1','python','-c',role_check],'containers.log')
+        summary['checks'].append('Runtime database role cannot create schema objects; migration credentials absent from API process')
         command(['node','frontend/e2e/saveon-deployment-readiness.cjs'],'browser.log')
         summary['checks'].append('Real authenticated browser and clinical/financial workflows')
         # Fingerprints never leave memory; restart must preserve the user's changed password and data.
@@ -88,7 +96,7 @@ def main():
             try:
                 command(compose+['down','-v','--remove-orphans'],'cleanup.log')
             finally:
-                (OUTPUT/'stack.env').unlink(missing_ok=True);(OUTPUT/'credentials.json').unlink(missing_ok=True)
+                (OUTPUT/'stack.env').unlink(missing_ok=True);(OUTPUT/'credentials.json').unlink(missing_ok=True);(OUTPUT/'api.env').unlink(missing_ok=True)
         print(json.dumps(summary,indent=2))
 
 

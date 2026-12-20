@@ -12,7 +12,8 @@ from uuid import UUID, uuid4
 import httpx
 from fastapi import Cookie, Depends, FastAPI, Header, HTTPException, Request, Response
 from fastapi.responses import FileResponse
-from jose import JOSEError, jwt
+import jwt
+from jwt import PyJWTError as JOSEError
 from passlib.context import CryptContext
 from pydantic import BaseModel, Field, field_validator
 
