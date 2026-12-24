@@ -7,13 +7,14 @@ import { DialogDirective } from '../../../../shared/directives/dialog.directive'
 import { Router } from '@angular/router';
 
 import { FloatingAssistantComponent } from '../../../../shared/components/floating-assistant/floating-assistant.component';
+import { HospitalDirectoryComponent } from '../../../../shared/components/hospital-directory/hospital-directory.component';
 import { BillingInvoiceListItem, BillingReferralSummary, BillingSummary } from '../../models/billing.models';
 import { BillingServiceApi } from '../../services/billing.service';
 
 @Component({
   selector: 'app-billing-overview',
   standalone: true,
-  imports: [CommonModule, FormsModule, DialogDirective, FloatingAssistantComponent],
+  imports: [CommonModule, FormsModule, DialogDirective, FloatingAssistantComponent, HospitalDirectoryComponent],
   templateUrl: './billing-overview.component.html',
   styleUrls: ['./billing-overview.component.scss'],
 })

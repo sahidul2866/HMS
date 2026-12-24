@@ -28,6 +28,7 @@ export class PharmacyInvestigationSettingsComponent {
   pageSize = 10;
   total = 0;
   editingId: string | null = null;
+  needsPrice = false;
   editorOpen = false;
   sortField: 'code' | 'test_name' | 'category' | 'service_area' | 'fee' | 'status' = 'test_name';
   sortDirection: 'asc' | 'desc' = 'asc';
@@ -132,6 +133,7 @@ export class PharmacyInvestigationSettingsComponent {
 
   edit(item: PharmacyInvestigationSetting): void {
     this.editingId = item.id;
+    this.needsPrice = !item.is_active && Number(item.fee) === 0;
     this.form.reset({
       category_name: item.category_name,
       test_name: item.test_name,
@@ -160,6 +162,7 @@ export class PharmacyInvestigationSettingsComponent {
 
   resetForm(): void {
     this.editingId = null;
+    this.needsPrice = false;
     this.form.reset({
       category_name: '',
       test_name: '',
@@ -186,6 +189,10 @@ export class PharmacyInvestigationSettingsComponent {
       return;
     }
     const raw = this.form.getRawValue();
+    if (this.needsPrice && raw.is_active && !Number(raw.fee)) {
+      this.notificationService.error('Enter a confirmed positive fee before activating this test.');
+      return;
+    }
     const payload: InvestigationSettingPayload = {
       category_name: raw.category_name || '',
       test_name: raw.test_name || '',

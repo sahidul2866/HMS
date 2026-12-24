@@ -6,7 +6,8 @@
     "tagline": "ডায়াগনস্টিক ও কনসালটেশন সেন্টার।",
     "address": "প্লট #১১, মেইন রোড–১, মিরপুর–১০, ঢাকা–১২১৬।",
     "directions": "মিরপুর ১০ নম্বর গোলচত্বর থেকে ১০০ গজ পূর্বে, মিরপুর গার্লস আইডিয়াল স্কুলের বিপরীতে।",
-    "phones": [],
+    "phones": ["02-48039578-80", "01703-657667", "01942-002294"],
+    "openingHours": "8 AM–11 PM daily, including Fridays and public holidays",
     "logoUrl": "/assets/hospital/saveon-logo.png"
   }
 }

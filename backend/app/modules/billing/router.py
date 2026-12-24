@@ -13,6 +13,7 @@ from app.modules.appointments.journey import AppointmentJourney
 from app.models.encounter import OPDVisit
 from app.schemas.billing import (
     BillingDraftRead,
+    PrescriptionPatientChoices,
     BillingInvoiceCreate,
     BillingInvoiceFilterParams,
     BillingInvoiceListItem,
@@ -200,9 +201,9 @@ def preview_billing_invoice(
     return BillingServiceManager(db).preview_invoice(payload, user)
 
 
-@router.get("/drafts/opd-prescription", response_model=BillingDraftRead, dependencies=[Depends(require_permissions("billing.view"))])
-def get_opd_prescription_billing_draft(code: str = Query(min_length=3, max_length=80), user=Depends(get_current_user), db: Session = Depends(get_db)) -> BillingDraftRead:
-    """Scan a prescription barcode (prescription ID) or patient MRN to bill its tests and medicines."""
+@router.get("/drafts/opd-prescription", dependencies=[Depends(require_permissions("billing.view"))])
+def get_opd_prescription_billing_draft(code: str = Query(min_length=3, max_length=80), user=Depends(get_current_user), db: Session = Depends(get_db)) -> BillingDraftRead | PrescriptionPatientChoices:
+    """Look up a prescription by phone, patient ID or barcode. Shared phones require a patient choice."""
     return BillingServiceManager(db).build_opd_prescription_draft(code, user)
 
 

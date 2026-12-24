@@ -7,6 +7,23 @@ from uuid import UUID
 from pydantic import BaseModel, Field
 
 
+class VisitingPhysician(BaseModel):
+    name: str = Field(min_length=1)
+    name_bn: str | None = None
+    specialty: str = Field(min_length=1)
+    room: str | None = None
+    hours: str | None = None
+    fees: str | None = None
+    qualifications: str | None = None
+    workplace: str | None = None
+    phone: str | None = None
+
+
+class HospitalDirectory(BaseModel):
+    services: list[str]
+    doctors: list[VisitingPhysician]
+
+
 class ConfigurationProfileBase(BaseModel):
     profile_type: str = Field(min_length=2, max_length=80)
     code: str = Field(min_length=2, max_length=120)

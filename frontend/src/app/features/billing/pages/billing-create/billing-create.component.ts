@@ -1,10 +1,11 @@
 import { SplitPaymentComponent } from '../../components/split-payment.component';
 import { PatientIntakeComponent } from '../../../patients/components/patient-intake/patient-intake.component';
 import { CommonModule } from '@angular/common';
-import { Component, ViewChild, inject } from '@angular/core';
+import { Component, DestroyRef, ViewChild, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { debounceTime, distinctUntilChanged } from 'rxjs';
+import { Subscription, debounceTime, distinctUntilChanged } from 'rxjs';
 
 import { User } from '../../../../core/models/auth.models';
 import { PERMISSIONS } from '../../../../core/constants/permissions';
@@ -26,6 +27,7 @@ import { PharmacyService } from '../../../pharmacy/services/pharmacy.service';
 import {
   BillingDraft,
   BillingDraftItem,
+  PrescriptionPatientMatch,
   BillingInvoice,
   BillingInvoiceItemPayload,
   BillingInvoicePreview,
@@ -46,6 +48,7 @@ interface BillingCatalogOption {
   code: string;
   group: string;
   module: string;
+  customService?: boolean;
   unitPrice: string;
   doctorSharePercentage: string;
   maxDiscountPercentage?: string | null;
@@ -92,7 +95,9 @@ export class BillingCreateComponent {
   changeBillingStep(step:'patient'|'items'|'payment'):void {
     const patient=this.form.getRawValue();
     if(step!=='patient'&&!patient.patient_id){this.notificationService.warning('Select or register a patient using Continue to items.');return;}
+    if(step==='payment' && this.prescriptionReviewError){this.notificationService.warning(this.prescriptionReviewError);return;}
     if(step==='payment'&&!this.selectedItemCount){this.notificationService.warning('Select at least one billable item before reviewing payment.');return;}
+    if (this.rxDraft || this.rxPatients.length || this.rxLoading) this.clearPrescriptionLookup();
     if(step==='payment'){this.activeItemSearchIndex=null;this.recalculatePreview();}
     this.billingStep=step;
     requestAnimationFrame(()=>{document.querySelector('.billing-flow-heading')?.scrollIntoView({block:'start',behavior:'smooth'});});
@@ -107,6 +112,9 @@ export class BillingCreateComponent {
   rxLoading = false;
   rxError = '';
   rxDraft: BillingDraft | null = null;
+  rxPatients: PrescriptionPatientMatch[] = [];
+  private rxRequest?: Subscription;
+  private readonly destroyRef = inject(DestroyRef);
   previewMessage = '';
   prefillMessage = '';
   selectedPatient: Patient | null = null;
@@ -194,6 +202,7 @@ export class BillingCreateComponent {
   }
 
   get sourceContextLabel(): string {
+    if (this.isPrescriptionBill) return `Prescription ${this.draft?.source_reference || ''}`.trim();
     if (this.sourceVisit) {
       return `OPD ${this.sourceVisit.visit_number}`;
     }
@@ -210,7 +219,7 @@ export class BillingCreateComponent {
   }
 
   get readyToPost(): boolean {
-    return !!this.selectedPatientName && this.selectedPatientName !== 'Pending' && this.selectedItemCount > 0 && !this.getDiscountLimitViolation() && !this.getPaymentLimitViolation();
+    return !this.prescriptionReviewError && !!this.selectedPatientName && this.selectedPatientName !== 'Pending' && this.selectedItemCount > 0 && !this.getDiscountLimitViolation() && !this.getPaymentLimitViolation();
   }
 
   get postReadinessMessage(): string {
@@ -292,7 +301,7 @@ export class BillingCreateComponent {
   }
 
   addQuickCatalogOption(option: BillingCatalogOption): void {
-    const emptyIndex = this.items.controls.findIndex((item) => !item.get('source_item_id')?.value && !item.get('billing_service_id')?.value);
+    const emptyIndex = this.emptyItemIndex();
     const targetIndex = emptyIndex >= 0 ? emptyIndex : this.items.length;
     if (emptyIndex < 0) {
       this.addItem();
@@ -311,8 +320,13 @@ export class BillingCreateComponent {
     this.recalculatePreview();
   }
 
+  private emptyItemIndex(): number {
+    return this.items.controls.findIndex(row => !row.get('billing_service_id')?.value &&
+      !row.get('source_item_id')?.value && !row.get('source_opd_visit_order_id')?.value);
+  }
+
   addItem(focus = false): void {
-    const empty=this.items.controls.findIndex(row=>!row.get('billing_service_id')?.value&&!row.get('source_item_id')?.value);
+    const empty = this.emptyItemIndex();
     if(empty>=0){if(focus)this.focusCatalog(empty);return;}
 
     this.items.push(
@@ -338,10 +352,9 @@ export class BillingCreateComponent {
   }
 
   removeItem(index: number): void {
-    if (this.items.length === 1) {
-      return;
-    }
+    this.activeItemSearchIndex = null;
     this.items.removeAt(index);
+    if (!this.items.length) this.addItem();
     this.persistState();
     this.recalculatePreview();
   }
@@ -518,6 +531,7 @@ export class BillingCreateComponent {
   }
 
   applyPatient(result: PatientLookupResult): void {
+    if (this.isPrescriptionBill && result.id !== this.draft?.patient_id) this.resetInvoiceDraft();
     this.selectedPatient = { ...result };
     this.form.patchValue(
       {
@@ -539,6 +553,10 @@ export class BillingCreateComponent {
   }
 
   clearPatientSelection(): void {
+    if (this.isPrescriptionBill) {
+      this.resetInvoiceDraft();
+      return;
+    }
     this.billingStep='patient';
     this.selectedPatient = null;
     this.patientLookupControl.setValue('', { emitEvent: false });
@@ -581,6 +599,7 @@ export class BillingCreateComponent {
       code: service.service_code,
       group: 'Billing Service',
       module: 'billing',
+      customService: service.is_active && service.source_module === 'custom',
       unitPrice: service.unit_price,
       doctorSharePercentage: service.doctor_share_percentage,
       maxDiscountPercentage: service.max_discount_percentage ?? null,
@@ -592,7 +611,7 @@ export class BillingCreateComponent {
       key: `medicine:${medicine.id}`,
       type: 'medicine' as const,
       id: medicine.id,
-      name: medicine.name,
+      name: this.isPrescriptionBill && medicine.strength ? `${medicine.name} ${medicine.strength}` : medicine.name,
       code: medicine.sku || medicine.barcode || 'MED',
       group: 'Medicine',
       module: 'pharmacy',
@@ -623,7 +642,13 @@ export class BillingCreateComponent {
 
   filteredCatalogOptions(index: number): BillingCatalogOption[] {
     const query = String(this.items.at(index).get('catalog_search')?.value ?? '').trim().toLowerCase();
-    const options = this.billingCatalogOptions.filter((option) => this.canUseCatalogOption(option));
+    const prescribed = this.prescriptionLine(index);
+    const options = this.billingCatalogOptions.filter(option => {
+      if (!this.canUseCatalogOption(option)) return false;
+      if (!prescribed) return true;
+      if (this.rxKind(prescribed) === 'medicines') return option.type === 'medicine';
+      return option.type === 'investigation_setting' || option.customService;
+    });
     if (!query) {
       return options.slice(0, 20);
     }
@@ -633,7 +658,8 @@ export class BillingCreateComponent {
   }
 
   showItemSearch(index: number): boolean {
-    return this.activeItemSearchIndex === index && this.filteredCatalogOptions(index).length > 0;
+    return this.activeItemSearchIndex === index && !(this.prescriptionLine(index) && this.getSelectedCatalogOption(index))
+      && this.filteredCatalogOptions(index).length > 0;
   }
 
   selectCatalogOption(index: number, option: BillingCatalogOption): void {
@@ -666,15 +692,25 @@ export class BillingCreateComponent {
 
   focusCatalog(index:number):void {this.activeItemSearchIndex=index;this.catalogActive=0;setTimeout(()=>document.querySelectorAll<HTMLInputElement>('[aria-label="Billing item"]')[index]?.focus());}
   protectItemEnter(event:KeyboardEvent):void {if(event.key==="Enter" && (event.target as HTMLElement).tagName==="INPUT")event.preventDefault();}
-  onCatalogInput(index:number):void {this.items.at(index).patchValue({billing_service_id:"",source_item_id:"",source_label:""},{emitEvent:false});this.activeItemSearchIndex=index;this.catalogActive=0;this.recalculatePreview();}
+  onCatalogInput(index: number): void {
+    const original = this.prescriptionLine(index);
+    this.items.at(index).patchValue({
+      billing_service_id: '', source_item_id: '', source_label: original?.source_label || '',
+    }, {emitEvent: false});
+    this.activeItemSearchIndex = index;
+    this.catalogActive = 0;
+    this.recalculatePreview();
+    this.persistState();
+  }
   onCatalogKey(index:number,event:KeyboardEvent):void {
+    if (this.prescriptionLine(index) && this.getSelectedCatalogOption(index)) return;
     const options=this.filteredCatalogOptions(index);
     if(event.key==='Escape'){event.preventDefault();this.activeItemSearchIndex=null;return;}
     if(event.key==='ArrowDown'||event.key==='ArrowUp'){event.preventDefault();this.activeItemSearchIndex=index;this.catalogActive=Math.max(0,Math.min(options.length-1,this.catalogActive+(event.key==='ArrowDown'?1:-1)));return;}
     if(event.key==='Enter'){event.preventDefault();event.stopPropagation();if(this.activeItemSearchIndex===index&&options.length){this.selectCatalogOption(index,options[Math.min(this.catalogActive,options.length-1)]);setTimeout(()=>document.querySelectorAll<HTMLInputElement>('.invoice-row [formcontrolname="quantity"]')[index]?.focus());}}
   }
   nextItem(index:number,event:KeyboardEvent):void {if(event.key!=='Enter')return;event.preventDefault();event.stopPropagation();if(!this.getSelectedCatalogOption(index)||Number(this.items.at(index).get('quantity')?.value)<=0)return;if(index+1<this.items.length)this.focusCatalog(index+1);else this.addItem(true);}
-  onCatalogTab(index:number,event:KeyboardEvent):void {if(event.shiftKey)return;const options=this.filteredCatalogOptions(index);if(this.activeItemSearchIndex===index&&options.length){event.preventDefault();this.selectCatalogOptionAndAddNext(index,options[Math.min(this.catalogActive,options.length-1)]);this.focusCatalog(this.items.length-1);}}
+  onCatalogTab(index:number,event:KeyboardEvent):void {if(event.shiftKey || this.prescriptionLine(index))return;const options=this.filteredCatalogOptions(index);if(this.activeItemSearchIndex===index&&options.length){event.preventDefault();this.selectCatalogOptionAndAddNext(index,options[Math.min(this.catalogActive,options.length-1)]);this.focusCatalog(this.items.length-1);}}
 
   get maxItemDiscountPercentage(): number {
     return Number(this.billingSettings?.max_item_discount_percentage ?? 100);
@@ -771,6 +807,11 @@ export class BillingCreateComponent {
   }
 
   resetInvoiceDraft(): void {
+    this.clearPrescriptionLookup();
+    this.activeItemSearchIndex = null;
+    this.completed = false;
+    this.submitted = false;
+    this.discountModes.delete(this.form);
     this.invoiceRequestId=crypto.randomUUID();sessionStorage.removeItem("billing.invoice.request");this.splitPayment?.reset();
     this.billingStep='patient';
     this.sourceVisit = null;
@@ -810,6 +851,10 @@ export class BillingCreateComponent {
 
   submit(): void {
     this.submitted = true;
+    if (this.prescriptionReviewError) {
+      this.notificationService.warning(this.prescriptionReviewError);
+      return;
+    }
     if (this.form.invalid || this.saving) {
       this.form.markAllAsTouched();
       return;
@@ -872,9 +917,14 @@ export class BillingCreateComponent {
             sessionStorage.removeItem("billing.invoice.request");
             this.form.markAsPristine();
             this.patientLookupControl.markAsPristine();
-            const appointmentBilling = !!this.route.snapshot.queryParamMap.get("appointmentId");
+            const appointmentBilling = !this.isPrescriptionBill && !!this.route.snapshot.queryParamMap.get("appointmentId");
             const finalAdmissionId = this.draft?.billing_stage === 'ipd_final' ? this.sourceAdmission?.id : null;
-            this.clearDraftKeepContext();
+            if (this.isPrescriptionBill) {
+              this.resetInvoiceDraft();
+              this.completed = true;
+            } else {
+              this.clearDraftKeepContext();
+            }
             this.printInvestigationStickers(postedInvoice);
             this.notificationService.success(`Invoice ${postedInvoice.invoice_number} created successfully.`);
             const hasDue = Number(postedInvoice.due_amount || 0) > 0;
@@ -1036,7 +1086,7 @@ export class BillingCreateComponent {
     });
   }
 
-  private getInvoiceItemsPayload(): BillingInvoiceItemPayload[] {
+  private getInvoiceItemsPayload(keepUnmatched = false): BillingInvoiceItemPayload[] {
     const rawItems = this.items.getRawValue() as {
       billing_service_id?: string;
       source_item_type?: BillingCatalogType;
@@ -1052,8 +1102,13 @@ export class BillingCreateComponent {
       bed_charge_date?: string;
       carry_forward_item_id?: string;
     }[];
-    return rawItems.map((item,index)=>({...item,discountMode:this.discountModes.get(this.items.at(index))||"percentage"}))
-      .filter((item) => (item.billing_service_id || item.source_item_id) && Number(item.quantity) > 0)
+    return rawItems.map((item,index)=>({
+      ...item,
+      // A replacement is a new charge. Keep the original order available for a later bill.
+      source_opd_visit_order_id: !keepUnmatched && this.isPrescriptionReplacement(index) ? null : item.source_opd_visit_order_id,
+      discountMode:this.discountModes.get(this.items.at(index))||"percentage",
+    }))
+      .filter((item) => (keepUnmatched && item.source_opd_visit_order_id) || ((item.billing_service_id || item.source_item_id) && Number(item.quantity) > 0))
       .map((item) => ({
         billing_service_id: item.billing_service_id || null,
         quantity: Number(item.quantity),
@@ -1075,6 +1130,20 @@ export class BillingCreateComponent {
     const item = this.items.at(index);
     const sourceType = item.get('source_item_type')?.value as BillingCatalogType | null;
     const sourceId = item.get('source_item_id')?.value || item.get('billing_service_id')?.value;
+    if (!sourceId || !sourceType) return null;
+    // A prescribed item can be outside the first page of the searchable catalog.
+    const original = this.prescriptionLine(index);
+    if (original && (original.source_item_id || original.billing_service_id) === sourceId &&
+        original.unit_price != null && original.billing_service_name) {
+      const module = original.source_module;
+      return {
+        key: `${sourceType}:${sourceId}`, id: sourceId, type: sourceType, module,
+        name: original.billing_service_name, code: original.catalog_code || '—',
+        group: module === 'pharmacy' ? 'Medicine' : module === 'radiology' ? 'Radiology' : 'Laboratory',
+        unitPrice: original.unit_price, doctorSharePercentage: this.billingSettings?.default_referral_percentage ?? '0',
+        meta: original.source_label,
+      };
+    }
     return this.billingCatalogOptions.find((option) => option.type === sourceType && option.id === sourceId) ?? null;
   }
 
@@ -1180,6 +1249,7 @@ export class BillingCreateComponent {
       payment_note?: string;
       note?: string;
       discount_mode?: "percentage"|"amount";
+      prescription?: BillingDraft;
       items?: BillingInvoiceItemPayload[];
     }>(BillingCreateComponent.STATE_KEY);
 
@@ -1187,6 +1257,9 @@ export class BillingCreateComponent {
       return;
     }
 
+    if (state.prescription && state.prescription.patient_id === state.patient_id && state.prescription.billing_stage === 'opd_orders') {
+      this.draft = state.prescription;
+    }
     this.discountModes.set(this.form,state.discount_mode || (state.discount_amount && !state.discount_percentage ? "amount" : "percentage"));
     this.form.patchValue({
       patient_id: state.patient_id ?? '',
@@ -1253,7 +1326,8 @@ export class BillingCreateComponent {
       payment_method: value.payment_method ?? 'cash',
       payment_note: value.payment_note ?? '',
       note: value.note ?? '',
-      items: this.getInvoiceItemsPayload(),
+      prescription: this.isPrescriptionBill ? this.draft : undefined,
+      items: this.getInvoiceItemsPayload(this.isPrescriptionBill),
     });
   }
 
@@ -1322,59 +1396,104 @@ export class BillingCreateComponent {
     });
   }
 
-  /** Scanner types the barcode and presses Enter; manual entry works the same way. */
-  lookupPrescription(): void {
-    const code = this.rxCode.trim();
-    if (code.length < 3 || this.rxLoading) return;
+  get isPrescriptionBill(): boolean {
+    return this.draft?.billing_stage === 'opd_orders';
+  }
+
+  prescriptionLine(index: number): BillingDraftItem | undefined {
+    if (!this.isPrescriptionBill) return undefined;
+    const orderId = this.items.at(index).get('source_opd_visit_order_id')?.value;
+    return orderId ? this.draft?.items.find(line => line.source_opd_visit_order_id === orderId) : undefined;
+  }
+
+  isPrescriptionReplacement(index: number): boolean {
+    const original = this.prescriptionLine(index);
+    if (!original) return false;
+    const originalId = original?.source_item_id || original?.billing_service_id;
+    const selection = this.items.at(index).get('source_item_id')?.value;
+    return !!originalId && !!selection && originalId !== selection;
+  }
+
+  get prescriptionReviewError(): string {
+    if (!this.isPrescriptionBill) return '';
+    if (this.draft?.patient_id !== this.form.controls.patient_id.value) return 'Select the patient on the prescription.';
+    for (const [index, row] of this.items.controls.entries()) {
+      if (!row.get('source_opd_visit_order_id')?.value) continue;
+      if (!this.getSelectedCatalogOption(index)) return 'Choose a catalog match for each highlighted item or remove it.';
+      if (row.get('quantity')?.invalid) return 'Enter a valid quantity for each prescription item.';
+    }
+    return '';
+  }
+
+  setPrescriptionCode(code: string): void {
+    this.rxRequest?.unsubscribe();
+    this.rxLoading = false;
+    this.rxCode = code;
+    this.rxPatients = [];
+    this.rxDraft = null;
+    this.rxError = '';
+  }
+
+  lookupPrescription(patientNumber?: string): void {
+    const code = patientNumber ?? this.rxCode.trim();
+    if (code.length < 3 || this.rxLoading || this.saving) return;
     this.rxLoading = true;
     this.rxError = '';
     this.rxDraft = null;
-    this.billingService.getPrescriptionDraft(code).subscribe({
-      next: draft => { this.rxLoading = false; this.rxDraft = draft; },
+    this.rxRequest = this.billingService.getPrescriptionDraft(code).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: result => {
+        this.rxLoading = false;
+        if ('patients' in result) {
+          this.rxPatients = result.patients;
+        } else {
+          this.rxDraft = result;
+        }
+      },
       error: error => {
         this.rxLoading = false;
-        this.rxError = error?.error?.error?.message || error?.message || 'Could not load this prescription. Check the ID and try again.';
+        this.rxError = error?.message || 'Could not load this prescription. Check the phone number or ID.';
       },
     });
   }
 
-  rxItems(kind: 'tests' | 'medicines' | 'consultation'): BillingDraftItem[] {
+  rxItems(kind: 'tests' | 'medicines'): BillingDraftItem[] {
     return (this.rxDraft?.items || []).filter(item => this.rxKind(item) === kind);
+  }
+
+  canImport(kind: 'tests' | 'medicines' | 'both'): boolean {
+    if (!this.rxDraft || this.rxLoading || this.saving) return false;
+    const tests = this.canBillInvestigations && this.rxItems('tests').length > 0;
+    const medicines = this.canBillMedicines && this.rxItems('medicines').length > 0;
+    return kind === 'tests' ? tests : kind === 'medicines' ? medicines : tests && medicines;
   }
 
   applyPrescription(kind: 'tests' | 'medicines' | 'both'): void {
     const draft = this.rxDraft;
-    if (!draft) return;
-    const chosen = draft.items.filter(item => {
-      const itemKind = this.rxKind(item);
-      return itemKind === 'consultation' || kind === 'both' || itemKind === kind;
-    });
-    if (!chosen.some(item => this.rxKind(item) !== 'consultation')) {
-      this.notificationService.warning(kind === 'tests' ? 'This prescription has no unbilled tests.' : 'This prescription has no unbilled medicines.');
-      return;
-    }
-    this.sourceVisit = null;
-    this.sourceAdmission = null;
-    this.loadFinancialDraft({ ...draft, items: chosen }, () => {
-      this.billingStep = 'items';
-      const label = kind === 'both' ? 'tests and medicines' : kind;
-      this.prefillMessage = `Loaded ${label} from prescription ${draft.source_reference || ''}. Review and take payment.`;
-      this.notificationService.success(`Prescription ${draft.source_reference || ''} loaded.`, 'Review the items, then continue to payment.');
-      this.rxDraft = null;
-      this.rxCode = '';
+    if (!draft || !this.canImport(kind)) return;
+    if (this.hasUnsavedChanges() && !window.confirm('Replace the current bill with the selected prescription items?')) return;
+    const chosen = draft.items.filter(item => this.rxKind(item) && (kind === 'both' || this.rxKind(item) === kind));
+    this.rxLoading = true;
+    this.rxRequest = this.patientService.get(draft.patient_id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: patient => {
+        this.resetInvoiceDraft();
+        this.patchPatientDetails(patient);
+        this.applyDraft({ ...draft, billing_stage: 'opd_orders', items: chosen });
+        this.changeBillingStep('items');
+      },
+      error: () => {
+        this.rxLoading = false;
+        this.rxError = 'Could not load the patient for this prescription. Please try again.';
+      },
     });
   }
 
   clearPrescriptionLookup(): void {
-    this.rxDraft = null;
-    this.rxError = '';
-    this.rxCode = '';
+    this.setPrescriptionCode('');
   }
 
-  private rxKind(item: BillingDraftItem): 'tests' | 'medicines' | 'consultation' {
-    if (item.source_module === 'opd_visit') return 'consultation';
+  private rxKind(item: BillingDraftItem): 'tests' | 'medicines' | null {
     if (item.source_item_type === 'medicine' || item.source_module === 'pharmacy') return 'medicines';
-    return 'tests';
+    return ['laboratory', 'lab', 'radiology', 'opd_investigation'].includes(item.source_module) ? 'tests' : null;
   }
 
   private loadAdmissionPrefill(admissionId: string, stage: 'interim' | 'final'): void {
@@ -1386,12 +1505,11 @@ export class BillingCreateComponent {
     });
   }
 
-  private loadFinancialDraft(draft: BillingDraft, done?: () => void): void {
+  private loadFinancialDraft(draft: BillingDraft): void {
     this.patientService.get(draft.patient_id).subscribe({
       next: patient => {
         this.patchPatientDetails(patient);
         this.applyDraft(draft);
-        done?.();
       },
       error: () => this.notificationService.error('Could not load the patient for this bill. Refresh and retry.'),
     });
@@ -1499,7 +1617,9 @@ export class BillingCreateComponent {
       internal_referral_user_id: draft.internal_referral_user_id || this.form.getRawValue().internal_referral_user_id,
       note: draft.note || this.form.getRawValue().note,
     });
-    this.billingService.refreshServices().subscribe(services=>{this.billingServices=services;this.recalculatePreview();});
+    if (!this.isPrescriptionBill) {
+      this.billingService.refreshServices().subscribe(services=>{this.billingServices=services;this.recalculatePreview();});
+    }
     this.prefillMessage = draft.message || 'Draft applied.';
     this.recalculatePreview();
     if (draft.billing_stage === 'ipd_final') {

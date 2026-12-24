@@ -7,6 +7,7 @@ export interface HospitalBranding {
   address: string;
   directions?: string;
   phones?: string[];
+  openingHours?: string;
   logoUrl?: string;
 }
 

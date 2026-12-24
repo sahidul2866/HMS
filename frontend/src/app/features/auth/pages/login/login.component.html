@@ -48,7 +48,8 @@
     </div>
   </div>
 
-  <form *ngIf="!resetRequired" class="page-card login-form" [formGroup]="form" (ngSubmit)="submit()">
+  <!-- Validated in the component: browser-autofilled values are read from the inputs on submit. -->
+  <form *ngIf="!resetRequired" class="page-card login-form" [formGroup]="form" (ngSubmit)="submit()" data-skip-global-validation>
     <div class="form-header">
       <span class="form-kicker">Staff sign in</span>
       <h2>Welcome back</h2>
@@ -63,7 +64,7 @@
       <div class="input-shell">
         <span class="input-accent" aria-hidden="true"></span>
         <span class="input-icon field-label-icon field-label-icon-mail" aria-hidden="true"></span>
-        <input id="login-identity" type="text" formControlName="username_or_email" placeholder="Your username or email" autocomplete="username" />
+        <input #identityInput id="login-identity" type="text" formControlName="username_or_email" placeholder="Your username or email" autocomplete="username" />
       </div>
     </label>
 
@@ -76,6 +77,7 @@
         <span class="input-accent" aria-hidden="true"></span>
         <span class="input-icon field-label-icon field-label-icon-lock" aria-hidden="true"></span>
         <input
+          #passwordInput
           id="login-password"
           autocomplete="current-password"
           [type]="showPassword ? 'text' : 'password'"

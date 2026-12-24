@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, ElementRef, ViewChild, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 
@@ -36,12 +36,21 @@ export class LoginComponent {
     new_password: ['', [Validators.required, Validators.minLength(8)]],
   });
 
+  @ViewChild('identityInput') private identityInput?: ElementRef<HTMLInputElement>;
+  @ViewChild('passwordInput') private passwordInput?: ElementRef<HTMLInputElement>;
+
   togglePasswordVisibility(): void {
     this.showPassword = !this.showPassword;
   }
 
   submit(): void {
-    if (this.form.invalid || this.loading) {
+    if (this.loading) return;
+    this.syncAutofilledValues();
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      this.errorMessage = this.form.controls.username_or_email.invalid
+        ? 'Enter your username or email.'
+        : 'Enter your password (at least 8 characters).';
       return;
     }
 
@@ -64,6 +73,17 @@ export class LoginComponent {
         this.errorMessage = error.message ?? 'Unable to login';
       },
     });
+  }
+
+  /**
+   * Chrome can show saved credentials in the inputs without telling Angular,
+   * leaving the form values empty. Read what is really in the inputs.
+   */
+  private syncAutofilledValues(): void {
+    const identity = this.identityInput?.nativeElement.value;
+    const password = this.passwordInput?.nativeElement.value;
+    if (identity !== undefined && identity !== this.form.controls.username_or_email.value) this.form.controls.username_or_email.setValue(identity);
+    if (password !== undefined && password !== this.form.controls.password.value) this.form.controls.password.setValue(password);
   }
 
   submitReset(): void {

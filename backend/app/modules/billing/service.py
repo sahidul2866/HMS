@@ -13,6 +13,7 @@ from app.utils.bdt import MOBILE_BANKING_PROVIDERS
 from app.core.exceptions import AppException
 from app.modules.ipd.billing_rules import billable_order
 from app.modules.billing.operations import classification, record_event
+from app.modules.billing.prescription_draft import prescription_draft
 from app.modules.billing.return_fulfilment import cancellation_plan, cancel_unused
 from app.models.billing import BillingInvoice, BillingInvoiceItem, BillingItemConfig, BillingPayment, ReferredDoctor
 from app.models.billing import BillingRefund, BillingSetting
@@ -36,6 +37,7 @@ from app.modules.users.repository import UsersRepository
 from app.schemas.billing import (
     BillingDraftItemRead,
     BillingDraftRead,
+    PrescriptionPatientChoices,
     BillingInvoiceCreate,
     BillingInvoiceFilterParams,
     BillingInvoicePreview,
@@ -463,41 +465,10 @@ class BillingServiceManager:
             items=items,
         )
 
-    PRESCRIBED_VISIT_STATUSES = ("prescribed", "completed")
-
-    def build_opd_prescription_draft(self, code: str, actor: User) -> BillingDraftRead:
+    def build_opd_prescription_draft(self, code: str, actor: User) -> BillingDraftRead | PrescriptionPatientChoices:
         from app.modules.licensing.service import LicenseService
         LicenseService(self.db).assert_module('M08')
-        """Resolve a scanned/typed prescription ID, patient MRN or visit UUID to the unbilled prescription draft."""
-        code = (code or "").strip()
-        if len(code) < 3:
-            raise AppException(422, "prescription_code_required", "Scan the prescription barcode or enter the prescription ID / patient ID")
-        branch_filter = [OPDVisit.branch_id == actor.branch_id] if actor.branch_id else []
-        visit = None
-        try:
-            visit = self.db.get(OPDVisit, UUID(code))
-        except ValueError:
-            visit = self.db.scalar(select(OPDVisit).where(func.upper(OPDVisit.visit_number) == code.upper(), *branch_filter))
-        if visit:
-            if visit.status not in self.PRESCRIBED_VISIT_STATUSES:
-                raise AppException(409, "prescription_not_finalized", f"Prescription {visit.visit_number} is not finalized by the doctor yet")
-            return self.build_opd_visit_draft(visit.id, actor)
-        patient = self.db.scalar(select(Patient).where(func.upper(Patient.patient_number) == code.upper()))
-        if not patient:
-            raise AppException(404, "prescription_not_found", f"No prescription or patient found for {code}")
-        recent = self.db.scalars(
-            select(OPDVisit)
-            .where(OPDVisit.patient_id == patient.id, OPDVisit.status.in_(self.PRESCRIBED_VISIT_STATUSES), OPDVisit.is_active.is_(True), *branch_filter)
-            .order_by(OPDVisit.visit_date.desc(), OPDVisit.created_at.desc())
-            .limit(10)
-        ).all()
-        for candidate in recent:  # newest prescription that still has something to bill
-            try:
-                return self.build_opd_visit_draft(candidate.id, actor)
-            except AppException as exc:
-                if exc.code != "billing_draft_empty":
-                    raise
-        raise AppException(404, "prescription_nothing_to_bill", f"{patient.patient_number} has no finalized prescription with unbilled tests or medicines")
+        return prescription_draft(self.db, code, actor)
 
     def build_ipd_admission_draft(self, admission_id: UUID, actor: User, *, stage: str) -> BillingDraftRead:
         from app.modules.licensing.service import LicenseService
@@ -690,6 +661,15 @@ class BillingServiceManager:
                 order=self.db.get(OPDVisitOrder,line.source_opd_visit_order_id)
                 if not order or order.visit.patient_id!=patient.id:
                     raise AppException(422,"billing_order_patient_mismatch","The order must belong to the billed patient")
+                if payload.source_opd_visit_id and order.visit_id != payload.source_opd_visit_id:
+                    raise AppException(422, "billing_order_visit_mismatch", "The order must belong to the selected visit.")
+                if payload.billing_stage == "opd_orders" and (
+                    not order.is_active or order.status == "cancelled"
+                    or (order.prescription_detail or {}).get("_withdrawn_from_rx")
+                    or not order.visit.is_active or order.visit.status == "cancelled"
+                    or order.visit.prescription_status in {"amended", "voided"}
+                ):
+                    raise AppException(409, "billing_order_changed", "The prescription changed. Reload it before billing.")
             if line.source_record_type=="ipd_order" and line.source_record_id:
                 order=self.db.get(IPDOrder,line.source_record_id)
                 if not order or order.admission_id!=payload.source_ipd_admission_id:
@@ -1573,7 +1553,8 @@ class BillingServiceManager:
         ]
         if not handoff_items:
             return
-        visit = invoice.source_opd_visit
+        # Extra or substituted items need their own worklist, outside the signed prescription.
+        visit = None if invoice.billing_stage == "opd_orders" else invoice.source_opd_visit
         if not visit:
             visit = OPDVisit(
                 branch_id=invoice.branch_id or actor.branch_id or patient.branch_id,
@@ -1594,7 +1575,8 @@ class BillingServiceManager:
                 updated_by=actor.id,
             )
             self.opd_repository.create_visit(visit)
-            invoice.source_opd_visit_id = visit.id
+            if not invoice.source_opd_visit_id:
+                invoice.source_opd_visit_id = visit.id
             invoice.source_module = invoice.source_module or "billing"
         for index, item in handoff_items:
             module = self._normalize_module(item.source_module)
@@ -1720,7 +1702,7 @@ class BillingServiceManager:
                         prescription_ref=invoice.invoice_number,
                         medicine_name=order.item_name or item.service_name,
                         requested_quantity=order.quantity or item.quantity,
-                        quantity=order.quantity or item.quantity,
+                        quantity=item.quantity if invoice.billing_stage == "opd_orders" else (order.quantity or item.quantity),
                         unit_price=item.unit_price,
                         total_price=item.line_total,
                         status="pending",

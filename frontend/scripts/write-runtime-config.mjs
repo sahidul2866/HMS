@@ -10,7 +10,15 @@ const apiBaseUrl = process.env.MEDIPROFIT_API_BASE_URL || process.env.HMS_API_BA
 const hospitalProfile = process.env.HMS_HOSPITAL_PROFILE
   ? JSON.parse(readFileSync(resolve(process.env.HMS_HOSPITAL_PROFILE), 'utf8'))
   : null;
-const hospitalBranding = hospitalProfile?.branding;
+// Without a profile, keep the branding already in app-config.json instead of dropping it.
+const readExistingBranding = () => {
+  try {
+    return JSON.parse(readFileSync(outputPath, 'utf8')).hospitalBranding;
+  } catch {
+    return undefined;
+  }
+};
+const hospitalBranding = hospitalProfile?.branding ?? readExistingBranding();
 mkdirSync(dirname(outputPath), { recursive: true });
 writeFileSync(
   outputPath,

@@ -1,0 +1,204 @@
+{
+  "services": [
+    "Specialist consultations",
+    "Home and hospital sample collection",
+    "Ambulance service and on-site pharmacy",
+    "Clinical pathology, microbiology, serology, histopathology and cytopathology",
+    "Automated biochemistry, hormones, haematology and electrolytes",
+    "16-slice CT, CT-guided FNAC and 1.5 T MRI",
+    "4D ultrasound, vascular Doppler, digital X-ray, OPG and dental X-ray",
+    "12-channel ECG and 2D/3D echocardiography",
+    "Video endoscopy and colonoscopy",
+    "Spirometry, uroflowmetry, EEG, mammography and ETT",
+    "Executive medical check-ups and physiotherapy"
+  ],
+  "doctors": [
+    {
+      "name": "Prof. Dr. Md. Abbas Uddin Khan",
+      "name_bn": "অধ্যাপক ডাঃ মোঃ আব্বাস উদ্দিন খান",
+      "specialty": "Neonatal, child and adolescent medicine",
+      "qualifications": "MBBS (Dhaka), MD (Pediatric Medicine), DU",
+      "workplace": "Head, Pediatric Neuroscience, Bangladesh Shishu Hospital & Institute, Sher-e-Bangla Nagar, Dhaka-1207",
+      "photos": [
+        3,
+        11
+      ]
+    },
+    {
+      "name": "Dr. Mohammad Rumi Alam",
+      "name_bn": "ডাঃ মোহাম্মদ রুমী আলম",
+      "specialty": "Medicine, rheumatic fever and cardiology",
+      "room": "302",
+      "qualifications": "MBBS, MCPS (Medicine), D-Card, MD (Cardiology)",
+      "workplace": "Assistant Professor, Cardiology, Colonel Malek Medical College & Hospital, Manikganj",
+      "photos": [
+        3,
+        7
+      ]
+    },
+    {
+      "name": "Dr. A. K. M. Samsuddin",
+      "name_bn": "ডাঃ এ কে এম সামসুদ্দিন",
+      "specialty": "General and laparoscopic surgery",
+      "room": "408",
+      "qualifications": "MBBS, BCS, MMed, MS, FRCS",
+      "workplace": "Sheikh Russel Gastroliver Institute & Hospital, Dhaka",
+      "photos": [
+        3,
+        14
+      ]
+    },
+    {
+      "name": "Dr. Md. Delwar Hossain (Tito)",
+      "name_bn": "ডাঃ মোঃ দেলোয়ার হোসেন (টিটো)",
+      "specialty": "Medicine, diabetes and kidney diseases",
+      "qualifications": "MBBS, MCPS (Medicine), CCD (BIRDEM), FRSH (London), advanced training in nephrology",
+      "workplace": "Nephrology, PG Hospital, Dhaka",
+      "phone": "01711-369262",
+      "photos": [
+        3,
+        4,
+        8,
+        9
+      ]
+    },
+    {
+      "name": "Prof. Dr. Hosne Ara Chowdhury",
+      "name_bn": "অধ্যাপক ডাঃ হোসনে আরা চৌধুরী",
+      "specialty": "Obstetrics, gynaecology and surgery",
+      "room": "306",
+      "qualifications": "MBBS, MPH, FCPS (Obstetrics and Gynaecology)",
+      "workplace": "Sir Salimullah Medical College & Hospital, Dhaka",
+      "photos": [
+        3,
+        10
+      ]
+    },
+    {
+      "name": "Dr. Lubna Jahan Khan",
+      "name_bn": "ডাঃ লুবনা জাহান খান",
+      "specialty": "Obstetrics, gynaecology and surgery",
+      "room": "306",
+      "qualifications": "MBBS (Dhaka), BCS (Health), FCPS (Obstetrics and Gynaecology)",
+      "workplace": "Assistant Professor, BSMMU (PG Hospital)",
+      "photos": [
+        3,
+        10
+      ]
+    },
+    {
+      "name": "Dr. Md. Ismail Ibne Rashid",
+      "name_bn": "ডাঃ মোঃ ইসমাইল ইবনে রশীদ",
+      "specialty": "Neonatal, child and adolescent medicine",
+      "qualifications": "MBBS (DU), FCPS (Paediatrics), DCH (BSMMU), PGPN (Boston, USA)",
+      "workplace": "Assistant Professor, Paediatrics, Dr. M. R. Khan Shishu Hospital & Institute, Mirpur, Dhaka",
+      "hours": "Daily, 9–10 PM",
+      "fees": "New visit ৳600 · Return within one month ৳300 · Report review ৳200. After one month the new visit fee applies.",
+      "photos": [
+        3,
+        13
+      ]
+    },
+    {
+      "name": "Dr. Prabhat Kumar Sarkar",
+      "name_bn": "ডাঃ প্রভাত কুমার সরকার",
+      "specialty": "Medicine and neurology",
+      "photos": [
+        3
+      ]
+    },
+    {
+      "name": "Dr. Enamul Haque Khan",
+      "name_bn": "ডাঃ এনামুল হক খান",
+      "specialty": "ENT and head and neck surgery",
+      "photos": [
+        3
+      ]
+    },
+    {
+      "name": "Dr. Abu Muhammad Asaduzzaman",
+      "name_bn": "ডাঃ আবু মুহাম্মদ আসাদুজ্জামান",
+      "specialty": "Gastroenterology",
+      "room": "408",
+      "hours": "6–8 PM",
+      "qualifications": "MBBS, MSc Gastroenterology (UK)",
+      "workplace": "Bangladesh Medical University (PG Hospital)",
+      "photos": [
+        3,
+        14
+      ]
+    },
+    {
+      "name": "Dr. Md. Serajul Islam",
+      "name_bn": "ডাঃ মোঃ সেরাজুল ইসলাম",
+      "specialty": "Medicine and psychiatry",
+      "qualifications": "MBBS, MD (USA)",
+      "photos": [
+        3,
+        15
+      ]
+    },
+    {
+      "name": "Dr. Rokeya Begum",
+      "name_bn": "ডাঃ রোকেয়া বেগম",
+      "specialty": "Dermatology, venereology and dermatosurgery",
+      "photos": [
+        3
+      ]
+    },
+    {
+      "name": "Dr. Fatema Haque",
+      "name_bn": "ডাঃ ফাতেমা হক",
+      "specialty": "Obstetrics, gynaecology and infertility",
+      "fees": "First visit ৳700 · Second visit within two months ৳500 · Report review ৳200",
+      "photos": [
+        3,
+        11
+      ]
+    },
+    {
+      "name": "Dr. Sheikh Arifur Rahman (Bipul)",
+      "name_bn": "ডাঃ শেখ আরিফুর রহমান (বিপুল)",
+      "specialty": "Dermatology, venereology and dermatosurgery",
+      "hours": "Sat–Thu, 7–8 PM",
+      "qualifications": "MBBS, BCS (Health), DDV (BSMMU)",
+      "workplace": "National Centre for Control of Rheumatic Fever and Heart Diseases, Sher-e-Bangla Nagar, Dhaka",
+      "photos": [
+        3,
+        12
+      ]
+    },
+    {
+      "name": "Dr. Abdullah Al Masud",
+      "name_bn": "ডাঃ আব্দুল্লাহ আল মাসুদ",
+      "specialty": "Respiratory medicine, medicine and diabetes",
+      "room": "302",
+      "hours": "5–7 PM",
+      "photos": [
+        7
+      ]
+    },
+    {
+      "name": "Dr. Mosa. Salma Parvin",
+      "name_bn": "ডাঃ মোসা. সালমা পারভীন",
+      "specialty": "Obstetrics, gynaecology and normal delivery",
+      "qualifications": "MBBS, DGO, DMU",
+      "room": "306",
+      "hours": "6–7 PM",
+      "photos": [
+        10
+      ]
+    },
+    {
+      "name": "Dr. Md. Imran Al Amin",
+      "name_bn": "ডাঃ মোঃ ইমরান আল আমিন",
+      "specialty": "Physical medicine and rehabilitation",
+      "qualifications": "MBBS (Dhaka Medical College), FCPS (Physical Medicine), BCS (Health), CCD (BIRDEM)",
+      "workplace": "National Institute of Traumatology & Orthopaedic Rehabilitation (NITOR), Dhaka",
+      "hours": "6–8 PM",
+      "photos": [
+        12
+      ]
+    }
+  ]
+}

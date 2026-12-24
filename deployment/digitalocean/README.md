@@ -6,7 +6,7 @@ This package targets an Ubuntu DigitalOcean Droplet with Docker Compose. It prep
 
 The confirmed English/Bangla name, address and directions are in `deployment/hospitals/saveon.json`. Its fixed hospital ID is `2bede456-25ab-5c0a-bdac-e1b7c78adb1a`. Use this exact ID when the vendor issues the license.
 
-Before release, complete the still-unconfirmed phone numbers and service prices. Place the original supplied logo at `frontend/src/assets/hospital/saveon-logo.png`; the frontend image build deliberately fails if that official asset is absent. Do not substitute a generated or placeholder logo. Doctor accounts and schedules await confirmed onboarding details; the current profile does not invent them.
+The profile includes the three advertised helplines and opening hours. The [photo review notes](../hospitals/saveon-review.md) cover the separate local directory import and prices awaiting confirmation. Provisioning alone does not import this catalog. Place the original supplied logo at `frontend/src/assets/hospital/saveon-logo.png`. The frontend image build deliberately fails if that official asset is absent. Doctor accounts and schedules await confirmed onboarding details.
 
 ## First deployment
 
