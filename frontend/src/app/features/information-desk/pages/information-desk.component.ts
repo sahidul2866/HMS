@@ -1,4 +1,5 @@
 import { printHospitalDocument } from '../../../shared/utils/hospital-branding';
+import { HospitalDirectoryComponent } from '../../../shared/components/hospital-directory/hospital-directory.component';
 import { CommonModule } from '@angular/common';
 import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 
@@ -12,10 +13,11 @@ type DoctorSchedule = { doctor_user_id: string; weekday: number; start_time: str
 @Component({
   selector: 'app-information-desk',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, HospitalDirectoryComponent],
   template: `
     <section class="workspace-shell information-desk">
       <section class="page-card module-hero"><div class="hero-row"><div><div class="hero-kicker">Read-only information cabinet</div><h1 class="page-title">Information Desk</h1><p class="page-subtitle">View and print physician roster, availability and diagnostic service prices. This desk does not create or edit records.</p></div><button class="primary-btn" type="button" (click)="print()" [disabled]="loading">Print information</button></div></section>
+      <app-hospital-directory [expanded]="true" />
       @if (error) { <section class="page-card"><p class="error-note" role="alert">{{ error }}</p></section> }
       @if (loading) { <section class="page-card soft-panel"><p role="status" aria-busy="true">Loading information cabinet...</p></section> }
       @else {

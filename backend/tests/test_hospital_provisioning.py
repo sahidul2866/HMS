@@ -10,6 +10,8 @@ from app.core.security import verify_password
 from app.models.branch import Branch
 from app.models.user import User
 from app.models.patient import Patient
+from app.models.pharmacy import PharmacyInvestigationSetting
+from app.models.doctor_room import DoctorRoom
 from app.models.billing import BillingInvoice, BillingItemConfig
 from app.models.configuration import ConfigurationProfile
 from app.scripts.provision_hospital import provision
@@ -37,10 +39,27 @@ def test_saveon_seed_is_idempotent_and_has_no_demo_transactions(db, profile):
     assert db.scalar(select(func.count()).select_from(User)) == 1
     assert db.scalar(select(func.count()).select_from(Patient)) == 0
     assert db.scalar(select(func.count()).select_from(BillingInvoice)) == 0
+    assert db.scalar(select(func.count()).select_from(BillingItemConfig)) == 44
+    assert db.scalar(select(func.count()).select_from(PharmacyInvestigationSetting)) == 336
+    assert db.scalar(select(func.count()).select_from(DoctorRoom)) == 3
+    profiles = {row.profile_type: row for row in db.scalars(select(ConfigurationProfile))}
+    assert len(profiles['hospital_directory'].payload['doctors']) == 17
+    for kind in ('invoice_layout', 'prescription_layout'):
+        assert profiles[kind].payload['hospital_address'] == profile['branding']['address']
+
+
+def test_existing_saveon_install_gets_catalog_once(db, profile):
+    old_profile = {k: v for k, v in profile.items() if k != 'directory_import'}
+    provision(db, old_profile, admin_email='admin@saveon.example', admin_password='Setup-Test-Password-123')
     assert db.scalar(select(func.count()).select_from(BillingItemConfig)) == 0
-    profiles = list(db.scalars(select(ConfigurationProfile)))
-    assert len(profiles) == 2
-    assert all(row.payload['hospital_address'] == profile['branding']['address'] for row in profiles)
+    provision(db, profile, admin_email='admin@saveon.example')
+    item = db.scalar(select(PharmacyInvestigationSetting).where(PharmacyInvestigationSetting.code == 'SO-LAB-CBC'))
+    assert not item.is_active
+    item.code, item.test_name, item.fee = 'LOCAL-CBC', 'Hospital CBC', 525
+    db.commit()
+    provision(db, profile, admin_email='admin@saveon.example')
+    assert db.scalar(select(func.count()).select_from(PharmacyInvestigationSetting)) == 336
+    assert item.fee == 525 and item.code == 'LOCAL-CBC'
 
 
 def test_saveon_seed_requires_confirmed_password_and_hospital_identity(db, profile, monkeypatch):

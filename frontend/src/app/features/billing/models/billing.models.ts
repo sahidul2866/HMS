@@ -337,6 +337,8 @@ export interface BillingDraftItem {
   source_item_id?: string | null;
   billing_service_id?: string | null;
   billing_service_name?: string | null;
+  unit_price?: string | null;
+  catalog_code?: string | null;
   quantity: string;
   discount_percentage: string;
   source_opd_visit_order_id?: string | null;
@@ -350,6 +352,7 @@ export interface BillingDraftItem {
 export interface BillingDraft {
   patient_id: string;
   patient_name: string;
+  patient_number?: string | null;
   source_module: string;
   billing_stage: string;
   source_opd_visit_id?: string | null;
@@ -367,3 +370,10 @@ export interface BillingDraft {
   visit_date?: string | null;
   items: BillingDraftItem[];
 }
+
+export interface PrescriptionPatientMatch {
+  patient_number: string;
+  patient_name: string;
+}
+
+export type PrescriptionLookup = BillingDraft | { patients: PrescriptionPatientMatch[] };

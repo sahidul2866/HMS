@@ -55,6 +55,19 @@ const http=require('node:http');
   await page.locator('input[formControlName="reported_age_value"]').fill('30');await page.locator('select[formControlName="gender"]').selectOption('male');
   response=observeResponse(r=>r.url().endsWith('/patients')&&r.request().method()==='POST');await page.getByRole('button',{name:'Create Patient',exact:true}).click();const patientResponse=await response;assert.equal(patientResponse.status(),200);const patient=await patientResponse.json();
   evidence.checks.push('Patient registration through the real browser form');
+  const directory = await request('/configuration/hospital-directory');
+  assert.equal(directory.doctors.length,17);
+  assert.equal(directory.doctors.filter(doctor=>doctor.room==='306').length,3);
+  const activeTests = await request('/diagnostics/settings?is_active=true&page_size=100');
+  const pendingTests = await request('/diagnostics/settings?is_active=false&page_size=1');
+  assert.equal(activeTests.total,44);
+  assert.equal(pendingTests.total,292);
+  const charges = (await request('/billing/services')).filter(item=>item.service_code.startsWith('SO-'));
+  assert.equal(charges.length,44);
+  for (const test of activeTests.items) {
+    assert(Number(test.fee)>0 && charges.some(charge=>charge.source_entity_id===test.id && Number(charge.unit_price)===Number(test.fee)));
+  }
+  evidence.checks.push('Visiting doctors, room assignments, active diagnostic prices and pending tests');
   const settingIds=[];
   for(const area of ['laboratory','radiology']){
    await go('/diagnostics/settings',null);await page.getByRole('button',{name:'Add Setting',exact:true}).click();const form=page.locator('.modal-card');

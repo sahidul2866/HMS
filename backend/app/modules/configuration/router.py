@@ -7,11 +7,20 @@ from app.core.database import get_db
 from app.dependencies.auth import get_current_user, get_request_context
 from app.dependencies.permissions import require_any_permissions
 from app.modules.configuration.service import ConfigurationService
-from app.schemas.configuration import ConfigurationProfileCreate, ConfigurationProfileRead, ConfigurationProfileUpdate, ConfigurationWorkspaceRead
+from app.schemas.configuration import ConfigurationProfileCreate, ConfigurationProfileRead, ConfigurationProfileUpdate, ConfigurationWorkspaceRead, HospitalDirectory
 from app.modules.configuration.module_service import ModuleRegistryService
 from app.schemas.module_registry import ModuleActivationRequest, ModuleAvailabilityRead, ModuleRegistryRead
 
 router = APIRouter(prefix="/configuration", tags=["configuration"])
+
+
+@router.get(
+    "/hospital-directory",
+    response_model=HospitalDirectory | None,
+    dependencies=[Depends(require_any_permissions("information.view", "billing.view"))],
+)
+def hospital_directory(user=Depends(get_current_user), db: Session = Depends(get_db)):
+    return ConfigurationService(db).hospital_directory(user)
 
 
 @router.get("/workspace", response_model=ConfigurationWorkspaceRead, dependencies=[Depends(require_any_permissions("settings.configuration.manage", "opd.settings.manage"))])

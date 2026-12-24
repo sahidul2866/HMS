@@ -39,7 +39,7 @@ This writes a private PostgreSQL custom-format dump. Keep the `.env` and uploade
 
 The confirmed English/Bangla name, address and directions are in `deployment/hospitals/saveon.json`. Its fixed hospital ID is `2bede456-25ab-5c0a-bdac-e1b7c78adb1a`. Use this exact ID when the vendor issues the license.
 
-Before release, complete the still-unconfirmed phone numbers and service prices. Place the original supplied logo at `frontend/src/assets/hospital/saveon-logo.jpg`; the frontend image build deliberately fails if that official asset is absent. Do not substitute a generated or placeholder logo. Doctor accounts and schedules await confirmed onboarding details; the current profile does not invent them.
+The profile includes the three advertised helplines and opening hours. See the [photo review notes](../hospitals/saveon-review.md) for the directory import, service prices awaiting confirmation, and original source references. The frontend build requires the supplied logo at `frontend/src/assets/hospital/saveon-logo.jpg`. Visiting physicians appear in a directory. Staff accounts and bookable schedules require separate onboarding.
 
 ## First deployment
 
@@ -73,7 +73,7 @@ The API container runs Alembic migrations and `app.scripts.provision_hospital` b
 - Preserves existing passwords, access changes, prices and operator-edited profiles on deployment retries.
 - After an installed license expires, restarts still serve authentication/license recovery while operational APIs remain blocked.
 
-Hospital admin details, phone numbers, doctors, fees and the commercial expiry are intentionally not fabricated. An empty service list means services must be configured before live billing.
+On the first release with the December 2026 directory enabled, provisioning installs the visiting physicians, rooms and diagnostic catalog in the Save On branch. Existing charges are preserved. Tests without a clear rate stay inactive. Subsequent restarts skip the import, including when the directory has been disabled by staff.
 
 ## Updates and backups
 

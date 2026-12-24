@@ -1,0 +1,55 @@
+@if (directory) {
+  <details class="page-card directory" [open]="expanded">
+    <summary>
+      <span class="title">Visiting doctors</span>
+      <span class="total">{{ directory.doctors.length }}</span>
+      <span class="contact">{{ branding?.phones?.join(' · ') }}</span>
+    </summary>
+
+    <div class="info">
+      <div>
+        <strong>{{ branding?.name }}</strong>
+        @if (branding?.openingHours) { <div>{{ branding?.openingHours }}</div> }
+        @if (branding?.address) { <div lang="bn">{{ branding?.address }}</div> }
+        @if (branding?.directions) { <div lang="bn">{{ branding?.directions }}</div> }
+      </div>
+      @if (directory.services.length) {
+        <details class="facilities">
+          <summary>Hospital services</summary>
+          <ul>@for (service of directory.services; track service) { <li>{{ service }}</li> }</ul>
+        </details>
+      }
+    </div>
+
+    <div class="lookup">
+      <input type="search" aria-label="Search visiting doctors" placeholder="Search by name, specialty or room"
+             [ngModel]="query" (ngModelChange)="search($event)" />
+      <span role="status">{{ results.length }} of {{ directory.doctors.length }} doctors</span>
+    </div>
+    <p class="hint">Hours and fees are from the posted notices. Confirm availability with reception before booking.</p>
+
+    <div class="roster">
+      @for (doctor of results; track doctor.name) {
+        <article>
+          <div class="identity">
+            <div>
+              <strong>{{ doctor.name }}</strong>
+              @if (doctor.name_bn) { <div lang="bn">{{ doctor.name_bn }}</div> }
+            </div>
+            @if (doctor.room) { <span class="room">Room {{ doctor.room }}</span> }
+          </div>
+          <div class="specialty">{{ doctor.specialty }}</div>
+          @if (doctor.hours) { <div class="hours">{{ doctor.hours }}</div> }
+          @if (doctor.fees) { <div class="fees">{{ doctor.fees }}</div> }
+          @if (doctor.phone) { <div>{{ doctor.phone }}</div> }
+          @if (doctor.qualifications) { <small>{{ doctor.qualifications }}</small> }
+          @if (doctor.workplace) { <small>{{ doctor.workplace }}</small> }
+        </article>
+      } @empty {
+        <p>No visiting doctors match your search.</p>
+      }
+    </div>
+  </details>
+} @else if (failed) {
+  <p role="status">The visiting doctor directory could not be loaded.</p>
+}

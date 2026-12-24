@@ -52,7 +52,7 @@
           <span>Service area filter</span>
         </div>
         <div class="status-chip">
-          <strong>{{ activeFilter === '' ? 'all' : activeFilter }}</strong>
+          <strong>{{ activeFilter === '' ? 'All' : activeFilter === 'true' ? 'Active' : 'Inactive' }}</strong>
           <span>Record status</span>
         </div>
       </div>
@@ -83,7 +83,7 @@
               <td>{{ item.service_area }}</td>
               <td>{{ item.room_number || '-' }}</td>
               <td>{{ item.normal_range || '-' }}<div class="muted-line">{{ item.unit || 'No unit' }}</div></td>
-              <td>{{ item.fee }}<div class="muted-line">{{ item.turnaround_time || 'No TAT' }}</div></td>
+              <td><span>{{ !item.is_active && +item.fee === 0 ? 'Price pending' : item.fee }}</span><div class="muted-line">{{ item.turnaround_time || 'No TAT' }}</div></td>
               <td><span class="pill">{{ item.is_active ? 'active' : 'inactive' }}</span></td>
               <td class="action-cell">
                 <button class="secondary-btn" type="button" (click)="edit(item)">Edit</button>
@@ -119,7 +119,9 @@
           <label class="field"><span>Test Name</span><input type="text" formControlName="test_name" /></label>
           <label class="field"><span>Code</span><input type="text" formControlName="code" /></label>
           <label class="field"><span>Service Area</span><select formControlName="service_area"><option value="laboratory">Laboratory</option><option value="radiology">Radiology</option></select></label>
-          <label class="field"><span>Fee</span><input type="number" min="0" step="0.01" formControlName="fee" /></label>
+          <label class="field"><span>Fee</span><input type="number" min="0" step="0.01" formControlName="fee" />
+            @if (needsPrice) { <small>Enter the confirmed fee before setting this test to Active.</small> }
+          </label>
           <label class="field"><span>Room Number</span><input type="text" formControlName="room_number" /></label>
           <label class="field"><span>Normal Range</span><input type="text" formControlName="normal_range" /></label>
           <label class="field"><span>Unit</span><input type="text" formControlName="unit" /></label>

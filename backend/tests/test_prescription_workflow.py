@@ -326,9 +326,8 @@ def test_billing_refund_and_configuration_changes_do_not_delete_prescription(db)
     assert current.signed_prescription==original and current.status=='prescribed'
 
 
-def test_prescribing_catalog_performance_with_ten_thousand_synthetic_entries(db):
+def test_prescribing_catalog_performance_with_ten_thousand_synthetic_entries(db, tmp_path):
     import json,time,statistics
-    from pathlib import Path
     from sqlalchemy import insert
     from app.models.pharmacy import PharmacyMedicine,PharmacyMedicineType,PharmacyGeneric,PharmacyCompany
     from app.modules.pharmacy.service import PharmacyService
@@ -341,7 +340,7 @@ def test_prescribing_catalog_performance_with_ten_thousand_synthetic_entries(db)
         start=time.perf_counter();result=PharmacyService(db).list_medicines(admin,page=1,page_size=12,q=query);timings.append(round((time.perf_counter()-start)*1000,2))
         assert result.items and len(result.items)<=12
     report={'catalog_size':10000,'queries':4,'timings_ms':timings,'median_ms':statistics.median(timings),'max_ms':max(timings),'scope':'Local PostgreSQL service search including count and page hydration; synthetic entries; not production latency'}
-    Path('/tmp/hms-prescription-search-performance.json').write_text(json.dumps(report,indent=2))
+    (tmp_path / 'hms-prescription-search-performance.json').write_text(json.dumps(report,indent=2))
     assert max(timings)<2000,report
 
 

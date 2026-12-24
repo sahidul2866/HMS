@@ -17,44 +17,62 @@
     </nav>
   </section>
 
-  <section class="soft-panel rx-scan-panel" aria-label="Bill from prescription">
+  @if (billingStep !== 'payment' && !draft) {
+  <section class="soft-panel rx-scan-panel" aria-label="Bill from prescription" data-native-enter>
     <div class="rx-scan-head">
       <div>
         <strong>Bill from prescription</strong>
-        <span>Scan the prescription barcode, or type the Prescription ID or Patient ID (MRN).</span>
+        <span>Find a patient by phone or patient ID (MRN), or scan a prescription.</span>
       </div>
       <div class="rx-scan-input">
-        <input type="text" autocomplete="off" placeholder="Scan or type ID, then press Enter" aria-label="Prescription or patient ID"
-          [value]="rxCode" (input)="rxCode = $any($event.target).value" (keydown.enter)="$event.preventDefault(); lookupPrescription()" />
-        <button class="primary-btn compact-btn" type="button" (click)="lookupPrescription()" [disabled]="rxLoading || rxCode.trim().length < 3">{{ rxLoading ? 'Finding…' : 'Find' }}</button>
+        <input type="search" class="no-smart-input" autocomplete="off" maxlength="80"
+          placeholder="Phone number or patient ID" aria-label="Phone number, patient ID or prescription ID"
+          [value]="rxCode" (input)="setPrescriptionCode($any($event.target).value)"
+          (keydown.enter)="$event.preventDefault(); lookupPrescription()" />
+        <button class="primary-btn compact-btn" type="button" (click)="lookupPrescription()" [disabled]="rxLoading || saving || rxCode.trim().length < 3">{{ rxLoading ? 'Loading…' : 'Find' }}</button>
       </div>
     </div>
     @if (rxError) {<p class="rx-scan-error" role="alert">{{ rxError }}</p>}
-    @if (rxDraft) {
+    @if (rxPatients.length && !rxDraft) {
       <div class="rx-scan-result">
+        <strong>Several patients use this phone number. Select the patient to bill.</strong>
+        <div class="rx-scan-actions">
+          @for (patient of rxPatients; track patient.patient_number) {
+            <button class="secondary-btn" type="button" [disabled]="rxLoading" (click)="lookupPrescription(patient.patient_number)">
+              {{ patient.patient_name }} · {{ patient.patient_number }}
+            </button>
+          }
+          <button class="ghost-btn" type="button" (click)="clearPrescriptionLookup()">Cancel</button>
+        </div>
+      </div>
+    }
+    @if (rxDraft) {
+      <div class="rx-scan-result" aria-live="polite">
         <div class="rx-scan-patient">
-          <strong>{{ rxDraft.patient_name }}</strong>
+          <strong>{{ rxDraft.patient_name }} @if (rxDraft.patient_number) { · {{ rxDraft.patient_number }} }</strong>
           <span>Prescription {{ rxDraft.source_reference }} · {{ rxDraft.doctor_name || 'Doctor' }} · {{ rxDraft.visit_date | date:'d MMM y' }}</span>
         </div>
         <div class="rx-scan-lists">
           <div><h4>Tests ({{ rxItems('tests').length }})</h4>
-            <ul>@for (item of rxItems('tests'); track $index) {<li>{{ item.billing_service_name || item.source_label }} @if (item.warning) {<em>needs service</em>}</li>} @empty {<li class="muted">No unbilled tests</li>}</ul></div>
+            <ul>@for (item of rxItems('tests'); track $index) {<li>{{ item.billing_service_name || item.source_label }} × {{ +item.quantity }} @if (item.warning) {<em>Needs a catalog match</em>}</li>} @empty {<li class="muted">No unbilled tests</li>}</ul></div>
           <div><h4>Medicines ({{ rxItems('medicines').length }})</h4>
-            <ul>@for (item of rxItems('medicines'); track $index) {<li>{{ item.billing_service_name || item.source_label }} × {{ item.quantity }} @if (item.warning) {<em>not in pharmacy</em>}</li>} @empty {<li class="muted">No unbilled medicines</li>}</ul></div>
+            <ul>@for (item of rxItems('medicines'); track $index) {<li>{{ item.billing_service_name || item.source_label }} × {{ +item.quantity }} @if (item.warning) {<em>Needs a catalog match</em>}</li>} @empty {<li class="muted">No unbilled medicines</li>}</ul></div>
         </div>
-        @if (rxItems('consultation').length) {<p class="rx-scan-note">Consultation fee is not billed yet, so it is added to every option.</p>}
+        @if ((!canBillInvestigations && rxItems('tests').length) || (!canBillMedicines && rxItems('medicines').length)) {
+          <p class="rx-scan-note">Your role can bill {{ allowedBillingItemLabels }}.</p>
+        }
         <div class="rx-scan-actions">
-          <span>Bill:</span>
-          <button class="secondary-btn" type="button" [disabled]="!rxItems('tests').length" (click)="applyPrescription('tests')">Only Tests</button>
-          <button class="secondary-btn" type="button" [disabled]="!rxItems('medicines').length" (click)="applyPrescription('medicines')">Only Medicines</button>
-          <button class="primary-btn" type="button" (click)="applyPrescription('both')">Tests + Medicines</button>
+          <button class="secondary-btn" type="button" [disabled]="!canImport('tests')" (click)="applyPrescription('tests')">Tests only</button>
+          <button class="secondary-btn" type="button" [disabled]="!canImport('medicines')" (click)="applyPrescription('medicines')">Medicines only</button>
+          <button class="primary-btn" type="button" [disabled]="!canImport('both')" (click)="applyPrescription('both')">Both</button>
           <button class="ghost-btn" type="button" (click)="clearPrescriptionLookup()">Cancel</button>
         </div>
       </div>
     }
   </section>
+  }
 
-  <form [attr.data-navigation-only]="billingStep!=='payment'?'':null" class="billing-layout" [formGroup]="form" (ngSubmit)="onBillingSubmit()">
+  <form [hidden]="!!rxDraft || rxPatients.length > 0" [attr.data-navigation-only]="billingStep!=='payment'?'':null" class="billing-layout" [formGroup]="form" (ngSubmit)="onBillingSubmit()">
     @if (selectedPatient) {
       <section class="top-patient-bar">
         <div>
@@ -94,7 +112,11 @@
       <div class="section-header billing-flow-heading">
         <div>
           <h2 class="section-title">Services and items</h2>
-          <div class="section-copy">Search the catalog, set quantities, then review payment.</div>
+          <div class="section-copy">
+            @if (isPrescriptionBill) {
+              Edit or remove items before payment. The doctor's prescription stays unchanged.
+            } @else { Search the catalog, set quantities, then review payment. }
+          </div>
         </div>
         <button class="secondary-btn" type="button" (click)="addItem(true)">Add item</button>
       </div>
@@ -130,6 +152,7 @@
               <input
                 type="text"
                 aria-label="Billing item"
+                class="no-smart-input"
                 formControlName="catalog_search"
                 [placeholder]="billingItemPlaceholder"
                 [disabled]="!hasAnyBillingItemPermission"
@@ -139,7 +162,14 @@
                 role="combobox" [attr.aria-expanded]="showItemSearch(itemIndex)" [attr.aria-controls]="'catalog-'+itemIndex" [attr.aria-activedescendant]="showItemSearch(itemIndex)?'option-'+itemIndex+'-'+catalogActive:null"
                 (keydown.tab)="onCatalogTab(itemIndex, $any($event))"
               />
-              <div class="field-hint">{{ getCatalogUnitPrice(itemIndex) }} each · {{ getCatalogCode(itemIndex) }}</div>
+              @if (prescriptionLine(itemIndex) && !getSelectedCatalogOption(itemIndex)) {
+                <div class="field-error">Prescribed {{ prescriptionLine(itemIndex)?.source_label }}. Select a catalog match or remove this line.</div>
+              } @else {
+                <div class="field-hint">{{ getCatalogUnitPrice(itemIndex) }} each · {{ getCatalogCode(itemIndex) }}</div>
+                @if (isPrescriptionReplacement(itemIndex)) {
+                  <div class="rx-scan-note">Replaces {{ prescriptionLine(itemIndex)?.source_label }} on this bill. The original stays unbilled.</div>
+                }
+              }
               @if (showItemSearch(itemIndex)) {
                 <div class="search-dropdown catalog-dropdown" role="listbox" [id]="'catalog-'+itemIndex">
                   @for (option of filteredCatalogOptions(itemIndex); track option.key; let optionIndex=$index) {
@@ -188,8 +218,9 @@
           </div>
         }
       </div>
+      @if (prescriptionReviewError) { <p class="rx-scan-error" role="alert">{{ prescriptionReviewError }}</p> }
       <div class="flow-footer"><div><span>{{selectedItemCount}} item(s)</span><strong>{{formatCurrency(preview?.total_amount||0)}}</strong></div><button type="button" class="secondary-btn bottom-add-item" (click)="addItem(true)">Add Item</button>
-        <button class="primary-btn" type="submit" [disabled]="!selectedItemCount">Review payment</button></div>
+        <button class="primary-btn" type="submit" [disabled]="!selectedItemCount || !!prescriptionReviewError">Review payment</button></div>
     </section>
 
     }

@@ -132,6 +132,18 @@ def provision(db, profile, *, admin_email, admin_username='saveon_admin', admin_
                        doctor_share_percentage=Decimal(str(item.get('doctor_share_percentage',0))),
                        created_by=actor.id, updated_by=actor.id))
     db.flush()
+    # Install this branch's reference data once, in the same transaction as setup.
+    # A later restart must never recreate renamed tests or undo a staff edit.
+    if profile.get('directory_import') == 'saveon-2026-12':
+        from app.scripts.import_saveon_directory import DATA, import_directory
+        source = json.loads((DATA / 'saveon.json').read_text(encoding='utf-8'))
+        if str(hospital_id) != source['hospital_id'] or branch.code != source['branch_code']:
+            raise ValueError('Directory does not match the selected hospital and branch')
+        if not db.scalar(select(ConfigurationProfile.id).where(
+            ConfigurationProfile.branch_id == branch.id,
+            ConfigurationProfile.profile_type == 'hospital_directory',
+        )):
+            import_directory(db, branch)
     if activate_token:
         licensing.activate(license_token, actor, {})  # commits setup and activation atomically
     else:

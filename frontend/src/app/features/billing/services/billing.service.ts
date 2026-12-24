@@ -12,6 +12,7 @@ import {
   BillingInvoiceSticker,
   BillingInvoicePreview,
   BillingDraft,
+  PrescriptionLookup,
   BillingReferralSummary,
   BillingSummary,
   BillingInvoiceVoidPayload,
@@ -120,9 +121,9 @@ export class BillingServiceApi extends ApiBaseService {
     return this.cache.get(`billing:draft:opd:${visitId}`, () => this.http.get<BillingDraft>(this.url(`/billing/drafts/opd-visit/${visitId}`)));
   }
 
-  /** Prescription ID (barcode), patient ID or visit id -> unbilled tests and medicines of the latest finalized prescription. Never cached. */
-  getPrescriptionDraft(code: string): Observable<BillingDraft> {
-    return this.http.get<BillingDraft>(this.url(`/billing/drafts/opd-prescription?code=${encodeURIComponent(code)}`));
+  /** Always refresh the remaining orders, including after a partial prescription bill. */
+  getPrescriptionDraft(code: string): Observable<PrescriptionLookup> {
+    return this.http.get<PrescriptionLookup>(this.url('/billing/drafts/opd-prescription'), { params: { code } });
   }
 
   getIpdDraft(admissionId: string, stage: 'interim' | 'final'): Observable<BillingDraft> {

@@ -9,7 +9,7 @@ from app.core.exceptions import AppException
 from app.models.configuration import ConfigurationProfile
 from app.models.user import User
 from app.modules.auth.service import AuthService
-from app.schemas.configuration import ConfigurationProfileCreate, ConfigurationProfileRead, ConfigurationProfileUpdate, ConfigurationWorkspaceRead
+from app.schemas.configuration import ConfigurationProfileCreate, ConfigurationProfileRead, ConfigurationProfileUpdate, ConfigurationWorkspaceRead, HospitalDirectory
 
 OPD_PROFILE_TYPES = {"doctor_share", "prescription_suggestion", "prescription_layout", "prescription_section"}
 
@@ -17,6 +17,16 @@ OPD_PROFILE_TYPES = {"doctor_share", "prescription_suggestion", "prescription_la
 class ConfigurationService:
     def __init__(self, db: Session) -> None:
         self.db = db
+
+    def hospital_directory(self, actor: User) -> HospitalDirectory | None:
+        # Only the signed-in branch's published directory. Other settings stay private.
+        payload = self.db.scalar(select(ConfigurationProfile.payload).where(
+            ConfigurationProfile.branch_id == actor.branch_id,
+            ConfigurationProfile.profile_type == "hospital_directory",
+            ConfigurationProfile.is_active.is_(True),
+            ConfigurationProfile.is_default.is_(True),
+        ))
+        return HospitalDirectory.model_validate(payload) if payload is not None else None
 
     def workspace(self, actor: User) -> ConfigurationWorkspaceRead:
         profiles = self.list_profiles(actor)

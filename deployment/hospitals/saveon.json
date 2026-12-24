@@ -1,13 +1,15 @@
 {
   "hospital_id": "2bede456-25ab-5c0a-bdac-e1b7c78adb1a",
   "branch_code": "SAVEON-MIRPUR10",
+  "directory_import": "saveon-2026-12",
   "branding": {
     "name": "Save On Health Care",
     "nameBn": "সেভ অন হেলথ কেয়ার",
     "tagline": "ডায়াগনস্টিক ও কনসালটেশন সেন্টার।",
     "address": "প্লট #১১, মেইন রোড–১, মিরপুর–১০, ঢাকা–১২১৬।",
     "directions": "মিরপুর ১০ নম্বর গোলচত্বর থেকে ১০০ গজ পূর্বে, মিরপুর গার্লস আইডিয়াল স্কুলের বিপরীতে।",
-    "phones": [],
+    "phones": ["02-48039578-80", "01703-657667", "01942-002294"],
+    "openingHours": "8 AM–11 PM daily, including Fridays and public holidays",
     "logoUrl": "/assets/hospital/saveon-logo.jpg"
   },
   "purchased_modules": [

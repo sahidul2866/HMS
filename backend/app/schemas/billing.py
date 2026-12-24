@@ -394,6 +394,8 @@ class BillingDraftItemRead(BaseModel):
     source_item_id: UUID | None = None
     billing_service_id: UUID | None = None
     billing_service_name: str | None = None
+    unit_price: Decimal | None = None
+    catalog_code: str | None = None
     quantity: Decimal
     discount_percentage: Decimal = Decimal("0")
     source_opd_visit_order_id: UUID | None = None
@@ -406,6 +408,7 @@ class BillingDraftItemRead(BaseModel):
 class BillingDraftRead(BaseModel):
     patient_id: UUID
     patient_name: str
+    patient_number: str | None = None
     source_module: str
     billing_stage: str
     source_opd_visit_id: UUID | None = None
@@ -421,6 +424,15 @@ class BillingDraftRead(BaseModel):
     doctor_name: str | None = None
     visit_date: date | None = None
     items: list[BillingDraftItemRead]
+
+
+class PrescriptionPatientMatch(BaseModel):
+    patient_number: str
+    patient_name: str
+
+
+class PrescriptionPatientChoices(BaseModel):
+    patients: list[PrescriptionPatientMatch]
 
 
 class BillingSettingsRead(BaseModel):
