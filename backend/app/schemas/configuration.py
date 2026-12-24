@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from decimal import Decimal
 from datetime import datetime
 from typing import Any
 from uuid import UUID
@@ -14,6 +15,7 @@ class VisitingPhysician(BaseModel):
     room: str | None = None
     hours: str | None = None
     fees: str | None = None
+    consultation_fee: Decimal | None = Field(default=None, gt=0, max_digits=12, decimal_places=2)
     qualifications: str | None = None
     workplace: str | None = None
     phone: str | None = None

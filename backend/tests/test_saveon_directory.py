@@ -33,14 +33,24 @@ def test_invalid_price_rejected_before_import(tmp_path, rate):
         list(read_tests(source))
 
 
-def test_directory_is_branch_scoped_and_does_not_grant_logins(db):
+def test_directory_creates_operational_doctors_and_linked_catalog(db):
     actor, *_ = seed(db)
     before = db.scalar(select(func.count()).select_from(User))
     branch = db.get(Branch, actor.branch_id)
     first = import_directory(db, branch)
-    assert first == {"physicians": 17, "addresses": 1, "rooms": 3, "laboratory": 207,
+    assert first == {"physicians": 17, "addresses": 1, "doctor_accounts": 17, "rooms": 3, "laboratory": 207,
                      "radiology": 129, "billable": 44, "inactive": 292}
-    assert db.scalar(select(func.count()).select_from(User)) == before
+    assert db.scalar(select(func.count()).select_from(User)) == before + 17
+    from app.modules.users.repository import UsersRepository
+    doctors = UsersRepository(db).list_doctors()
+    imported = [d for d in doctors if d.username.startswith('saveon_dr_')]
+    assert len(imported) == 17
+    assert len(UsersRepository(db).list_doctors(referral_only=True)) == 17
+    ismail = next(d for d in imported if 'Ismail' in d.full_name)
+    assert ismail.opd_consultation_fee == Decimal('600')
+    assert ismail.opd_prescription_header_degrees.startswith('MBBS')
+    assert ismail.must_reset_password
+    assert len({d.hashed_password for d in imported}) == 17
     assert db.scalar(select(func.count()).select_from(BillingInvoice)) == 0
     assert set(db.scalars(select(DoctorRoom.room_number))) == {"302", "306", "408"}
     directory = ConfigurationService(db).hospital_directory(actor)
@@ -55,6 +65,11 @@ def test_directory_is_branch_scoped_and_does_not_grant_logins(db):
         return {s["service_code"]: s for s in BillingServiceManager(db).list_services(actor)
                 if s["is_active"] and s["service_code"].startswith("SO-")}
 
+    services = BillingServiceManager(db).list_services(actor)
+    consultations = [s for s in services if s['source_module'] == 'opd' and s['service_code'].startswith('OPD-CONS-SAVEON_DR_')]
+    assert len(consultations) == 2
+    assert {s['unit_price'] for s in consultations} == {Decimal('600'), Decimal('700')}
+    assert not any(s['service_code'].startswith('OPD-FOLLOWUP-SAVEON_DR_') for s in services)
     catalog = billable()
     assert len(catalog) == 44
     assert catalog["SO-LAB-HBA1C"]["unit_price"] == Decimal("1000")

@@ -36,7 +36,7 @@ def test_saveon_seed_is_idempotent_and_has_no_demo_transactions(db, profile):
     assert first == second
     assert actor.hashed_password == original_hash
     assert db.scalar(select(func.count()).select_from(Branch)) == 1
-    assert db.scalar(select(func.count()).select_from(User)) == 1
+    assert db.scalar(select(func.count()).select_from(User)) == 18
     assert db.scalar(select(func.count()).select_from(Patient)) == 0
     assert db.scalar(select(func.count()).select_from(BillingInvoice)) == 0
     assert db.scalar(select(func.count()).select_from(BillingItemConfig)) == 44
@@ -120,3 +120,41 @@ def test_vendor_changes_survive_redeploy_with_original_environment_token(db, pro
     provision(db, profile, admin_email='admin@saveon.example', license_token=original)
     assert LicenseService(db).status()['status'] == 'suspended'
     assert LicenseService(db).entitlement() == set()
+
+
+def test_directory_only_production_install_is_repaired_without_resetting_staff(db, profile):
+    from app.schemas.configuration import HospitalDirectory
+    from app.scripts.import_saveon_directory import DATA
+    from app.modules.users.repository import UsersRepository
+    old_profile = {k: v for k, v in profile.items() if k != 'directory_import'}
+    provision(db, old_profile, admin_email='admin@saveon.example', admin_password='Setup-Test-Password-123')
+    branch = db.scalar(select(Branch))
+    payload = json.loads((DATA / 'saveon-directory.json').read_text())
+    db.add(ConfigurationProfile(branch_id=branch.id, profile_type='hospital_directory',
+        code='SAVEON-DIRECTORY', name='Existing directory', payload=payload))
+    for physician in payload["doctors"]:
+        physician.pop("consultation_fee", None)
+    # This is the state produced by the previous production importer.
+    existing = User(branch_id=branch.id, username='existing_physician', email='existing@example.test',
+        full_name=payload['doctors'][0]['name'], hashed_password='operator-password-hash',
+        opd_consultation_fee=999)
+    db.add(existing)
+    db.commit()
+    provision(db, profile, admin_email='admin@saveon.example')
+    assert len(UsersRepository(db).list_doctors()) == 17
+    assert len(UsersRepository(db).list_doctors(referral_only=True)) == 17
+    assert existing.hashed_password == 'operator-password-hash'
+    assert existing.opd_consultation_fee == 999
+    imported = UsersRepository(db).list_doctors()
+    assert next(d for d in imported if 'Ismail' in d.full_name).opd_consultation_fee == 600
+    existing.full_name = 'Renamed linked staff doctor'
+    doctor = next(d for d in UsersRepository(db).list_doctors() if d.username.startswith('saveon_dr_'))
+    doctor.full_name = 'Operator renamed physician'
+    doctor.opd_consultation_fee = 850
+    doctor.is_active = False
+    db.commit()
+    provision(db, profile, admin_email='admin@saveon.example')
+    assert db.scalar(select(func.count()).select_from(User)) == 18
+    assert doctor.full_name == 'Operator renamed physician'
+    assert doctor.opd_consultation_fee == 850
+    assert not doctor.is_active

@@ -22,7 +22,7 @@ from app.modules.licensing.service import LicenseService
 from app.utils.seed_data import PERMISSION_CATALOG, ROLE_CATALOG, ROLE_FLAGS
 
 # Role definitions are shared metadata; licensed permissions still determine
-# actual access. No staff accounts are fabricated by this catalog setup.
+# actual access. Visiting physician accounts are imported from the hospital directory.
 ROLE_CODES = tuple(ROLE_CATALOG)
 
 
@@ -135,7 +135,8 @@ def provision(db, profile, *, admin_email, admin_username='saveon_admin', admin_
     # Install this branch's reference data once, in the same transaction as setup.
     # A later restart must never recreate renamed tests or undo a staff edit.
     if profile.get('directory_import') == 'saveon-2026-12':
-        from app.scripts.import_saveon_directory import DATA, import_directory
+        from app.scripts.import_saveon_directory import DATA, import_directory, sync_directory_doctors
+        from app.schemas.configuration import HospitalDirectory
         source = json.loads((DATA / 'saveon.json').read_text(encoding='utf-8'))
         if str(hospital_id) != source['hospital_id'] or branch.code != source['branch_code']:
             raise ValueError('Directory does not match the selected hospital and branch')
@@ -144,6 +145,12 @@ def provision(db, profile, *, admin_email, admin_username='saveon_admin', admin_
             ConfigurationProfile.profile_type == 'hospital_directory',
         )):
             import_directory(db, branch)
+        # Older deployments already have a directory but no operational doctors.
+        directory = db.scalar(select(ConfigurationProfile).where(
+            ConfigurationProfile.branch_id == branch.id,
+            ConfigurationProfile.profile_type == 'hospital_directory',
+        ))
+        sync_directory_doctors(db, branch, HospitalDirectory.model_validate(directory.payload))
     if activate_token:
         licensing.activate(license_token, actor, {})  # commits setup and activation atomically
     else:

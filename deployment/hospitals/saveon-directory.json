@@ -88,6 +88,7 @@
     },
     {
       "name": "Dr. Md. Ismail Ibne Rashid",
+      "consultation_fee": 600,
       "name_bn": "ডাঃ মোঃ ইসমাইল ইবনে রশীদ",
       "specialty": "Neonatal, child and adolescent medicine",
       "qualifications": "MBBS (DU), FCPS (Paediatrics), DCH (BSMMU), PGPN (Boston, USA)",
@@ -148,6 +149,7 @@
     },
     {
       "name": "Dr. Fatema Haque",
+      "consultation_fee": 700,
       "name_bn": "ডাঃ ফাতেমা হক",
       "specialty": "Obstetrics, gynaecology and infertility",
       "fees": "First visit ৳700 · Second visit within two months ৳500 · Report review ৳200",

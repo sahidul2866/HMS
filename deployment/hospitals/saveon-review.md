@@ -30,7 +30,7 @@ The photo numbers below follow the attachment order. The files are dated 21 Dece
 
 - Photos 4 and 9 repeat the same notice for Dr. Delwar Hossain. Photo 8 also lists him. The Diabetes & Kidney Care Foundation is described as proposed.
 - Photo 11 lists fees for Dr. Fatema Haque above the separate notice for Prof. Dr. Abbas Uddin Khan. The last charge of ৳1,000 has an unclear label and was omitted. Photo 13 gives Dr. Ismail Ibne Rashid’s fees and visiting hours.
-- Only room numbers displayed on the same door were assigned. Times without weekdays carry no assumed days. The directory does not create user accounts, bookable schedules or referral commissions.
+- Only room numbers displayed on the same door were assigned. Times without weekdays carry no assumed days. The directory provisions active visiting-doctor accounts for OPD and referral selection. Each account has an unshared random password; an administrator must set credentials before doctor login. Provisioning reuses matching branch staff and preserves later account edits. Only the confirmed first-visit fees for Dr. Ismail Ibne Rashid (৳600) and Dr. Fatema Haque (৳700) are imported. Configure follow-up rules, other fees and bookable schedules before registration; no visiting days or referral commission rates are inferred. Existing directory-only installations are repaired by the production entrypoint on redeployment.
 - The Friday assistance notice in photo 2 was not converted into a billing rule. The adjacent hearing centre sign in photo 15 was not treated as a confirmed hospital department.
 
 ## Photo key

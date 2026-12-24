@@ -67,7 +67,16 @@ const http=require('node:http');
   for (const test of activeTests.items) {
     assert(Number(test.fee)>0 && charges.some(charge=>charge.source_entity_id===test.id && Number(charge.unit_price)===Number(test.fee)));
   }
-  evidence.checks.push('Visiting doctors, room assignments, active diagnostic prices and pending tests');
+  const opdDoctors = await request('/users/doctors');
+  const referralDoctors = await request('/users/doctors?referral_only=true');
+  for (const physician of directory.doctors) {
+    assert(opdDoctors.some(doctor=>doctor.full_name===physician.name));
+    assert(referralDoctors.some(doctor=>doctor.full_name===physician.name));
+  }
+  const consultationCharges = (await request('/billing/services')).filter(item=>item.service_code.startsWith('OPD-CONS-SAVEON_DR_'));
+  assert.equal(consultationCharges.length,2);
+  assert.deepEqual(consultationCharges.map(item=>Number(item.unit_price)).sort((a,b)=>a-b),[600,700]);
+  evidence.checks.push('OPD and referral doctor accounts, room assignments, confirmed consultation and diagnostic prices and pending tests');
   const settingIds=[];
   for(const area of ['laboratory','radiology']){
    await go('/diagnostics/settings',null);await page.getByRole('button',{name:'Add Setting',exact:true}).click();const form=page.locator('.modal-card');

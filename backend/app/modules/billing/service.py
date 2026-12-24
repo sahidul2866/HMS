@@ -1870,28 +1870,30 @@ class BillingServiceManager:
             followup_source_id = uuid5(NAMESPACE_DNS, f"opd:{doctor.id}:followup")
             consult_fee = Decimal(doctor.opd_consultation_fee or Decimal("0"))
             followup_fee = Decimal(doctor.opd_follow_up_fee or Decimal("0"))
-            self._upsert_item_config(
-                actor=actor,
-                source_module="opd",
-                source_entity_id=consult_source_id,
-                service_code=f"OPD-CONS-{doctor.username.upper()}",
-                service_name=f"OPD Consultation · {doctor.full_name}",
-                unit_price=consult_fee if consult_fee > 0 else Decimal("15.00"),
-                room_number=None,
-                instruction="OPD visit consultation fee",
-                default_referral=default_referral,
-            )
-            self._upsert_item_config(
-                actor=actor,
-                source_module="opd",
-                source_entity_id=followup_source_id,
-                service_code=f"OPD-FOLLOWUP-{doctor.username.upper()}",
-                service_name=f"OPD Follow-up · {doctor.full_name}",
-                unit_price=followup_fee if followup_fee > 0 else Decimal("10.00"),
-                room_number=None,
-                instruction="OPD follow-up visit fee",
-                default_referral=default_referral,
-            )
+            if consult_fee > 0:
+                self._upsert_item_config(
+                    actor=actor,
+                    source_module="opd",
+                    source_entity_id=consult_source_id,
+                    service_code=f"OPD-CONS-{doctor.username.upper()}",
+                    service_name=f"OPD Consultation · {doctor.full_name}",
+                    unit_price=consult_fee,
+                    room_number=None,
+                    instruction="OPD visit consultation fee",
+                    default_referral=default_referral,
+                )
+            if followup_fee > 0:
+                self._upsert_item_config(
+                    actor=actor,
+                    source_module="opd",
+                    source_entity_id=followup_source_id,
+                    service_code=f"OPD-FOLLOWUP-{doctor.username.upper()}",
+                    service_name=f"OPD Follow-up · {doctor.full_name}",
+                    unit_price=followup_fee,
+                    room_number=None,
+                    instruction="OPD follow-up visit fee",
+                    default_referral=default_referral,
+                )
 
         med_stmt = select(PharmacyMedicine).where(PharmacyMedicine.is_active.is_(True))
         if branch_id:

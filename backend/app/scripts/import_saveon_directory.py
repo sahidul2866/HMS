@@ -2,13 +2,20 @@
 import argparse
 import csv
 import json
+import secrets
+from uuid import UUID, NAMESPACE_DNS, uuid5
 from collections import Counter
 from decimal import Decimal
 from pathlib import Path
 
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
+from app.core.security import get_password_hash
+from app.models.user import User
+from app.models.role import Role
+from app.models.permission import Permission
+from app.utils.seed_data import ROLE_CATALOG
 from app.core.config import get_settings
 from app.core.database import SessionLocal
 from app.models.billing import BillingItemConfig, BillingSetting
@@ -45,6 +52,68 @@ def read_tests(path: Path):
             yield test
 
 
+def sync_directory_doctors(db: Session, branch: Branch, directory: HospitalDirectory):
+    """Repair directory-only installs without resetting existing staff accounts."""
+    role = db.scalar(select(Role).where(Role.code == "SAVEON_VISITING_DOCTOR"))
+    if not role:
+        role = Role(code="SAVEON_VISITING_DOCTOR", name="Save On visiting doctor",
+                    is_doctor_role=True, is_referral_role=True,
+                    permissions=list(db.scalars(select(Permission).where(
+                        Permission.code.in_(ROLE_CATALOG["DOCTOR"])))))
+        db.add(role)
+        db.flush()
+    links = db.scalar(select(ConfigurationProfile).where(
+        ConfigurationProfile.branch_id == branch.id,
+        ConfigurationProfile.profile_type == "doctor_import_links",
+        ConfigurationProfile.code == "SAVEON-DOCTOR-LINKS"))
+    if not links:
+        links = ConfigurationProfile(branch_id=branch.id, profile_type="doctor_import_links",
+            code="SAVEON-DOCTOR-LINKS", name="Imported physician account links", payload={})
+        db.add(links)
+    mapping = dict(links.payload)
+    source = HospitalDirectory.model_validate_json((DATA / "saveon-directory.json").read_bytes())
+    confirmed_fees = {d.name.casefold(): d.consultation_fee for d in source.doctors}
+    created = 0
+    for physician in directory.doctors:
+        identity = uuid5(NAMESPACE_DNS, f"saveon-doctor:{branch.id}:{physician.name.casefold()}")
+        # The stable ID also recognizes a doctor renamed by the operator.
+        doctor = db.get(User, UUID(mapping[physician.name.casefold()])) if physician.name.casefold() in mapping else db.get(User, identity)
+        if doctor:
+            continue
+        matches = list(db.scalars(select(User).where(
+            User.branch_id == branch.id,
+            func.lower(User.full_name) == physician.name.casefold())))
+        if matches:
+            if len(matches) != 1:
+                raise ValueError(f"Multiple staff accounts match {physician.name}; link them manually")
+            doctor = matches[0]
+            mapping[physician.name.casefold()] = str(doctor.id)
+            if not any(r.is_doctor_role for r in doctor.roles):
+                doctor.roles.append(role)
+            continue
+        doctor = User(
+            id=identity, branch_id=branch.id,
+            username=f"saveon_dr_{identity.hex[:20]}",
+            email=f"{identity.hex}@doctors.saveon.invalid",
+            full_name=physician.name,
+            # No shared or published password. An administrator must set one before login.
+            hashed_password=get_password_hash(secrets.token_urlsafe(48)),
+            must_reset_password=True, roles=[role],
+            opd_consultation_fee=physician.consultation_fee or confirmed_fees.get(physician.name.casefold()) or Decimal(0),
+            opd_prescription_header_name=physician.name,
+            opd_prescription_header_degrees=physician.qualifications,
+            opd_prescription_header_specialty=physician.specialty,
+            opd_prescription_header_workplace=physician.workplace,
+            opd_prescription_header_phone=physician.phone,
+        )
+        db.add(doctor)
+        mapping[physician.name.casefold()] = str(identity)
+        created += 1
+    links.payload = mapping
+    db.flush()
+    return created
+
+
 def import_directory(db: Session, branch: Branch, data_dir: Path = DATA):
     profile = json.loads((data_dir / "saveon.json").read_text(encoding="utf-8"))
     directory = HospitalDirectory.model_validate_json((data_dir / "saveon-directory.json").read_bytes())
@@ -65,9 +134,13 @@ def import_directory(db: Session, branch: Branch, data_dir: Path = DATA):
         db.add(ConfigurationProfile(
             branch_id=branch.id, profile_type="hospital_directory", code="SAVEON-DIRECTORY",
             name="Save On Health Care visiting physicians and services", scope="branch",
-            payload=directory.model_dump(exclude_none=True), is_default=True,
+            payload=directory.model_dump(mode="json", exclude_none=True), is_default=True,
         ))
         added["physicians"] += len(directory.doctors)
+
+    created = sync_directory_doctors(db, branch, directory)
+    if created:
+        added["doctor_accounts"] = created
 
     rooms = set(db.scalars(select(DoctorRoom.room_number).where(DoctorRoom.branch_id == branch.id)))
     for room in sorted({doctor.room for doctor in directory.doctors if doctor.room} - rooms):
