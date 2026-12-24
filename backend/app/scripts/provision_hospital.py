@@ -135,7 +135,7 @@ def provision(db, profile, *, admin_email, admin_username='saveon_admin', admin_
     # Install this branch's reference data once, in the same transaction as setup.
     # A later restart must never recreate renamed tests or undo a staff edit.
     if profile.get('directory_import') == 'saveon-2026-12':
-        from app.scripts.import_saveon_directory import DATA, import_directory, sync_directory_doctors
+        from app.scripts.import_saveon_directory import DATA, import_directory, sync_directory_doctors, supplement_photo_data
         from app.schemas.configuration import HospitalDirectory
         source = json.loads((DATA / 'saveon.json').read_text(encoding='utf-8'))
         if str(hospital_id) != source['hospital_id'] or branch.code != source['branch_code']:
@@ -151,6 +151,7 @@ def provision(db, profile, *, admin_email, admin_username='saveon_admin', admin_
             ConfigurationProfile.profile_type == 'hospital_directory',
         ))
         sync_directory_doctors(db, branch, HospitalDirectory.model_validate(directory.payload))
+        supplement_photo_data(db, branch)
     if activate_token:
         licensing.activate(license_token, actor, {})  # commits setup and activation atomically
     else:

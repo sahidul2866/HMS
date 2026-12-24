@@ -24,6 +24,9 @@ class VisitingPhysician(BaseModel):
 class HospitalDirectory(BaseModel):
     services: list[str]
     doctors: list[VisitingPhysician]
+    notices: list[str] = Field(default_factory=list)
+    unresolved_doctors: list[dict[str, Any]] = Field(default_factory=list)
+    source_photos: list[dict[str, Any]] = Field(default_factory=list)
 
 
 class ConfigurationProfileBase(BaseModel):

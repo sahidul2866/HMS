@@ -70,10 +70,19 @@ const http=require('node:http');
   const opdDoctors = await request('/users/doctors');
   const referralDoctors = await request('/users/doctors?referral_only=true');
   for (const physician of directory.doctors) {
-    assert(opdDoctors.some(doctor=>doctor.full_name===physician.name));
+    const doctor = opdDoctors.find(doctor=>doctor.full_name===physician.name);
+    assert(doctor);
+    if (physician.room) assert.equal(doctor.opd_prescription_header_chamber,'Room '+physician.room);
+    assert.equal(Number(doctor.opd_consultation_fee),Number(physician.consultation_fee || 0));
     assert(referralDoctors.some(doctor=>doctor.full_name===physician.name));
   }
-  const consultationCharges = (await request('/billing/services')).filter(item=>item.service_code.startsWith('OPD-CONS-SAVEON_DR_'));
+  const allCharges = await request('/billing/services');
+  for (const physician of directory.doctors.filter(doctor=>doctor.room)) {
+    const doctor=opdDoctors.find(doctor=>doctor.full_name===physician.name);
+    const ownCharge=allCharges.find(item=>item.service_code==='OPD-CONS-'+doctor.username.toUpperCase());
+    assert.equal(ownCharge.room_number,physician.room);
+  }
+  const consultationCharges = allCharges.filter(item=>item.service_code.startsWith('OPD-CONS-SAVEON_DR_'));
   assert.equal(consultationCharges.length,17);
   assert.deepEqual(consultationCharges.map(item=>Number(item.unit_price)).filter(price=>price>0).sort((a,b)=>a-b),[600,700]);
   evidence.checks.push('OPD and referral doctor accounts, room assignments, confirmed consultation and diagnostic prices and pending tests');

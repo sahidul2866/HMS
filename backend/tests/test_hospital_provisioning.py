@@ -158,3 +158,28 @@ def test_directory_only_production_install_is_repaired_without_resetting_staff(d
     assert doctor.full_name == 'Operator renamed physician'
     assert doctor.opd_consultation_fee == 850
     assert not doctor.is_active
+
+
+def test_photo_supplement_seeds_provenance_and_missing_metadata_once(db, profile):
+    from app.scripts.import_saveon_directory import DATA
+    provision(db, profile, admin_email='admin@saveon.example', admin_password='Setup-Test-Password-123')
+    source = json.loads((DATA / 'saveon-directory.json').read_text())
+    review = db.scalar(select(ConfigurationProfile).where(ConfigurationProfile.code == 'SAVEON-PHOTOS-20261224'))
+    assert len(review.payload['investigations']) == 336
+    assert review.payload['priced_tests'] == 44
+    assert review.payload['pending_prices'] == 292
+    assert len(review.payload['unresolved_doctors']) == 4
+    assert len(review.payload['source_photos']) == 10
+    directory = db.scalar(select(ConfigurationProfile).where(ConfigurationProfile.profile_type == 'hospital_directory'))
+    assert directory.payload['notices'] == source['notices']
+    doctor = db.scalar(select(User).where(User.full_name == 'Dr. Mohammad Rumi Alam'))
+    assert doctor.opd_prescription_header_chamber == 'Room 302'
+    assert doctor.department.code == 'SAVEON-OPD'
+    assert doctor.opd_prescription_header_address == profile['branding']['address']
+    doctor.opd_prescription_header_chamber = 'Operator room'
+    directory.payload = {**directory.payload, 'notices': ['Operator notice']}
+    db.commit()
+    provision(db, profile, admin_email='admin@saveon.example')
+    assert doctor.opd_prescription_header_chamber == 'Operator room'
+    assert directory.payload['notices'] == ['Operator notice']
+    assert db.scalar(select(func.count()).select_from(ConfigurationProfile).where(ConfigurationProfile.code == 'SAVEON-PHOTOS-20261224')) == 1

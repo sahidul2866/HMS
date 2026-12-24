@@ -10,7 +10,10 @@
     "12-channel ECG and 2D/3D echocardiography",
     "Video endoscopy and colonoscopy",
     "Spirometry, uroflowmetry, EEG, mammography and ETT",
-    "Executive medical check-ups and physiotherapy"
+    "Executive medical check-ups and physiotherapy",
+    "CCTV monitoring and backup electricity",
+    "AIDS testing, drug screening, cancer markers and cardiac enzyme tests",
+    "FibroScan and proctoscopy"
   ],
   "doctors": [
     {
@@ -201,6 +204,83 @@
       "photos": [
         12
       ]
+    }
+  ],
+  "notices": [
+    "Diagnostic and consultation centre; open 8 AM–11 PM, including Fridays and public holidays.",
+    "The service poster advertises free Friday treatment for poor and distressed patients. Confirm eligibility and arrangements at reception.",
+    "Diabetes & Kidney Care Foundation is marked proposed on the nephrology poster; it is not a confirmed separate hospital department."
+  ],
+  "unresolved_doctors": [
+    {
+      "photo": 3,
+      "row": 1,
+      "column": 3,
+      "readable_text": "Dr. Md. … Islam (Shakil); medicine, asthma and respiratory disease",
+      "status": "needs_clearer_photo"
+    },
+    {
+      "photo": 3,
+      "row": 1,
+      "column": 4,
+      "readable_text": "Dr. Mushtaq Ahmed …; radiology and imaging",
+      "status": "needs_clearer_photo"
+    },
+    {
+      "photo": 3,
+      "row": 2,
+      "column": 6,
+      "readable_text": "Dr. Md. … Alam Jony; orthopaedics and trauma",
+      "status": "needs_clearer_photo"
+    },
+    {
+      "photo": 3,
+      "row": 3,
+      "column": 6,
+      "readable_text": "Dr. A. S. M. … Islam; physical medicine and rehabilitation",
+      "status": "needs_clearer_photo"
+    }
+  ],
+  "source_photos": [
+    {
+      "photo": 1,
+      "content": "Cash counter pathological and imaging test rate chart"
+    },
+    {
+      "photo": 2,
+      "content": "Hospital services, helplines, backup electricity, CCTV and Friday assistance notice"
+    },
+    {
+      "photo": 3,
+      "content": "Specialist roster board"
+    },
+    {
+      "photo": 4,
+      "content": "Dr. Delwar Hossain (Tito) nephrology poster; proposed foundation"
+    },
+    {
+      "photo": 5,
+      "content": "Blank ultrasound, imaging and special procedures requisition; address and hours"
+    },
+    {
+      "photo": 6,
+      "content": "Blank laboratory requisition; test categories and helplines"
+    },
+    {
+      "photo": 7,
+      "content": "Room 302; Dr. Abdullah Al Masud and Dr. Mohammad Rumi Alam"
+    },
+    {
+      "photo": 8,
+      "content": "Dr. Delwar Hossain door notice"
+    },
+    {
+      "photo": 9,
+      "content": "Duplicate of nephrology poster in photo 4"
+    },
+    {
+      "photo": 10,
+      "content": "Room 306; Prof. Dr. Hosne Ara Chowdhury, Dr. Lubna Jahan Khan and Dr. Mosa. Salma Parvin"
     }
   ]
 }

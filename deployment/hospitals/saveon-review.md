@@ -52,3 +52,11 @@ The photo numbers below follow the attachment order. The files are dated 21 Dece
 | 13 | 6.52.23 | Paediatric visiting hours and fees |
 | 14 | 6.52.24 | Room 408 |
 | 15 | 6.52.25 | Medicine and psychiatry, neighbouring audiology sign |
+
+## Photo supplement, 24 December 2026
+
+The ten reattached photos match the existing source set: 17 identified physicians and 336 distinct laboratory/imaging catalog entries. The repeat nephrology poster is one physician, not an additional account. Four partially legible roster entries remain in `unresolved_doctors` for review and do not create guessed staff identities.
+
+The seed now stores all 336 catalog source rows, their original photo/row references, the ten-photo inventory and pending identity/price issues in the branch-scoped **Save On source photo review and catalog provenance** configuration profile. Existing installations receive this supplement once on production startup. It adds the CCTV/backup electricity, AIDS/drug/cancer-marker/cardiac-enzyme and FibroScan/proctoscopy service descriptions and the Friday assistance notice. The assistance notice is informational and does not impose a discount or create a patient record.
+
+Imported physician accounts receive missing prescription display fields, room references and the existing OPD Consultation department. Operator-entered values, passwords, inactive accounts and configured fees remain intact. Unknown weekdays do not create bookable schedules. The proposed foundation remains an informational note. The blank requisitions do not create patient orders. The existing 44 confirmed prices remain billable; 292 unconfirmed or absent prices remain inactive for review.

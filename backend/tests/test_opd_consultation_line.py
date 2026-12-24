@@ -48,3 +48,14 @@ def test_zero_fee_catalog_does_not_invent_consultation_or_followup_prices(db):
     BillingServiceManager(db).list_services(actor)
     assert consult_config(db, doctors[0]).unit_price == Decimal('0')
     assert consult_config(db, doctors[0], 'followup').unit_price == Decimal('0')
+
+
+def test_consultation_and_followup_billing_include_the_registered_doctor_room(db):
+    from app.models.doctor_room import DoctorRoom
+    actor, doctors, *_ = seed(db)
+    db.add(DoctorRoom(branch_id=actor.branch_id, code='ROOM-302', room_number='302'))
+    doctors[0].opd_prescription_header_chamber = 'Room 302'
+    db.flush()
+    BillingServiceManager(db).list_services(actor)
+    assert consult_config(db, doctors[0]).room_number == '302'
+    assert consult_config(db, doctors[0], 'followup').room_number == '302'

@@ -19,6 +19,7 @@ interface VisitingPhysician {
 interface HospitalDirectory {
   doctors: VisitingPhysician[];
   services: string[];
+  notices?: string[];
 }
 
 @Component({

@@ -27,6 +27,7 @@ from app.models.pharmacy import PharmacyDispense, PharmacyInvestigationSetting, 
 from app.models.inventory import InventoryItem
 from app.models.catering import CateringMealPlan
 from app.models.user import User
+from app.models.doctor_room import DoctorRoom
 from app.modules.audit.service import AuditService
 from app.modules.billing.repository import BillingRepository
 from app.modules.billing_links.repository import BillingLinksRepository
@@ -1860,12 +1861,16 @@ class BillingServiceManager:
         self.db.execute(text("SELECT pg_advisory_xact_lock(hashtext(:key))"), {"key": "billing-catalog:" + str(branch_id)})
         default_referral = self._get_settings_by_branch(branch_id).default_referral_percentage
 
+        room_lookup = {(room.branch_id, room.room_number.casefold()): room.room_number
+                       for room in self.db.scalars(select(DoctorRoom))}
         doctor_stmt = select(User).where(User.is_active.is_(True))
         if branch_id:
             doctor_stmt = doctor_stmt.where((User.branch_id == branch_id) | (User.branch_id.is_(None)))
         for doctor in self.db.scalars(doctor_stmt).all():
             if not any(role.is_doctor_role and role.is_active for role in doctor.roles):
                 continue
+            chamber = (doctor.opd_prescription_header_chamber or "").strip().casefold().removeprefix("room ")
+            doctor_room = room_lookup.get((doctor.branch_id, chamber))
             consult_source_id = uuid5(NAMESPACE_DNS, f"opd:{doctor.id}:consult")
             followup_source_id = uuid5(NAMESPACE_DNS, f"opd:{doctor.id}:followup")
             # Keep doctor-specific catalog identities even for a free consultation.
@@ -1879,7 +1884,7 @@ class BillingServiceManager:
                 service_code=f"OPD-CONS-{doctor.username.upper()}",
                 service_name=f"OPD Consultation · {doctor.full_name}",
                 unit_price=consult_fee,
-                room_number=None,
+                room_number=doctor_room,
                 instruction="OPD visit consultation fee",
                 default_referral=default_referral,
             )
@@ -1890,7 +1895,7 @@ class BillingServiceManager:
                 service_code=f"OPD-FOLLOWUP-{doctor.username.upper()}",
                 service_name=f"OPD Follow-up · {doctor.full_name}",
                 unit_price=followup_fee,
-                room_number=None,
+                room_number=doctor_room,
                 instruction="OPD follow-up visit fee",
                 default_referral=default_referral,
             )

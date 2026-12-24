@@ -22,6 +22,7 @@ from app.models.billing import BillingItemConfig, BillingSetting
 from app.models.branch import Branch
 from app.models.configuration import ConfigurationProfile
 from app.models.doctor_room import DoctorRoom
+from app.models.department import Department
 from app.models.pharmacy import PharmacyInvestigationSetting as Investigation
 from app.schemas.configuration import HospitalDirectory
 from app.schemas.pharmacy import PharmacyInvestigationSettingCreate
@@ -112,6 +113,61 @@ def sync_directory_doctors(db: Session, branch: Branch, directory: HospitalDirec
     links.payload = mapping
     db.flush()
     return created
+
+
+def supplement_photo_data(db: Session, branch: Branch, data_dir: Path = DATA):
+    """Apply additional photo details once, retaining operator edits on every retry."""
+    code = "SAVEON-PHOTOS-20261224"
+    if db.scalar(select(ConfigurationProfile.id).where(
+        ConfigurationProfile.branch_id == branch.id, ConfigurationProfile.code == code)):
+        return
+    source = HospitalDirectory.model_validate_json((data_dir / "saveon-directory.json").read_bytes())
+    directory = db.scalar(select(ConfigurationProfile).where(
+        ConfigurationProfile.branch_id == branch.id,
+        ConfigurationProfile.profile_type == "hospital_directory"))
+    payload = dict(directory.payload)
+    payload['services'] = list(dict.fromkeys([*payload.get('services', []), *source.services]))
+    for key in ('notices', 'unresolved_doctors', 'source_photos'):
+        payload.setdefault(key, source.model_dump(mode='json')[key])
+    directory.payload = payload
+    links = db.scalar(select(ConfigurationProfile).where(
+        ConfigurationProfile.branch_id == branch.id,
+        ConfigurationProfile.code == "SAVEON-DOCTOR-LINKS"))
+    department = db.scalar(select(Department).where(
+        Department.branch_id == branch.id, Department.code == "SAVEON-OPD"))
+    for physician in source.doctors:
+        identity = (links.payload if links else {}).get(physician.name.casefold())
+        doctor = db.get(User, UUID(identity)) if identity else None
+        if not doctor:
+            continue
+        # Only fill absent display metadata. Never replace fees, credentials or status.
+        fields = {
+            'opd_prescription_header_name': physician.name,
+            'opd_prescription_header_degrees': physician.qualifications,
+            'opd_prescription_header_specialty': physician.specialty,
+            'opd_prescription_header_workplace': physician.workplace,
+            'opd_prescription_header_phone': physician.phone,
+            'opd_prescription_header_chamber': f"Room {physician.room}" if physician.room else None,
+            'opd_prescription_header_address': branch.address,
+        }
+        for field, value in fields.items():
+            if value and not getattr(doctor, field):
+                setattr(doctor, field, value)
+        if department and not doctor.department_id:
+            doctor.department_id = department.id
+    with (data_dir / "saveon-investigations.csv").open(encoding='utf-8-sig', newline='') as file:
+        rows = list(csv.DictReader(file))
+    db.add(ConfigurationProfile(branch_id=branch.id, profile_type='photo_seed_review', code=code,
+        name='Save On source photo review and catalog provenance', payload={
+            'source_photos': source.source_photos,
+            'notices': source.notices,
+            'unresolved_doctors': source.unresolved_doctors,
+            'investigations': rows,
+            'priced_tests': sum(bool(row['fee_bdt']) for row in rows),
+            'pending_prices': sum(not row['fee_bdt'] for row in rows),
+            'note': 'Blank requisitions contain no patient records. Unclear names and prices require confirmation.',
+        }))
+    db.flush()
 
 
 def import_directory(db: Session, branch: Branch, data_dir: Path = DATA):
@@ -217,6 +273,7 @@ def main():
                 raise ValueError("Local site branding does not match Save On")
         branch = db.scalars(select(Branch).where(Branch.code == args.branch, Branch.is_active.is_(True))).one()
         counts = import_directory(db, branch)
+        supplement_photo_data(db, branch)
         if args.apply:
             db.commit()
         else:

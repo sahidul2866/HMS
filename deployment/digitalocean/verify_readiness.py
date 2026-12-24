@@ -77,7 +77,9 @@ def main():
         migration_config.set_main_option('script_location',str(ROOT/'backend/alembic'))
         heads=ScriptDirectory.from_config(migration_config).get_heads()
         assert len(heads)==1, 'Merge Alembic heads before releasing'
-        assert baseline=={'migration':heads[0],'users':1+len(profile.get('doctors',[])),'departments':len(profile['departments']),'patients':0,'invoices':0}, baseline
+        directory=json.loads((ROOT/'deployment/hospitals/saveon-directory.json').read_text())
+        expected_doctors=len(directory['doctors']) if profile.get('directory_import') == 'saveon-2026-12' else len(profile.get('doctors',[]))
+        assert baseline=={'migration':heads[0],'users':1+expected_doctors,'departments':len(profile['departments']),'patients':0,'invoices':0}, baseline
         summary['baseline']=baseline;summary['checks'].append('Empty PostgreSQL database migrated and production seed completed')
         role_check = "from app.core.database import engine; from sqlalchemy import text; from sqlalchemy.exc import DBAPIError; import pathlib; c=engine.connect(); assert c.scalar(text('select current_user'))=='saveon_app'; assert not c.scalar(text(\"select has_schema_privilege(current_user,'public','CREATE')\")); assert b'HMS_MIGRATION_DATABASE_URL=' not in pathlib.Path('/proc/1/environ').read_bytes(); print('Least-privilege application role and migration credential removal verified')"
         command(['docker','exec',PROJECT+'-api-1','python','-c',role_check],'containers.log')

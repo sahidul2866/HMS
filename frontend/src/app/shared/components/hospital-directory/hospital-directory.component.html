@@ -21,6 +21,8 @@
       }
     </div>
 
+    @for (notice of directory.notices ?? []; track notice) { <p class="hint">{{ notice }}</p> }
+
     <div class="lookup">
       <input type="search" aria-label="Search visiting doctors" placeholder="Search by name, specialty or room"
              [ngModel]="query" (ngModelChange)="search($event)" />
