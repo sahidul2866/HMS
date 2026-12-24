@@ -74,8 +74,8 @@ const http=require('node:http');
     assert(referralDoctors.some(doctor=>doctor.full_name===physician.name));
   }
   const consultationCharges = (await request('/billing/services')).filter(item=>item.service_code.startsWith('OPD-CONS-SAVEON_DR_'));
-  assert.equal(consultationCharges.length,2);
-  assert.deepEqual(consultationCharges.map(item=>Number(item.unit_price)).sort((a,b)=>a-b),[600,700]);
+  assert.equal(consultationCharges.length,17);
+  assert.deepEqual(consultationCharges.map(item=>Number(item.unit_price)).filter(price=>price>0).sort((a,b)=>a-b),[600,700]);
   evidence.checks.push('OPD and referral doctor accounts, room assignments, confirmed consultation and diagnostic prices and pending tests');
   const settingIds=[];
   for(const area of ['laboratory','radiology']){

@@ -67,9 +67,12 @@ def test_directory_creates_operational_doctors_and_linked_catalog(db):
 
     services = BillingServiceManager(db).list_services(actor)
     consultations = [s for s in services if s['source_module'] == 'opd' and s['service_code'].startswith('OPD-CONS-SAVEON_DR_')]
-    assert len(consultations) == 2
-    assert {s['unit_price'] for s in consultations} == {Decimal('600'), Decimal('700')}
-    assert not any(s['service_code'].startswith('OPD-FOLLOWUP-SAVEON_DR_') for s in services)
+    assert len(consultations) == 17
+    assert sorted(s['unit_price'] for s in consultations if s['unit_price'] > 0) == [Decimal('600'), Decimal('700')]
+    assert sum(s['unit_price'] == 0 for s in consultations) == 15
+    followups = [s for s in services if s['service_code'].startswith('OPD-FOLLOWUP-SAVEON_DR_')]
+    assert len(followups) == 17
+    assert all(s['unit_price'] == 0 for s in followups)
     catalog = billable()
     assert len(catalog) == 44
     assert catalog["SO-LAB-HBA1C"]["unit_price"] == Decimal("1000")

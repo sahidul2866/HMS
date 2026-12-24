@@ -38,3 +38,13 @@ def test_zero_fee_doctor_is_not_billed_as_an_unrelated_free_item(db):
     line = consultation_line(db, actor, current)
     assert line.billing_service_id == consult_config(db, doctors[0]).id
     assert "Stray" not in (line.billing_service_name or "")
+
+
+def test_zero_fee_catalog_does_not_invent_consultation_or_followup_prices(db):
+    actor, doctors, *_ = seed(db)
+    doctors[0].opd_consultation_fee = Decimal('0')
+    doctors[0].opd_follow_up_fee = Decimal('0')
+    db.flush()
+    BillingServiceManager(db).list_services(actor)
+    assert consult_config(db, doctors[0]).unit_price == Decimal('0')
+    assert consult_config(db, doctors[0], 'followup').unit_price == Decimal('0')
