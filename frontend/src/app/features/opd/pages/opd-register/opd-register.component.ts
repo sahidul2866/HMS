@@ -1,3 +1,4 @@
+import { DoctorLabelPipe } from '../../../../shared/pipes/doctor-label.pipe';
 import { PatientIntakeComponent } from '../../../patients/components/patient-intake/patient-intake.component';
 import { CommonModule } from '@angular/common';
 import { Component, ViewChild, inject, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
@@ -22,7 +23,7 @@ type PatientSearchContext = 'lookup' | 'phone' | 'email' | null;
 @Component({
   selector: 'app-opd-register',
   standalone: true,
-  imports: [PatientIntakeComponent, CommonModule, FormsModule, ReactiveFormsModule, PatientContextPanelComponent],
+  imports: [DoctorLabelPipe, PatientIntakeComponent, CommonModule, FormsModule, ReactiveFormsModule, PatientContextPanelComponent],
   templateUrl: './opd-register.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./opd-register.component.scss'],

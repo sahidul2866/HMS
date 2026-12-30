@@ -12,7 +12,13 @@ from app.models.billing import BillingInvoice, BillingPayment
 
 
 def fingerprint(payload):
-    return hashlib.sha256(payload.model_dump_json(exclude={"request_id"}).encode()).hexdigest()
+    exclude = {"request_id": True}
+    # Retrying a pre-priority invoice must produce the original request hash.
+    normal = {i: {"priority"} for i, line in enumerate(getattr(payload, "items", []))
+              if getattr(line, "priority", None) == "normal"}
+    if normal:
+        exclude["items"] = normal
+    return hashlib.sha256(payload.model_dump_json(exclude=exclude).encode()).hexdigest()
 
 
 def lock_request(db, key):

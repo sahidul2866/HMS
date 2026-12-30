@@ -267,6 +267,52 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+.test-priority {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .4rem .8rem;
+  margin-top: .35rem;
+  color: #37526a;
+  font-size: .85rem;
+
+  label { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; font-weight: 650; }
+  select { width: auto; max-width: 100%; min-height: 2.3rem; padding: .4rem 1.6rem .4rem .6rem; }
+  &[data-priority="urgent"] select { border-color: #bc7011; color: #8c4d03; background-color: #fffaee; }
+  &[data-priority="stat"] select { border-color: #c13741; color: #a5182e; background-color: #fff3f4; }
+}
+
+.referrer-choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  overflow-wrap: anywhere;
+}
+
+.referrer-results {
+  max-height: 15rem;
+  overflow: auto;
+  border: 1px solid #d6e2e8;
+  border-radius: .65rem;
+
+  button {
+    display: grid;
+    gap: .2rem;
+    width: 100%;
+    text-align: left;
+    padding: .65rem .8rem;
+    border: 0;
+    border-bottom: 1px solid #e2ebef;
+    background: white;
+    color: inherit;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+
+    &:hover, &:focus-visible { background: #e7f5f5; }
+  }
+}
+
 .patient-address,
 .note-field {
   grid-column: 1 / -1;

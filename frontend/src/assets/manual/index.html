@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Save On Health Care · HMS user manual</title>
+  <link rel="stylesheet" href="guide.css">
+  <script src="chapters.js" defer></script>
+  <script src="guide.js" defer></script>
+</head>
+<body>
+  <header>
+    <a href="#COMMON" class="identity">
+      <svg aria-hidden="true" width="39" height="39" viewBox="0 0 40 40"><rect width="40" height="40" fill="#0d7568" rx="11"/><path fill="#fff" d="M16 8h8v8h8v8h-8v8h-8v-8H8v-8h8z"/><circle cx="32" cy="8" r="4" fill="#efb853"/></svg>
+      <span>Save On Health Care<small id="subtitle"></small></span>
+    </a>
+    <nav>
+      <button id="browse" aria-controls="directory" aria-expanded="false"></button>
+      <div class="switch"><button id="en" lang="en">English</button><button id="bn" lang="bn">বাংলা</button></div>
+      <button id="print"></button>
+    </nav>
+  </header>
+  <div class="layout">
+    <aside id="directory">
+      <div class="search-box">
+        <input id="search" type="search" autocomplete="off">
+        <div id="stats" role="status"></div>
+      </div>
+      <nav id="index"></nav>
+    </aside>
+    <main id="reading" tabindex="-1"></main>
+  </div>
+  <dialog id="zoom">
+    <div class="toolbar"><strong></strong><button id="close"></button></div>
+    <div class="picture"><img alt=""></div>
+  </dialog>
+  <dialog id="printing">
+    <h2></h2>
+    <div class="options"><button id="printone"></button><button id="printrole"></button><button id="printall"></button><button id="cancel"></button></div>
+  </dialog>
+  <noscript>Enable JavaScript to browse this manual. নির্দেশিকা পড়তে জাভাস্ক্রিপ্ট চালু করুন।</noscript>
+</body>
+</html>

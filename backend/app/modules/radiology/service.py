@@ -531,6 +531,8 @@ class RadiologyService:
             release_allowed = self._report_release_allowed([source.id for source in order.source_visit_orders])
         return ClinicalInvestigationWorkItemRead(
             order_id=order.id,
+            priority=order.priority,
+            tentative_report_at=order.report_due_at,
             admission_id=order.admission_id,
             visit_id=visit.id if visit else order.visit_id,
             visit_number=visit.visit_number if visit else (admission.admission_number if admission else ""),

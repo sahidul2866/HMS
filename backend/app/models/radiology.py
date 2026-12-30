@@ -22,6 +22,7 @@ class RadiologyOrder(Base, BaseModelMixin):
     body_part: Mapped[str | None] = mapped_column(String(120))
     status: Mapped[str] = mapped_column(String(30), nullable=False, default="pending")
     priority: Mapped[str] = mapped_column(String(20), nullable=False, default="routine")
+    report_due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     scheduled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     performed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     performed_by_user_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True), ForeignKey("users.id"))

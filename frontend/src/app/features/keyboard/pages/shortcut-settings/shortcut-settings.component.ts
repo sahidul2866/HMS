@@ -21,6 +21,13 @@ export class ShortcutSettingsComponent {
   private readonly roleExperience = inject(RoleExperienceService);
   private readonly session = inject(SessionService);
 
+  get guideRole(): string {
+    const roles = this.roleExperience.roleCodes();
+    if (roles.includes('SAVEON_VISITING_DOCTOR')) return 'SAVEON_VISITING_DOCTOR';
+    const primary = this.roleExperience.primaryExperience().code;
+    return roles.includes(primary) ? primary : roles[0] || 'COMMON';
+  }
+
   get roleTitle(): string {
     return `${this.roleExperience.primaryExperience().label} User Manual`;
   }

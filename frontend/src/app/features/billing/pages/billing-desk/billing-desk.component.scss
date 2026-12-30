@@ -255,6 +255,21 @@
   gap: 0.6rem;
 }
 
+.invoice-preview-modal:has(.paper-controls) {
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+
+.paper-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: end;
+
+  label { display: grid; gap: 3px; font-size: 12px; font-weight: 600; }
+  input, select { min-height: 34px; max-width: 100%; }
+  small { flex-basis: 100%; color: var(--text-muted); }
+}
+
 .billing-detail-modal {
   width: min(1220px, 100%);
   max-height: min(92vh, 980px);

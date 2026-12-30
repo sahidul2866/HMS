@@ -73,6 +73,7 @@
         <input type="text" [(ngModel)]="queueSearch" (ngModelChange)="onQueueSearchChange()" [ngModelOptions]="{ standalone: true }" placeholder="Search visit, patient, doctor, test, diagnosis" />
         <div class="sort-controls">
           <select [(ngModel)]="sortField" [ngModelOptions]="{ standalone: true }" aria-label="Sort laboratory queue">
+            <option value="priority">Priority</option>
             <option value="visit_date">Date</option>
             <option value="patient_name">Patient</option>
             <option value="item_name">Test</option>
@@ -105,6 +106,7 @@
                 </div>
               </div>
               <div class="pill-row">
+                <app-diagnostic-priority [item]="item" />
                 <span class="pill">{{ item.status }}</span>
                 <span class="pill">{{ item.visit_date | date:'mediumDate' }}</span>
                 <span class="pill">{{ item.consulting_doctor_name }}</span>

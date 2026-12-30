@@ -7,6 +7,7 @@ import { Router } from '@angular/router';
 import { User } from '../../../../core/models/auth.models';
 import { DoctorDirectoryService } from '../../../../core/services/doctor-directory.service';
 import { NotificationService } from '../../../../core/services/notification.service';
+import { doctorLabel, DoctorLabelPipe } from '../../../../shared/pipes/doctor-label.pipe';
 import { Patient, PatientLookupResult } from '../../../patients/models/patient.models';
 import { PatientService } from '../../../patients/services/patient.service';
 import { ERService } from '../../services/er.service';
@@ -14,7 +15,7 @@ import { ERService } from '../../services/er.service';
 @Component({
   selector: 'app-er-register',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [CommonModule, ReactiveFormsModule, DoctorLabelPipe],
   template: `
     <section class="er-register">
       <header class="page-header">
@@ -80,10 +81,10 @@ import { ERService } from '../../services/er.service';
         <div class="field-grid">
           <label>
             Preferred Doctor
-            <input type="text" [value]="doctorLookup" placeholder="Search doctor by name, email, specialty" (input)="searchDoctor($any($event.target).value)" />
+            <input type="text" [value]="doctorLookup" placeholder="Search doctor by name, degree or specialty" (input)="searchDoctor($any($event.target).value)" />
             <ul class="lookup-list" *ngIf="doctorLookup && filteredDoctors.length">
               <li *ngFor="let doctor of filteredDoctors" (click)="applyDoctor(doctor)">
-                {{ doctor.full_name }} <span>{{ doctor.email }}</span>
+                {{ doctor | doctorLabel }}
               </li>
             </ul>
           </label>
@@ -236,7 +237,7 @@ export class ERRegisterComponent {
 
   applyDoctor(doctor: User): void {
     this.form.patchValue({ preferred_doctor_user_id: doctor.id });
-    this.doctorLookup = [doctor.full_name, doctor.email].filter(Boolean).join(' - ');
+    this.doctorLookup = doctorLabel(doctor);
   }
 
   applyNurse(nurse: User): void {
@@ -296,6 +297,7 @@ export class ERRegisterComponent {
         user.full_name,
         user.email,
         user.username,
+        user.opd_prescription_header_degrees,
         user.opd_prescription_header_specialty,
         user.opd_prescription_header_workplace,
       ]

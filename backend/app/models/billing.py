@@ -36,6 +36,11 @@ class BillingItemConfig(Base, BaseModelMixin):
     service_code: Mapped[str] = mapped_column(String(80), nullable=False)
     service_name: Mapped[str] = mapped_column(String(180), nullable=False)
     unit_price: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False, default=0)
+    urgent_price: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
+    stat_price: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
+    normal_hours: Mapped[int | None]
+    urgent_hours: Mapped[int | None]
+    stat_hours: Mapped[int | None]
     room_number: Mapped[str | None] = mapped_column(String(60))
     doctor_share_percentage: Mapped[Decimal] = mapped_column(Numeric(5, 2), nullable=False, default=0)
     max_discount_percentage: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
@@ -144,6 +149,9 @@ class BillingInvoice(Base, BaseModelMixin):
 class BillingInvoiceItem(Base, BaseModelMixin):
     financial_snapshot: Mapped[dict | None] = mapped_column(JSON)
     __tablename__ = "billing_invoice_items"
+    priority: Mapped[str | None] = mapped_column(String(12))
+    delivery_hours: Mapped[int | None]
+    report_due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     invoice_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), ForeignKey("billing_invoices.id"), nullable=False)
     bed_charge_date: Mapped[date | None] = mapped_column(Date())

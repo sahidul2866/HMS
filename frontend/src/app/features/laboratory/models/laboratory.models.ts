@@ -1,4 +1,6 @@
 export interface InvestigationWorkItem {
+  priority?: string;
+  tentative_report_at?: string | null;
   order_id: string;
   admission_id?: string | null;
   visit_id: string | null;

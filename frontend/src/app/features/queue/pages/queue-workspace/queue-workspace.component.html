@@ -36,7 +36,7 @@
     <label *ngIf="selectedScope === 'opd'">Doctor
       <select [(ngModel)]="selectedDoctorId" (ngModelChange)="onDoctorChanged()">
         <option value="">Select doctor</option>
-        <option *ngFor="let doctor of doctors" [value]="doctor.id">{{ doctor.full_name }}</option>
+        <option *ngFor="let doctor of doctors" [value]="doctor.id">{{ doctor | doctorLabel }}</option>
       </select>
     </label>
     <label>Status
@@ -126,7 +126,7 @@
         <input [(ngModel)]="counterDraft.room_number" placeholder="Room/counter no" />
         <select [(ngModel)]="counterDraft.doctor_user_id" *ngIf="counterDraft.module === 'opd'">
           <option value="">Assign doctor</option>
-          <option *ngFor="let doctor of doctors" [value]="doctor.id">{{ doctor.full_name }}</option>
+          <option *ngFor="let doctor of doctors" [value]="doctor.id">{{ doctor | doctorLabel }}</option>
         </select>
         <label><input type="checkbox" [(ngModel)]="counterDraft.audio_enabled" /> Audio</label>
         <label><input type="checkbox" [(ngModel)]="counterDraft.display_enabled" /> Display</label>

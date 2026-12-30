@@ -1,3 +1,4 @@
+import { DoctorLabelPipe } from '../../../../shared/pipes/doctor-label.pipe';
 import { SplitPaymentComponent } from '../../components/split-payment.component';
 import { PatientIntakeComponent } from '../../../patients/components/patient-intake/patient-intake.component';
 import { CommonModule } from '@angular/common';
@@ -5,7 +6,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, ViewChild, inject } fro
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Subscription, debounceTime, distinctUntilChanged } from 'rxjs';
+import { Subscription, catchError, debounceTime, distinctUntilChanged, of, startWith, switchMap, timer } from 'rxjs';
 
 import { User } from '../../../../core/models/auth.models';
 import { PERMISSIONS } from '../../../../core/constants/permissions';
@@ -22,7 +23,7 @@ import { OPDVisit } from '../../../opd/models/opd.models';
 import { OPDService } from '../../../opd/services/opd.service';
 import { CreatePatientPayload, Patient, PatientLookupResult } from '../../../patients/models/patient.models';
 import { PatientService } from '../../../patients/services/patient.service';
-import { PharmacyInvestigationSetting, PharmacyMedicine } from '../../../pharmacy/models/pharmacy.models';
+import { PharmacyMedicine } from '../../../pharmacy/models/pharmacy.models';
 import { PharmacyService } from '../../../pharmacy/services/pharmacy.service';
 import {
   BillingDraft,
@@ -34,13 +35,24 @@ import {
   BillingSettings,
   BillingService,
   CreateBillingInvoicePayload,
+  ReferredDoctor,
+  TestPriority,
 } from '../../models/billing.models';
 import { BillingServiceApi } from '../../services/billing.service';
 
 type PatientSearchContext = 'lookup' | 'phone' | 'email' | null;
 type BillingCatalogType = 'billing_service' | 'medicine' | 'investigation_setting';
 
+interface TestRate {
+  priority: TestPriority;
+  label: string;
+  price: string;
+  hours?: number | null;
+}
+
 interface BillingCatalogOption {
+  rates?: TestRate[];
+  selectedRate?: TestRate;
   key: string;
   type: BillingCatalogType;
   id: string;
@@ -60,7 +72,7 @@ interface BillingCatalogOption {
 @Component({
   selector: 'app-billing-create',
   standalone: true,
-  imports: [SplitPaymentComponent, PatientIntakeComponent, CommonModule, ReactiveFormsModule, PatientContextPanelComponent],
+  imports: [DoctorLabelPipe, SplitPaymentComponent, PatientIntakeComponent, CommonModule, ReactiveFormsModule, PatientContextPanelComponent],
   templateUrl: './billing-create.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./billing-create.component.scss'],
@@ -90,8 +102,11 @@ export class BillingCreateComponent {
   patientSearchResults: PatientLookupResult[] = [];
   billingServices: BillingService[] = [];
   medicines: PharmacyMedicine[] = [];
-  investigationSettings: PharmacyInvestigationSetting[] = [];
   internalReferralDoctors: User[] = [];
+  readonly referralSearch = this.fb.nonNullable.control('');
+  referralMatches: ReferredDoctor[] = [];
+  selectedReferrer: ReferredDoctor | null = null;
+  referralHint = '';
   billingStep:'patient'|'items'|'payment'='patient';
   changeBillingStep(step:'patient'|'items'|'payment'):void {
     const patient=this.form.getRawValue();
@@ -141,6 +156,7 @@ export class BillingCreateComponent {
     billing_type_id: [''],
     discount_reason: [''],
     internal_referral_user_id: [''],
+    referred_doctor_id: [''],
     discount_percentage: [0, [Validators.min(0), Validators.max(100)]],
     discount_amount: [0, [Validators.min(0)]],
     payment_amount: [0, [Validators.min(0)]],
@@ -155,6 +171,7 @@ export class BillingCreateComponent {
   constructor() {
     this.billingService.listTypes().subscribe(types => this.billingTypes = types);
     this.restoreState();
+    this.bindReferralSearch();
     if (!this.items.length) {
       this.addItem();
     }
@@ -219,7 +236,12 @@ export class BillingCreateComponent {
     return this.getInvoiceItemsPayload().length;
   }
 
+  get referralPending(): boolean {
+    return !!this.referralSearch.value.trim() || (!!this.form.controls.referred_doctor_id.value && !this.selectedReferrer);
+  }
+
   get readyToPost(): boolean {
+    if (this.referralPending) return false;
     return !this.prescriptionReviewError && !!this.selectedPatientName && this.selectedPatientName !== 'Pending' && this.selectedItemCount > 0 && !this.getDiscountLimitViolation() && !this.getPaymentLimitViolation();
   }
 
@@ -334,6 +356,7 @@ export class BillingCreateComponent {
       this.fb.group({
         billing_service_id: [''],
         catalog_search: [''],
+        priority: ['normal'],
         source_item_type: ['billing_service'],
         source_item_id: [''],
         quantity: [1, [Validators.required, Validators.min(0.01)]],
@@ -373,7 +396,7 @@ export class BillingCreateComponent {
 
   loadServices(): void {
     this.billingService.listServices().subscribe((services) => {
-      this.billingServices = services;
+      this.setCatalog(services);
       this.normalizeItemNames();
       if (this.sourceVisit) {
         this.applyVisitServiceSuggestion(this.sourceVisit);
@@ -396,20 +419,6 @@ export class BillingCreateComponent {
       });
     } else {
       this.medicines = [];
-    }
-    if (this.canBillInvestigations) {
-      this.pharmacyService.listInvestigationSettings({ page: 1, page_size: 500, is_active: 'true' }).subscribe({
-        next: (response) => {
-          this.investigationSettings = response.items;
-          this.normalizeItemNames();
-          this.recalculatePreview();
-        },
-        error: () => {
-          this.investigationSettings = [];
-        },
-      });
-    } else {
-      this.investigationSettings = [];
     }
   }
 
@@ -507,7 +516,7 @@ export class BillingCreateComponent {
   loadDoctors(): void {
     this.doctorDirectoryService.listDoctors(true).subscribe((doctors) => {
       this.internalReferralDoctors = doctors;
-      if (this.sourceVisit?.consulting_doctor_user_id) {
+      if (!this.form.controls.referred_doctor_id.value && this.sourceVisit?.consulting_doctor_user_id) {
         const referralDoctor = doctors.find((item) => item.id === this.sourceVisit?.consulting_doctor_user_id);
         if (referralDoctor) {
           this.form.patchValue({ internal_referral_user_id: referralDoctor.id });
@@ -591,23 +600,55 @@ export class BillingCreateComponent {
     this.recalculatePreview();
   }
 
+  // Billing services already include all synced tests, with the source IDs
+  // needed to order them. Keep one choice per code, even for large catalogues.
+  private serviceOptions: BillingCatalogOption[] = [];
+  private readonly serviceById = new Map<string, BillingCatalogOption>();
+  private readonly testById = new Map<string, BillingCatalogOption>();
+
+  private setCatalog(services: BillingService[]): void {
+    this.billingServices = services.filter(service => service.is_active);
+    this.serviceById.clear();
+    this.testById.clear();
+    const canBillTests = this.canBillInvestigations;
+    const canBillServices = this.canBillServices;
+    this.serviceOptions = [];
+    for (const service of this.billingServices) {
+      const area = service.source_module;
+      const clinical = area === 'laboratory' || area === 'radiology';
+      if (clinical ? !canBillTests : !canBillServices) continue;
+      const type = clinical && service.source_entity_id ? 'investigation_setting' : 'billing_service';
+      const id = type === 'investigation_setting' ? service.source_entity_id! : service.id;
+      const option: BillingCatalogOption = {
+        key: `${type}:${id}`, id, type,
+        name: service.name,
+        code: service.service_code,
+        group: area === 'radiology' ? 'Radiology' : area === 'laboratory' ? 'Laboratory' : 'Billing Service',
+        module: clinical ? area : 'billing',
+        customService: area === 'custom',
+        unitPrice: service.unit_price,
+        doctorSharePercentage: service.doctor_share_percentage,
+        maxDiscountPercentage: service.max_discount_percentage ?? null,
+        maxDiscountAmount: service.max_discount_amount ?? null,
+        roomNumber: service.room_number ?? null,
+        meta: [service.description || 'Service catalog', service.room_number ? `Room ${service.room_number}` : null].filter(Boolean).join(' · '),
+      };
+      this.serviceOptions.push(option);
+      if (clinical) {
+        option.rates = [{priority: 'normal', label: 'Normal', price: service.unit_price, hours: service.normal_hours}];
+        if (service.urgent_price && Number(service.urgent_price) > 0) {
+          option.rates.push({priority: 'urgent', label: 'Urgent', price: service.urgent_price, hours: service.urgent_hours});
+        }
+        if (service.stat_price && Number(service.stat_price) > 0) {
+          option.rates.push({priority: 'stat', label: 'STAT', price: service.stat_price, hours: service.stat_hours});
+        }
+        this.testById.set(id, option);
+      }
+      this.serviceById.set(service.id, option);
+    }
+  }
+
   get billingCatalogOptions(): BillingCatalogOption[] {
-    const serviceOptions = this.canBillServices ? this.billingServices.map((service) => ({
-      key: `billing_service:${service.id}`,
-      type: 'billing_service' as const,
-      id: service.id,
-      name: service.name,
-      code: service.service_code,
-      group: 'Billing Service',
-      module: 'billing',
-      customService: service.is_active && service.source_module === 'custom',
-      unitPrice: service.unit_price,
-      doctorSharePercentage: service.doctor_share_percentage,
-      maxDiscountPercentage: service.max_discount_percentage ?? null,
-      maxDiscountAmount: service.max_discount_amount ?? null,
-      roomNumber: service.room_number ?? null,
-      meta: [service.description || 'Service catalog', service.room_number ? `Room ${service.room_number}` : null].filter(Boolean).join(' · '),
-    })) : [];
     const medicineOptions = this.canBillMedicines ? this.medicines.map((medicine) => ({
       key: `medicine:${medicine.id}`,
       type: 'medicine' as const,
@@ -623,22 +664,7 @@ export class BillingCreateComponent {
       roomNumber: null,
       meta: [medicine.generic_name, medicine.company_name, `Stock ${medicine.stock_quantity}`].filter(Boolean).join(' · '),
     })) : [];
-    const investigationOptions = this.canBillInvestigations ? this.investigationSettings.map((setting) => ({
-      key: `investigation_setting:${setting.id}`,
-      type: 'investigation_setting' as const,
-      id: setting.id,
-      name: setting.test_name,
-      code: setting.code,
-      group: setting.service_area === 'radiology' ? 'Radiology' : 'Laboratory',
-      module: setting.service_area,
-      unitPrice: setting.fee,
-      doctorSharePercentage: this.billingSettings?.default_referral_percentage ?? '0',
-      maxDiscountPercentage: this.billingSettings?.max_item_discount_percentage ?? '100',
-      maxDiscountAmount: this.billingSettings?.max_item_discount_amount ?? null,
-      roomNumber: setting.room_number ?? null,
-      meta: [setting.category_name, setting.room_number ? `Room ${setting.room_number}` : null].filter(Boolean).join(' · '),
-    })) : [];
-    return [...serviceOptions, ...medicineOptions, ...investigationOptions];
+    return [...this.serviceOptions, ...medicineOptions];
   }
 
   filteredCatalogOptions(index: number): BillingCatalogOption[] {
@@ -674,6 +700,7 @@ export class BillingCreateComponent {
     }
     item.patchValue({
       catalog_search: option.name,
+      priority: 'normal',
       billing_service_id: option.type === 'billing_service' ? option.id : '',
       source_item_type: option.type,
       source_item_id: option.id,
@@ -697,6 +724,7 @@ export class BillingCreateComponent {
     const original = this.prescriptionLine(index);
     this.items.at(index).patchValue({
       billing_service_id: '', source_item_id: '', source_label: original?.source_label || '',
+      priority: 'normal',
     }, {emitEvent: false});
     this.activeItemSearchIndex = index;
     this.catalogActive = 0;
@@ -732,11 +760,54 @@ export class BillingCreateComponent {
     return value === null || value === undefined || value === '' ? null : Number(value);
   }
 
+  private bindReferralSearch(): void {
+    const control = this.form.controls.referred_doctor_id;
+    control.valueChanges.pipe(
+      startWith(control.value), distinctUntilChanged(),
+      switchMap(id => {
+        this.referralSearch.reset();
+        if (id && id === this.selectedReferrer?.id) return of([this.selectedReferrer]);
+        this.selectedReferrer = null;
+        return id ? this.billingService.findReferrers({ referrer_id: id }).pipe(catchError(() => of([]))) : of([]);
+      }),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe(rows => {
+      this.selectedReferrer = rows[0] ?? null;
+      if (control.value && !this.selectedReferrer) {
+        control.setValue('');
+        this.notificationService.warning('Could not verify the referral. Please select it again.');
+      }
+    });
+    this.referralSearch.valueChanges.pipe(
+      switchMap(value => {
+        const q = value.trim();
+        this.referralMatches = [];
+        this.referralHint = q.length === 1 ? 'Type at least 2 characters.' : '';
+        if (q.length < 2) return of([]);
+        this.referralHint = 'Searching…';
+        return timer(250).pipe(
+          switchMap(() => this.billingService.findReferrers({ q })),
+          catchError(() => of(null)),
+        );
+      }),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe(rows => {
+      this.referralMatches = rows ?? [];
+      if (this.referralSearch.value.trim().length >= 2) {
+        this.referralHint = rows === null ? 'Search failed. Please try again.' :
+          !rows.length ? 'No matching referrals.' : rows.length === 25 ? 'Showing 25 matches. Type more to narrow the list.' : '';
+      }
+    });
+  }
+
+  chooseReferrer(doctor: ReferredDoctor | null): void {
+    this.selectedReferrer = doctor;
+    this.form.patchValue({ internal_referral_user_id: '', referred_doctor_id: doctor?.id ?? '' });
+  }
+
   onInternalReferralChanged(): void {
-    const userId = this.form.getRawValue().internal_referral_user_id;
-    if (!this.internalReferralDoctors.find((item) => item.id === userId)) {
-      this.form.patchValue({ internal_referral_user_id: '' });
-    }
+    this.form.controls.referred_doctor_id.setValue('');
+    this.referralSearch.reset();
   }
 
   recalculatePreview(): void {
@@ -821,6 +892,7 @@ export class BillingCreateComponent {
     this.prefillMessage = '';
     this.selectedPatient = null;
     this.patientLookupControl.setValue('', { emitEvent: false });
+    this.referralSearch.reset();
     this.form.reset({
       patient_id: '',
       first_name: '',
@@ -833,6 +905,7 @@ export class BillingCreateComponent {
       billing_type_id: '',
       discount_reason: '',
       internal_referral_user_id: '',
+      referred_doctor_id: '',
       discount_percentage: 0,
       discount_amount: 0,
       payment_amount: 0,
@@ -851,6 +924,10 @@ export class BillingCreateComponent {
   }
 
   submit(): void {
+    if (this.referralPending) {
+      this.notificationService.warning('Select a referral from the results or clear the search.');
+      return;
+    }
     this.submitted = true;
     if (this.prescriptionReviewError) {
       this.notificationService.warning(this.prescriptionReviewError);
@@ -903,6 +980,7 @@ export class BillingCreateComponent {
         source_module: this.draft?.source_module || (this.sourceVisit ? 'opd' : this.sourceAdmission ? 'ipd' : null),
         billing_stage: this.draft?.billing_stage || (this.sourceVisit ? 'opd' : this.sourceAdmission ? 'ipd_interim' : null),
         internal_referral_user_id: value.internal_referral_user_id || null,
+        referred_doctor_id: value.referred_doctor_id || null,
         discount_percentage: this.discountModes.get(this.form)==="amount" ? 0 : Number(value.discount_percentage ?? 0),
         discount_amount: this.discountModes.get(this.form)==="amount" ? Number(value.discount_amount||0) : null,
         note: value.note || null,
@@ -934,7 +1012,11 @@ export class BillingCreateComponent {
               return;
             }
             void this.router.navigate([hasDue ? '/billing/due-payments' : '/billing/list'], {
-              queryParams: { invoiceId: postedInvoice.id, confirmSerial: '1', printInvoice: appointmentBilling ? null : '1' },
+              queryParams: {
+                invoiceId: postedInvoice.id,
+                confirmSerial: appointmentBilling || postedInvoice.billing_stage === 'opd' ? '1' : null,
+                printInvoice: appointmentBilling ? null : '1',
+              },
             });
           };
 
@@ -1089,6 +1171,7 @@ export class BillingCreateComponent {
 
   private getInvoiceItemsPayload(keepUnmatched = false): BillingInvoiceItemPayload[] {
     const rawItems = this.items.getRawValue() as {
+      priority?: TestPriority;
       billing_service_id?: string;
       source_item_type?: BillingCatalogType;
       source_item_id?: string;
@@ -1112,6 +1195,7 @@ export class BillingCreateComponent {
       .filter((item) => (keepUnmatched && item.source_opd_visit_order_id) || ((item.billing_service_id || item.source_item_id) && Number(item.quantity) > 0))
       .map((item) => ({
         billing_service_id: item.billing_service_id || null,
+        priority: item.priority ?? 'normal',
         quantity: Number(item.quantity),
         discount_percentage: item.discountMode==="amount" ? 0 : Number(item.discount_percentage ?? 0),
         discount_amount: item.discountMode==="amount" ? Number(item.discount_amount||0) : null,
@@ -1132,6 +1216,13 @@ export class BillingCreateComponent {
     const sourceType = item.get('source_item_type')?.value as BillingCatalogType | null;
     const sourceId = item.get('source_item_id')?.value || item.get('billing_service_id')?.value;
     if (!sourceId || !sourceType) return null;
+    const linked = sourceType === 'billing_service' ? this.serviceById.get(sourceId) :
+      sourceType === 'investigation_setting' ? this.testById.get(sourceId) : undefined;
+    if (linked?.rates && !item.get('carry_forward_item_id')?.value) {
+      const priority = item.get('priority')?.value || 'normal';
+      const rate = linked.rates.find(r => r.priority === priority);
+      if (rate) return { ...linked, unitPrice: rate.price, selectedRate: rate };
+    }
     // A prescribed item can be outside the first page of the searchable catalog.
     const original = this.prescriptionLine(index);
     if (original && (original.source_item_id || original.billing_service_id) === sourceId &&
@@ -1145,6 +1236,7 @@ export class BillingCreateComponent {
         meta: original.source_label,
       };
     }
+    if (sourceType === 'billing_service') return this.serviceById.get(sourceId) ?? null;
     return this.billingCatalogOptions.find((option) => option.type === sourceType && option.id === sourceId) ?? null;
   }
 
@@ -1243,6 +1335,7 @@ export class BillingCreateComponent {
       billing_type_id?: string;
       discount_reason?: string;
       internal_referral_user_id?: string;
+      referred_doctor_id?: string;
       discount_percentage?: number;
       discount_amount?: number;
       payment_amount?: number;
@@ -1273,7 +1366,8 @@ export class BillingCreateComponent {
       address: state.address ?? '',
       billing_type_id: state.billing_type_id ?? '',
       discount_reason: state.discount_reason ?? '',
-      internal_referral_user_id: state.internal_referral_user_id ?? '',
+      internal_referral_user_id: state.referred_doctor_id ? '' : state.internal_referral_user_id ?? '',
+      referred_doctor_id: state.referred_doctor_id ?? '',
       discount_percentage: state.discount_percentage ?? 0,
       discount_amount: state.discount_amount ?? 0,
       payment_amount: state.payment_amount ?? 0,
@@ -1288,6 +1382,7 @@ export class BillingCreateComponent {
           this.fb.group({
             billing_service_id: [item.billing_service_id || ''],
             catalog_search: [item.source_label || ''],
+            priority: [item.priority ?? 'normal'],
             source_item_type: [item.source_item_type || 'billing_service'],
             source_item_id: [item.source_item_id || item.billing_service_id || ''],
             quantity: [item.quantity, [Validators.required, Validators.min(0.01)]],
@@ -1321,6 +1416,7 @@ export class BillingCreateComponent {
       billing_type_id: value.billing_type_id ?? '',
       discount_reason: value.discount_reason ?? '',
       internal_referral_user_id: value.internal_referral_user_id ?? '',
+      referred_doctor_id: value.referred_doctor_id ?? '',
       discount_percentage: Number(value.discount_percentage ?? 0),
       discount_amount: Number(value.discount_amount ?? 0),
       payment_amount: Number(value.payment_amount ?? 0),
@@ -1334,6 +1430,7 @@ export class BillingCreateComponent {
 
   private clearDraftKeepContext(): void {
     const value = this.form.getRawValue();
+    this.referralSearch.reset();
     this.form.reset({
       patient_id: value.patient_id ?? '',
       first_name: value.first_name ?? '',
@@ -1344,6 +1441,7 @@ export class BillingCreateComponent {
       date_of_birth: value.date_of_birth ?? '',
       address: value.address ?? '',
       internal_referral_user_id: '',
+      referred_doctor_id: '',
       discount_percentage: 0,
       payment_amount: 0,
       payment_method: 'cash',
@@ -1571,6 +1669,7 @@ export class BillingCreateComponent {
           billing_service_id: [matchedService.id],
           catalog_search: [`Billing Service - ${matchedService.name}`],
           source_item_type: ['billing_service'],
+          priority: ['normal'],
           source_item_id: [matchedService.id],
           quantity: [1, [Validators.required, Validators.min(0.01)]],
           discount_percentage: [0, [Validators.min(0), Validators.max(100)]],
@@ -1595,6 +1694,7 @@ export class BillingCreateComponent {
         this.fb.group({
           billing_service_id: [item.billing_service_id || ''],
           catalog_search: [item.billing_service_name || item.source_label || ''],
+          priority: ['normal'],
           source_item_type: [item.source_item_type || 'billing_service'],
           source_item_id: [item.source_item_id || item.billing_service_id || ''],
           quantity: [Number(item.quantity), [Validators.required, Validators.min(0.01)]],
@@ -1615,11 +1715,12 @@ export class BillingCreateComponent {
     }
     this.form.patchValue({
       patient_id: draft.patient_id,
-      internal_referral_user_id: draft.internal_referral_user_id || this.form.getRawValue().internal_referral_user_id,
+      internal_referral_user_id: draft.referred_doctor_id ? '' : draft.internal_referral_user_id || this.form.getRawValue().internal_referral_user_id,
+      referred_doctor_id: draft.referred_doctor_id ?? '',
       note: draft.note || this.form.getRawValue().note,
     });
     if (!this.isPrescriptionBill) {
-      this.billingService.refreshServices().subscribe(services=>{this.billingServices=services;this.recalculatePreview();});
+      this.billingService.refreshServices().subscribe(services=>{this.setCatalog(services);this.recalculatePreview();});
     }
     this.prefillMessage = draft.message || 'Draft applied.';
     this.recalculatePreview();

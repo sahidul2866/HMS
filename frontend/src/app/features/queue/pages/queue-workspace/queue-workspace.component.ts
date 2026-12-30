@@ -1,3 +1,4 @@
+import { DoctorLabelPipe } from '../../../../shared/pipes/doctor-label.pipe';
 import { CommonModule } from '@angular/common';
 import { Component, HostListener, OnDestroy, inject, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -15,7 +16,7 @@ import { QueueService } from '../../services/queue.service';
 @Component({
   selector: 'app-queue-workspace',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [DoctorLabelPipe, CommonModule, FormsModule],
   templateUrl: './queue-workspace.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./queue-workspace.component.scss'],

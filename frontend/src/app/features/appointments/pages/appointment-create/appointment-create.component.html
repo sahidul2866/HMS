@@ -124,7 +124,7 @@
 
         <div class="section-block">
           <div class="section-headline"><h3>Appointment Details</h3></div>
-          <div class="form-grid appointment-grid">
+          <div class="form-grid appointment-grid appointment-details">
             <label class="field">
               <div class="field-label-row"><span>Choose Department</span><span class="field-label-meta"><span class="field-badge field-badge--optional">Optional</span></span></div>
               <select formControlName="department_name">
@@ -134,9 +134,9 @@
             </label>
             <label class="field" [class.field--invalid]="validation.isInvalid(form.controls.doctor_user_id, submitted)">
               <div class="field-label-row"><span>Choose Doctor</span><span class="field-label-meta"><span class="field-badge field-badge--required">Required</span></span></div>
-              <select formControlName="doctor_user_id">
+              <select class="doctor-select" formControlName="doctor_user_id" [title]="selectedDoctor ? (selectedDoctor | doctorLabel) : ''">
                 <option value="">Select doctor</option>
-                @for (doctor of doctorsForDepartment; track doctor.id) { <option [value]="doctor.id">{{ doctor.full_name }}</option> }
+                @for (doctor of doctorsForDepartment; track doctor.id) { <option [value]="doctor.id">{{ doctor | doctorLabel }}</option> }
               </select>
               @if (validation.isInvalid(form.controls.doctor_user_id, submitted)) { <div class="field-error">{{ validation.errorMessage(form.controls.doctor_user_id, 'Doctor') }}</div> }
             </label>
@@ -177,7 +177,7 @@
         <h3>{{ selectedPatient ? selectedPatient.first_name + ' ' + selectedPatient.last_name : 'Patient pending' }}</h3>
         <ul class="summary-list">
           <li><span>Appointment Type</span><strong>{{ form.getRawValue().visit_type === 'report_review' ? 'Report Review' : form.getRawValue().visit_type === 'follow_up' ? 'Return Patient / Follow-up' : 'New Patient Visit' }}</strong></li>
-          <li><span>Doctor</span><strong>{{ selectedDoctorName }}</strong></li>
+          <li><span>Doctor</span><strong>{{ selectedDoctor?.full_name || 'Pending' }}</strong></li>
           <li><span>Schedule</span><strong>{{ selectedScheduleLabel }}</strong></li>
         </ul>
       </section>

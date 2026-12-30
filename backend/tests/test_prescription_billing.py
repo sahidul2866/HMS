@@ -64,6 +64,32 @@ def invoice_request(draft, items):
     )
 
 
+def test_receipt_keeps_code_and_looks_up_legacy_lines_without_exposing_policy(db):
+    from app.models.billing import BillingItemConfig
+    from app.modules.billing.router import get_billing_invoice
+    actor, patient, current = setup_prescription(db)
+    manager = BillingServiceManager(db)
+    draft = manager.build_opd_prescription_draft(current.visit_number, actor)
+    lab = next(item for item in draft.items if item.catalog_code == "CBC")
+    bill = manager.create_invoice(invoice_request(draft, [lab]), actor, {})
+    item = bill.items[0]
+    config = db.scalar(select(BillingItemConfig).where(
+        BillingItemConfig.source_module == item.source_module,
+        BillingItemConfig.source_entity_id == item.source_entity_id,
+    ))
+    assert item.financial_snapshot["service_code"] == "CBC"
+    config.service_code = "CBC-NEW"
+    db.flush()
+    read = get_billing_invoice(bill.id, user=actor, db=db)
+    assert read.items[0].service_code == "CBC"
+    assert set(read.items[0].financial_snapshot.model_dump()) == {"rules"}
+    item.financial_snapshot = None
+    db.flush()
+    legacy = get_billing_invoice(bill.id, user=actor, db=db)
+    assert legacy.items[0].service_code == "CBC-NEW"
+    assert legacy.total_amount == read.total_amount
+
+
 def test_bill_edited_subset_then_remaining_orders(db):
     actor, patient, current = setup_prescription(db)
     manager = BillingServiceManager(db)

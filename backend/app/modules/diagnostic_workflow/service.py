@@ -466,8 +466,8 @@ class DiagnosticWorkflowService:
         now = datetime.now(UTC)
         for item in patient_reports:
             source_ids = [value for value in (item.order_id, item.lab_order_id, item.radiology_order_id) if value]
-            invoice = self.db.scalar(
-                select(BillingInvoice)
+            match = self.db.execute(
+                select(BillingInvoice, BillingInvoiceItem.priority)
                 .join(BillingInvoiceItem, BillingInvoiceItem.invoice_id == BillingInvoice.id)
                 .outerjoin(BillingItemLink, BillingItemLink.invoice_item_id == BillingInvoiceItem.id)
                 .where(
@@ -479,8 +479,9 @@ class DiagnosticWorkflowService:
                         BillingInvoiceItem.source_opd_visit_order_id == item.order_id,
                     ),
                 )
-                .order_by(BillingInvoice.created_at.desc())
-            )
+                .order_by(BillingInvoice.created_at.desc()).limit(1)
+            ).first()
+            invoice, billed_priority = match if match else (None, None)
             item.invoice_id = invoice.id if invoice else None
             item.invoice_number = invoice.invoice_number if invoice else None
             if item.lab_order_id:
@@ -493,7 +494,9 @@ class DiagnosticWorkflowService:
             if not completed:
                 item.report_release_status = "pending"
                 item.report_release_allowed = False
-                item.tentative_report_at = now + timedelta(hours=72)
+                # A missing tariff duration requires confirmation, not a rolling estimate.
+                if not billed_priority and not item.tentative_report_at:
+                    item.tentative_report_at = now + timedelta(hours=72)
             elif not item.report_release_allowed:
                 item.report_release_status = "payment_due"
                 item.tentative_report_at = item.completed_at

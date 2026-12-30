@@ -80,9 +80,10 @@
 
             <label class="field field--wide">
               <span>Doctor</span>
-              <select [ngModel]="selectedDoctorId" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onDoctorSelectionChanged($any($event))">
+              <select class="doctor-select" [ngModel]="selectedDoctorId" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onDoctorSelectionChanged($any($event))"
+                      [title]="selectedDoctor ? (selectedDoctor | doctorLabel) : ''">
                 @for (doctor of doctors; track doctor.id) {
-                  <option [value]="doctor.id">{{ doctor.full_name }} · {{ doctor.username }}</option>
+                  <option [value]="doctor.id">{{ doctor | doctorLabel }}</option>
                 }
               </select>
             </label>

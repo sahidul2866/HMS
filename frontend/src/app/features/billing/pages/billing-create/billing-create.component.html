@@ -193,6 +193,21 @@
               @if (submitted && !item.get('source_item_id')?.value && !item.get('billing_service_id')?.value) {
                 <div class="field-error">Billing item is required.</div>
               }
+              @if (getSelectedCatalogOption(itemIndex); as test) {
+                @if (test.selectedRate && test.rates && test.rates.length > 1) {
+                  <div class="test-priority" [attr.data-priority]="test.selectedRate.priority">
+                    <label>
+                      Priority
+                      <select formControlName="priority" [attr.aria-label]="'Priority for ' + test.name" (change)="onBillingItemChanged()">
+                        @for (rate of test.rates; track rate.priority) {
+                          <option [value]="rate.priority">{{ rate.label }} · {{ formatCurrency(rate.price) }}{{ rate.hours ? ' · ' + rate.hours + 'h' : '' }}</option>
+                        }
+                      </select>
+                    </label>
+                    <span aria-live="polite">{{ test.selectedRate.hours ? 'Report in ' + test.selectedRate.hours + 'h from billing' : 'Confirm report time with the department' }}</span>
+                  </div>
+                }
+              }
             <details class="item-adjustment"><summary>Discount</summary><div class="discount-pair">
               <label>Discount (%)<input type="number" min="0" max="100" step="0.01" aria-label="Item discount percentage" formControlName="discount_percentage" (input)="chooseDiscount(item,'percentage');recalculatePreview()"></label>
               <label>Discount (BDT)<input type="number" min="0" step="0.01" aria-label="Item discount in Taka" formControlName="discount_amount" (input)="chooseDiscount(item,'amount');recalculatePreview()"></label>
@@ -238,7 +253,23 @@
 
       @if (preview) {
         <div class="payment-total"><span>Invoice total</span><strong>{{formatCurrency(preview.total_amount)}}</strong><small>{{selectedItemCount}} item(s) · {{selectedPatientName}}</small></div>
-        <details class="checkout-items"><summary>Review selected items ({{selectedItemCount}})</summary><ul>@for(item of items.controls;track $index;let index=$index){@if(getSelectedCatalogOption(index);as option){<li><span>{{option.name}}<small>Qty {{item.get('quantity')?.value}} · {{formatCurrency(option.unitPrice)}} each</small></span><strong>{{getCatalogAmount(index,item.get('quantity')?.value,item.get('discount_percentage')?.value)}}</strong></li>}}</ul></details>
+        <details class="checkout-items"><summary>Review selected items ({{selectedItemCount}})</summary>
+          <ul>
+            @for (item of items.controls; track $index; let index=$index) {
+              @if (getSelectedCatalogOption(index); as option) {
+                <li>
+                  <span>{{ option.name }}
+                    @if (option.selectedRate; as rate) {
+                      <small><b>{{ rate.label }}</b> · {{ rate.hours ? 'Report in ' + rate.hours + 'h' : 'Confirm report time' }}</small>
+                    }
+                    <small>Qty {{ item.get('quantity')?.value }} · {{ formatCurrency(option.unitPrice) }} each</small>
+                  </span>
+                  <strong>{{getCatalogAmount(index,item.get('quantity')?.value,item.get('discount_percentage')?.value)}}</strong>
+                </li>
+              }
+            }
+          </ul>
+        </details>
         <details class="amount-breakdown"><summary>Amount breakdown</summary><dl><div><dt>Subtotal</dt><dd>{{formatCurrency(preview.sub_total)}}</dd></div><div><dt>Item discounts</dt><dd>{{formatCurrency(preview.item_discount_amount)}}</dd></div><div><dt>Invoice discount</dt><dd>{{formatCurrency(preview.invoice_discount_amount)}}</dd></div><div><dt>Total discount</dt><dd>{{formatCurrency(preview.discount_amount)}}</dd></div><div><dt>Referral amount</dt><dd>{{formatCurrency(preview.referred_doctor_amount)}}</dd></div></dl></details>
       } @else {
         <div class="empty-state">{{ previewMessage || 'No billable item selected.' }}</div>
@@ -273,17 +304,42 @@
       <summary>Referral and internal notes <span>Optional</span></summary>
 
       <div class="context-grid">
+        <div class="field note-field">
+          <label for="referrer-search">Referral directory</label>
+          @if (form.controls.referred_doctor_id.value) {
+            <div class="referrer-choice">
+              @if (selectedReferrer; as doctor) {
+                <span><strong>{{ doctor.doctor_code }} · {{ doctor.full_name }}</strong> {{ doctor.specialty }}</span>
+              } @else { <span>Checking referral…</span> }
+              <button type="button" class="ghost-btn compact-btn" (click)="chooseReferrer(null)">Clear</button>
+            </div>
+          } @else {
+            <input id="referrer-search" type="search" [formControl]="referralSearch" maxlength="150"
+              autocomplete="off" placeholder="Search by code, name or degree" (keydown.enter)="$event.preventDefault()">
+            <small aria-live="polite">{{ referralHint || (referralMatches.length ? 'Select a match or clear the search.' : 'Choose a directory referral or a staff doctor below.') }}</small>
+            @if (referralMatches.length) {
+              <div class="referrer-results">
+                @for (doctor of referralMatches; track doctor.id) {
+                  <button type="button" (click)="chooseReferrer(doctor)">
+                    <strong>{{ doctor.doctor_code }} · {{ doctor.full_name }}</strong>
+                    @if (doctor.specialty) { <small>{{ doctor.specialty }}</small> }
+                  </button>
+                }
+              </div>
+            }
+          }
+        </div>
         <label class="field">
           <div class="field-label-row">
-            <span>Referring Doctor</span>
+            <span>Staff doctor</span>
             <span class="field-label-meta">
               <span class="field-badge field-badge--optional">Optional</span>
             </span>
           </div>
           <select formControlName="internal_referral_user_id" (change)="onInternalReferralChanged()">
-            <option value="">Select flagged doctor user</option>
+            <option value="">No staff referral</option>
             @for (doctor of internalReferralDoctors; track doctor.id) {
-              <option [value]="doctor.id">{{ doctor.full_name }}</option>
+              <option [value]="doctor.id">{{ doctor | doctorLabel }}</option>
             }
           </select>
         </label>

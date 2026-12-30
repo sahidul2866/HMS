@@ -11,6 +11,7 @@ from app.dependencies.permissions import require_any_permissions, require_permis
 from app.modules.billing.service import BillingServiceManager
 from app.modules.appointments.journey import AppointmentJourney
 from app.models.encounter import OPDVisit
+from app.models.billing import BillingItemConfig
 from app.schemas.billing import (
     BillingDraftRead,
     PrescriptionPatientChoices,
@@ -142,7 +143,22 @@ def list_billing_invoices(
 @router.get("/invoices/{invoice_id}", response_model=BillingInvoiceRead, dependencies=[Depends(require_permissions("billing.view"))])
 def get_billing_invoice(invoice_id: UUID, user=Depends(get_current_user), db: Session = Depends(get_db)) -> BillingInvoiceRead:
     invoice = BillingServiceManager(db).get_invoice(invoice_id, user)
-    return BillingInvoiceRead.model_validate(invoice, from_attributes=True)
+    result = BillingInvoiceRead.model_validate(invoice, from_attributes=True)
+    # Older invoices predate code snapshots. Match only the unique module/entity
+    # pair from this branch or a shared catalog, never a similar service name.
+    missing = {i.source_entity_id for i in result.items if not i.service_code and i.source_entity_id}
+    if missing:
+        c = BillingItemConfig
+        codes = {(module, entity): code for module, entity, code in db.execute(
+            select(c.source_module, c.source_entity_id, c.service_code).where(
+                c.source_entity_id.in_(missing),
+                (c.branch_id == invoice.branch_id) | c.branch_id.is_(None),
+            )
+        )}
+        for item in result.items:
+            if not item.service_code:
+                item.service_code = codes.get((item.source_module, item.source_entity_id))
+    return result
 
 
 @router.get("/invoices/{invoice_id}/appointment-confirmation", dependencies=[Depends(require_permissions("billing.view"))])
@@ -443,8 +459,13 @@ def settle_financial_account(payload: SettlementCreate, user=Depends(get_current
 
 
 @router.get('/referrers', response_model=list[ReferredDoctorRead], dependencies=[Depends(require_permissions('billing.view'))])
-def registered_referrers(user=Depends(get_current_user), db: Session=Depends(get_db)):
-    return BillingServiceManager(db).list_doctors(user)
+def registered_referrers(
+    q: str | None = Query(None, max_length=150),
+    referrer_id: UUID | None = None,
+    user=Depends(get_current_user),
+    db: Session=Depends(get_db),
+):
+    return BillingServiceManager(db).list_doctors(user, q=q, referrer_id=referrer_id)
 
 
 @router.post('/referrers', response_model=ReferredDoctorRead, dependencies=[Depends(require_permissions('billing.service.manage'))])

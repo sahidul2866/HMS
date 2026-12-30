@@ -1,5 +1,5 @@
 from app.modules.billing.idempotency import financial_command
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal, ROUND_HALF_UP
 from uuid import UUID, NAMESPACE_DNS, uuid4, uuid5
 
@@ -89,6 +89,11 @@ class BillingServiceManager:
                 "name": item.service_name,
                 "description": item.billing_instruction,
                 "unit_price": item.unit_price,
+                "urgent_price": item.urgent_price,
+                "stat_price": item.stat_price,
+                "normal_hours": item.normal_hours,
+                "urgent_hours": item.urgent_hours,
+                "stat_hours": item.stat_hours,
                 "doctor_share_percentage": item.doctor_share_percentage,
                 "max_discount_percentage": item.max_discount_percentage,
                 "max_discount_amount": item.max_discount_amount,
@@ -210,8 +215,8 @@ class BillingServiceManager:
             "is_active": config.is_active,
         }
 
-    def list_doctors(self, actor: User) -> list[ReferredDoctor]:
-        return self.repository.list_doctors(actor.branch_id)
+    def list_doctors(self, actor: User, *, q: str | None = None, referrer_id: UUID | None = None) -> list[ReferredDoctor]:
+        return self.repository.list_doctors(actor.branch_id, q=q, referrer_id=referrer_id)
 
     def create_doctor(self, payload: ReferredDoctorCreate, actor: User, context: dict[str, str | None]) -> ReferredDoctor:
         if actor.branch_id and payload.branch_id and payload.branch_id != actor.branch_id:
@@ -369,7 +374,7 @@ class BillingServiceManager:
         lines = []
         for index, item in enumerate(items):
             config = configs[item.billing_service_id]
-            price = item.unit_price_override if item.unit_price_override is not None else config.unit_price
+            price = carried[index]["prior"].unit_price if index in carried else self._line_price(item, config)
             discount, _ = self._discount_of(price * item.quantity, item.discount_percentage, item.discount_amount)
             lines.append(SimpleNamespace(unit_price=price, quantity=item.quantity, discount_amount=discount,
                 line_total=carried[index]['net'] if index in carried else self._money(price * item.quantity - discount),
@@ -732,6 +737,7 @@ class BillingServiceManager:
                     payload.discount_reason = f"Partner program: {partner_row.title}"
         preview = self._build_preview(payload.discount_percentage, resolved_items, actor.branch_id, carried, payload.discount_amount)
         invoice = BillingInvoice(
+            created_at=datetime.now(UTC),
             request_id=payload.request_id, request_hash=request_digest if payload.request_id else None,
             patient_id=patient.id,
             source_opd_visit_id=payload.source_opd_visit_id,
@@ -786,6 +792,9 @@ class BillingServiceManager:
                 invoice_items.append(
                     BillingInvoiceItem(
                         bed_charge_date=prior.bed_charge_date,
+                        priority=prior.priority,
+                        delivery_hours=prior.delivery_hours,
+                        report_due_at=prior.report_due_at,
                         source_entity_id=prior.source_entity_id,
                         billing_instruction=prior.billing_instruction,
                         source_opd_visit_order_id=None,
@@ -815,12 +824,17 @@ class BillingServiceManager:
                 source_label = f"{source_label or config.service_name} · Fee override: {item.override_reason}"
             if config.billing_instruction:
                 source_label = f"{source_label} · {config.billing_instruction}" if source_label else config.billing_instruction
-            line_price = item.unit_price_override if item.unit_price_override is not None else config.unit_price
+            line_price = self._line_price(item, config)
+            diagnostic = config.source_module in {"laboratory", "radiology"}
+            hours = getattr(config, f"{item.priority}_hours") if diagnostic else None
             line_gross = line_price * item.quantity
             line_discount, line_discount_percentage = self._discount_of(line_gross, item.discount_percentage, item.discount_amount)
             invoice_items.append(
                 BillingInvoiceItem(
                     bed_charge_date=item.bed_charge_date,
+                    priority=item.priority if diagnostic else None,
+                    delivery_hours=hours or None,
+                    report_due_at=invoice.created_at + timedelta(hours=hours) if hours else None,
                     source_entity_id=config.source_entity_id,
                     billing_instruction=config.billing_instruction,
                     source_opd_visit_order_id=item.source_opd_visit_order_id,
@@ -890,6 +904,7 @@ class BillingServiceManager:
                 invoice.note = f"{invoice.note} · {consolidation_note}" if invoice.note else consolidation_note
         self._sync_invoice_items_to_worklists(invoice, resolved_items, patient, actor)
         self._ensure_module_records_for_invoice_items(invoice, actor)
+        self._apply_diagnostic_priorities(invoice, resolved_items)
         # Create billing_item_links for domain records
         for index, item in enumerate(invoice.items):
             if item.source_opd_visit_order_id:
@@ -1489,6 +1504,50 @@ class BillingServiceManager:
                 item.discount_percentage = Decimal(policy['rules'].get('default_discount_percentage', '0'))
         return items
 
+    @staticmethod
+    def _line_price(item, config: BillingItemConfig) -> Decimal:
+        if item.priority == "normal":
+            return item.unit_price_override if item.unit_price_override is not None else config.unit_price
+        if config.source_module not in {"laboratory", "radiology"} or not config.is_active:
+            raise AppException(422, "billing_priority_invalid", "Priority requires an active diagnostic test")
+        if item.unit_price_override is not None:
+            raise AppException(422, "billing_priority_override", "A priority tariff cannot be combined with a fee override")
+        price = config.urgent_price if item.priority == "urgent" else config.stat_price
+        if price is None or price <= 0:
+            raise AppException(422, "billing_priority_unavailable", f"No {item.priority} tariff for {config.service_code}")
+        return price
+
+    def _apply_diagnostic_priorities(self, invoice: BillingInvoice, requests) -> None:
+        # Newly billed tests, orders from prescriptions, and existing department
+        # orders all reach this point. Never downgrade a clinical priority.
+        ranks = {"routine": 0, "normal": 0, "urgent": 1, "stat": 2}
+        for line, request in zip(invoice.items, requests, strict=True):
+            if not line.priority or request.carry_forward_item_id:
+                continue
+            lab = line.source_module == "laboratory"
+            order_id = None
+            if line.source_opd_visit_order_id:
+                visit_order = self.db.get(OPDVisitOrder, line.source_opd_visit_order_id)
+                if visit_order:
+                    order_id = visit_order.lab_order_id if lab else visit_order.radiology_order_id
+            if request.source_record_type in {"lab_order", "radiology_order"}:
+                if request.source_record_type != ("lab_order" if lab else "radiology_order"):
+                    raise AppException(422, "diagnostic_order_type", "Choose a test from the same department as the order")
+                if order_id and request.source_record_id != order_id:
+                    raise AppException(422, "diagnostic_order_mismatch", "The selected diagnostic order has changed")
+                order_id = request.source_record_id
+            if not order_id:
+                continue
+            order = self.db.get(LabOrder if lab else RadiologyOrder, order_id)
+            if not order or order.patient_id != invoice.patient_id or (order.branch_id and order.branch_id != invoice.branch_id):
+                raise AppException(403, "diagnostic_billing_scope", "The diagnostic order must belong to this patient and branch")
+            if order.status in {"verified", "completed", "cancelled"}:
+                continue
+            if ranks[line.priority] > ranks.get(order.priority, 3):
+                order.priority = line.priority
+            if line.report_due_at and (not order.report_due_at or line.report_due_at < order.report_due_at):
+                order.report_due_at = line.report_due_at
+
     def _resolve_invoice_items(self, items, actor: User):
         self._sync_services_from_modules(actor)
         for item in items:
@@ -1767,7 +1826,7 @@ class BillingServiceManager:
                 referred_doctor_amount += self._money(frozen["net"] * frozen["prior"].doctor_share_percentage / Decimal("100"))
                 continue
             item_discount_cap = config.max_discount_percentage if config.max_discount_percentage is not None else settings.max_item_discount_percentage
-            gross_line_total = (item.unit_price_override if item.unit_price_override is not None else config.unit_price) * item.quantity
+            gross_line_total = self._line_price(item, config) * item.quantity
             line_discount_amount, line_discount_percentage = self._discount_of(gross_line_total, item.discount_percentage, item.discount_amount)
             if not config.discount_allowed and line_discount_amount > 0:
                 raise AppException(400, "billing_discount_not_allowed", f"{config.service_name} has a fixed price and does not allow discounts")
@@ -1919,16 +1978,28 @@ class BillingServiceManager:
         inv_stmt = select(PharmacyInvestigationSetting).where(PharmacyInvestigationSetting.is_active.is_(True))
         if branch_id:
             inv_stmt = inv_stmt.where((PharmacyInvestigationSetting.branch_id == branch_id) | (PharmacyInvestigationSetting.branch_id.is_(None)))
+        # A diagnostic catalogue can contain thousands of rows. Resolve its links
+        # in one branch-scoped query and flush changes together.
+        linked = select(BillingItemConfig).where(BillingItemConfig.source_module.in_(("laboratory", "radiology")))
+        if branch_id:
+            linked = linked.where((BillingItemConfig.branch_id == branch_id) | BillingItemConfig.branch_id.is_(None))
+        existing_tests = {(row.source_module, row.source_entity_id): row for row in self.db.scalars(linked)}
         for setting in self.db.scalars(inv_stmt).all():
+            module = self._normalize_module(setting.service_area)
+            existing = existing_tests.get((module, setting.id))
+            instruction = setting.description or f"{setting.service_area.title()} · {setting.category_name}"
+            if existing:
+                self._update_catalog_item(existing, actor, setting.code, setting.test_name, setting.fee, setting.room_number, instruction)
+                continue
             self._upsert_item_config(
                 actor=actor,
-                source_module=self._normalize_module(setting.service_area),
+                source_module=module,
                 source_entity_id=setting.id,
                 service_code=setting.code,
                 service_name=setting.test_name,
                 unit_price=setting.fee,
                 room_number=setting.room_number,
-                instruction=setting.description or f"{setting.service_area.title()} · {setting.category_name}",
+                instruction=instruction,
                 default_referral=default_referral,
             )
 
@@ -2021,15 +2092,16 @@ class BillingServiceManager:
             )
             self.repository.create_item_config(config)
             return config
-        config.service_code = service_code
-        config.service_name = service_name
-        config.unit_price = self._money(unit_price)
-        config.room_number = room_number
-        if not config.billing_instruction:
-            config.billing_instruction = instruction
-        config.updated_by = actor.id
+        self._update_catalog_item(config, actor, service_code, service_name, unit_price, room_number, instruction)
         self.db.flush()
         return config
+
+    def _update_catalog_item(self, config: BillingItemConfig, actor: User, code: str, name: str,
+                             price: Decimal, room: str | None, instruction: str | None) -> None:
+        values = (code, name, self._money(price), room, config.billing_instruction or instruction)
+        if (config.service_code, config.service_name, config.unit_price, config.room_number, config.billing_instruction) != values:
+            config.service_code, config.service_name, config.unit_price, config.room_number, config.billing_instruction = values
+            config.updated_by = actor.id
 
     def _money(self, value: Decimal) -> Decimal:
         return Decimal(str(value)).quantize(TWOPLACES, rounding=ROUND_HALF_UP)

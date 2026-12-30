@@ -9,12 +9,14 @@ import { printInvestigationStickers } from '../../../../shared/utils/investigati
 import { InvestigationWorkItem, LaboratorySummary } from '../../models/laboratory.models';
 import { LaboratoryServiceApi } from '../../services/laboratory.service';
 
-type WorklistSortField = 'visit_date' | 'patient_name' | 'item_name' | 'status' | 'room_number';
+import { DiagnosticPriorityComponent, prioritySortKey } from '../../../../shared/components/diagnostic-priority.component';
+
+type WorklistSortField = 'priority' | 'visit_date' | 'patient_name' | 'item_name' | 'status' | 'room_number';
 
 @Component({
   selector: 'app-laboratory-overview',
   standalone: true,
-  imports: [CommonModule, FormsModule, PatientContextPanelComponent],
+  imports: [CommonModule, FormsModule, PatientContextPanelComponent, DiagnosticPriorityComponent],
   templateUrl: './laboratory-overview.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./laboratory-overview.component.scss'],
@@ -31,7 +33,7 @@ export class LaboratoryOverviewComponent {
   queueStatus = '';
   private readonly injector = inject(Injector);
   @ViewChild('queueHeading') queueHeading?: ElementRef<HTMLElement>;
-  sortField: WorklistSortField = 'visit_date';
+  sortField: WorklistSortField = 'priority';
   sortDirection: 'asc' | 'desc' = 'desc';
   contextPatientId = '';
   serverSearch = '';
@@ -167,6 +169,6 @@ export class LaboratoryOverviewComponent {
   }
 
   private sortValue(item: InvestigationWorkItem, field: WorklistSortField): string {
-    return String(item[field] || '');
+    return field === 'priority' ? prioritySortKey(item) : String(item[field] || '');
   }
 }

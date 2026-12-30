@@ -1,3 +1,4 @@
+import { DoctorLabelPipe } from '../../../../shared/pipes/doctor-label.pipe';
 import { printHospitalDocument } from '../../../../shared/utils/hospital-branding';
 import { CommonModule } from '@angular/common';
 import { Component, OnDestroy, inject, ChangeDetectionStrategy } from '@angular/core';
@@ -40,7 +41,7 @@ type TriageDraft = {
 @Component({
   selector: 'app-er-overview',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [DoctorLabelPipe, CommonModule, FormsModule],
   template: `
     <section class="workspace-shell er-command">
       <section class="page-card module-hero er-hero">
@@ -97,7 +98,7 @@ type TriageDraft = {
           </select>
           <select [(ngModel)]="filters.doctor">
             <option value="">All doctors</option>
-            <option *ngFor="let doctor of doctors" [value]="doctor.id">{{ doctor.full_name }}</option>
+            <option *ngFor="let doctor of doctors" [value]="doctor.id">{{ doctor | doctorLabel }}</option>
           </select>
           <select [(ngModel)]="filters.nurse">
             <option value="">All nurses</option>
@@ -249,7 +250,7 @@ type TriageDraft = {
               <label>Doctor
                 <select [(ngModel)]="assignment.doctorId">
                   <option value="">Unassigned</option>
-                  <option *ngFor="let doctor of doctors" [value]="doctor.id">{{ doctor.full_name }}</option>
+                  <option *ngFor="let doctor of doctors" [value]="doctor.id">{{ doctor | doctorLabel }}</option>
                 </select>
               </label>
               <label>Nurse

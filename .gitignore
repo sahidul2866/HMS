@@ -17,6 +17,7 @@ coverage/
 .db_data/
 .vs/
 .runtime/
+saveon-catalog*.key
 frontend/test-results/
 
 # Vendor secrets and issued hospital license artifacts

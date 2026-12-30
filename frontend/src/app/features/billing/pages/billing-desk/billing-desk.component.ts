@@ -1,4 +1,6 @@
-import { hospitalLetterheadHtml, printHospitalDocument } from '../../../../shared/utils/hospital-branding';
+import { DoctorLabelPipe } from '../../../../shared/pipes/doctor-label.pipe';
+import { buildA5Invoice, InvoicePrintOptions, reportDeliveryTime } from '../../services/invoice-printer';
+import { printHospitalDocument } from '../../../../shared/utils/hospital-branding';
 import { SplitPaymentComponent } from '../../components/split-payment.component';
 import { AppointmentHandoverComponent } from '../../../appointments/components/appointment-handover.component';
 import { AppointmentJourneyService } from '../../../appointments/services/appointment-journey.service';
@@ -29,7 +31,7 @@ import { BillingServiceApi } from '../../services/billing.service';
 @Component({
   selector: 'app-billing-desk',
   standalone: true,
-  imports: [SplitPaymentComponent, AppointmentHandoverComponent, AppointmentConfirmationComponent, CommonModule, ReactiveFormsModule, FormsModule],
+  imports: [DoctorLabelPipe, SplitPaymentComponent, AppointmentHandoverComponent, AppointmentConfirmationComponent, CommonModule, ReactiveFormsModule, FormsModule],
   templateUrl: './billing-desk.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./billing-desk.component.scss'],
@@ -66,6 +68,9 @@ export class BillingDeskComponent {
   recentInvoices: BillingInvoiceListItem[] = [];
   latestInvoice: BillingInvoice | null = null;
   invoicePreviewInvoice: BillingInvoice | null = null;
+  isBillPreview = false;
+  previewReady = false;
+  printOptions: InvoicePrintOptions = { paper: 'preprinted', copies: 'both' };
   invoicePreviewHtml: string | null = null;
   invoicePreviewUrl: SafeResourceUrl | null = null;
   collectingPayment = false;
@@ -299,186 +304,17 @@ export class BillingDeskComponent {
   }
 
   private buildInvoicePrintHtml(invoice: BillingInvoice): string {
-    const patientName = `${invoice.patient.first_name} ${invoice.patient.last_name}`.trim();
-    const combinedBarcode = buildBarcodeSvg(invoice.invoice_number, invoice.invoice_number);
-    const printTime = new Date().toLocaleString();
-    const patientAge = this.getPatientAgeLabel(invoice.patient.date_of_birth);
-    const itemDiscountAmount = Number(invoice.item_discount_amount ?? 0);
-    const invoiceDiscountAmount = Number(invoice.invoice_discount_amount ?? 0);
-    const grossAmount = Number(invoice.sub_total ?? 0) + itemDiscountAmount;
-    const dueAmount = Number(invoice.due_amount ?? 0);
-    const paidAmount = Number(invoice.paid_amount ?? 0);
-    const preparedBy = invoice.billed_by_name || 'Billing Desk';
-    const rows = invoice.items
-      .map(
-        (item, index) => `
-          <tr>
-            <td>${index + 1}</td>
-            <td>
-              <div>${escapePrintHtml(item.service_name)}</div>
-              ${item.source_label ? `<small style="color:#475569;">${escapePrintHtml(item.source_label)}</small>` : ''}
-            </td>
-            <td>${this.formatCurrency(item.unit_price)}</td>
-            <td>${escapePrintHtml(item.discount_percentage)}</td>
-            <td>${this.formatCurrency(item.line_total)}</td>
-          </tr>`
-      )
-      .join('');
-    const paymentProofRows = (invoice.payments ?? []).length
-      ? `<tr><td colspan="5"><b>Payment records :</b> ${(invoice.payments ?? []).map((payment) => escapePrintHtml(`${payment.status || 'settled'}: ${payment.receipt_number} ${this.formatStatus(payment.payment_method)}${payment.payment_provider ? ' ' + this.paymentProviderLabel(payment.payment_provider) : ''}${payment.reference_number ? ' ref ' + payment.reference_number : ''} ${this.formatCurrency(payment.amount)}`)).join('; ')}</td></tr>`
-      : '';
-    const summaryDiscountRows = `
-      ${itemDiscountAmount > 0 ? `<tr><td colspan="4" style="text-align:right;"><b>Item Discount</b></td><td>${this.formatCurrency(itemDiscountAmount)}</td></tr>` : ''}
-      ${invoiceDiscountAmount > 0 ? `<tr><td colspan="4" style="text-align:right;"><b>Extra Discount</b></td><td>${this.formatCurrency(invoiceDiscountAmount)}</td></tr>` : ''}
-    `;
-    const renderCopy = (copyLabel: string) => `
-      <section class="invoice-copy">
-        <div class="copy-header">
-          ${hospitalLetterheadHtml()}
-          <div class="copy-tag">${escapePrintHtml(copyLabel)}</div>
-        </div>
+    const patient = invoice.patient;
+    const age = patient.date_of_birth ? this.getPatientAgeLabel(patient.date_of_birth)
+      : patient.reported_age_value != null ? [patient.reported_age_value, patient.reported_age_unit].filter(Boolean).join(' ') : '-';
+    const words = invoice.total_in_words || `Taka ${this.amountInWords(Number(invoice.total_amount ?? 0))} Only`;
+    return buildA5Invoice(invoice, age, words, this.printOptions);
+  }
 
-        <div class="title-band"><strong>Invoice</strong></div>
-
-        <div class="detail-grid">
-          <section class="info-card">
-            <label><u>Patient Information</u></label>
-            <div class="meta-list">
-              <div><span>Patient ID</span><strong>${escapePrintHtml(invoice.patient.patient_number)}</strong></div>
-              <div><span>Name</span><strong>${escapePrintHtml(patientName)}</strong></div>
-              <div><span>Mobile</span><strong>${escapePrintHtml(invoice.patient.phone ?? '-')}</strong></div>
-              <div><span>Age</span><strong>${escapePrintHtml(patientAge)}</strong></div>
-            </div>
-          </section>
-
-          <section class="barcode-card">
-            ${combinedBarcode}
-            <div class="meta-list compact-list">
-              <div><span>ID No.</span><strong>${escapePrintHtml(invoice.invoice_number)}</strong></div>
-              <div><span>Print Time</span><strong>${escapePrintHtml(printTime)}</strong></div>
-              <div><span>Consultant</span><strong>${escapePrintHtml(invoice.referred_doctor_name || '-')}</strong></div>
-            </div>
-          </section>
-        </div>
-
-        <section class="table-card">
-          <table>
-            <thead>
-              <tr>
-                <th>SL</th>
-                <th>Service</th>
-                <th>Rate</th>
-                <th>Discount (%)</th>
-                <th>Amount</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${rows}
-              <tr>
-                <td colspan="4" style="text-align:right;"><b>Total Amount</b></td>
-                <td>${this.formatCurrency(grossAmount)}</td>
-              </tr>
-              ${summaryDiscountRows}
-              <tr>
-                <td colspan="4" style="text-align:right;"><b>Payment Amount</b></td>
-                <td>${this.formatCurrency(paidAmount)}</td>
-              </tr>
-              <tr>
-                <td colspan="4" style="text-align:right;"><b>Due Amount</b></td>
-                <td>${this.formatCurrency(dueAmount)}</td>
-              </tr>
-              <tr>
-                <td colspan="5"><b>In words :</b> ${escapePrintHtml(invoice.total_in_words || `Taka ${this.amountInWords(Number(invoice.total_amount ?? 0))} Only`)}${dueAmount > 0 && invoice.due_in_words ? `<br /><b>Due in words :</b> ${escapePrintHtml(invoice.due_in_words)}` : ''}</td>
-              </tr>
-              ${paymentProofRows}
-            </tbody>
-          </table>
-        </section>
-
-        <div class="footer-row">
-          <div class="stamp-wrap">
-            ${dueAmount > 0 ? '<div class="due-stamp">Due</div>' : '<div class="paid-stamp">Paid</div>'}
-          </div>
-          <div class="prepared-by">
-            <p><b>Prepared by</b></p>
-            <p>${escapePrintHtml(preparedBy)}</p>
-            <p>Billing Desk</p>
-          </div>
-        </div>
-      </section>
-    `;
-
-    return `
-      <!DOCTYPE html>
-      <html lang="en">
-        <head>
-          <meta charset="utf-8" />
-          <meta name="viewport" content="width=device-width, initial-scale=1" />
-          <title>${escapePrintHtml(invoice.invoice_number)}</title>
-          <style>
-            :root { --ink:#17304a; --muted:#65758a; --line:#d7dee7; --panel:#f6f8fb; }
-            * { box-sizing:border-box; }
-            body { font:12px/1.35 Arial,sans-serif; margin:0; padding:12px; color:var(--ink); background:#eff4f8; }
-            h1, h2, h3, p { margin:0; }
-            .preview-shell { max-width:760px; margin:auto; display:grid; gap:16px; }
-            .invoice-copy { display:grid; gap:10px; padding:18px; background:white; border:1px solid var(--line); border-radius:8px; }
-            .copy-header, .footer-row { display:flex; justify-content:space-between; gap:12px; align-items:flex-start; }
-            .brand-block { display:flex; gap:10px; align-items:center; min-width:0; }
-            .brand-mark { flex-shrink:0; width:42px; height:42px; border-radius:8px; display:grid; place-items:center; background:#0d5c63; color:white; font-size:18px; font-weight:800; }
-            .brand-copy { display:grid; gap:2px; }
-            .clinic-name { font-size:19px; font-weight:800; }
-            .copy-tag { flex-shrink:0; padding:5px 8px; border:1px solid var(--line); border-radius:4px; font-size:10px; font-weight:700; text-transform:uppercase; }
-            .title-band { padding:5px 10px; text-align:center; border-block:1px solid var(--line); background:var(--panel); font-size:21px; }
-            .detail-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
-            .barcode-card, .info-card { padding:8px; border:1px solid var(--line); border-radius:4px; }
-            .table-card { min-width:0; }
-            .id-barcode-svg { max-width:100%; width:100%; height:54px; display:block; }
-            .meta-list { display:grid; gap:4px; margin-top:6px; }
-            .meta-list div { display:flex; justify-content:space-between; gap:8px; padding-bottom:4px; border-bottom:1px dashed var(--line); }
-            .meta-list div:last-child { border:0; padding:0; }
-            .meta-list span { color:var(--muted); flex-shrink:0; }
-            .meta-list strong { text-align:right; overflow-wrap:anywhere; }
-            table { width:100%; border-collapse:collapse; background:white; }
-            th, td { border-bottom:1px solid var(--line); padding:5px 6px; text-align:left; }
-            th:first-child { width:30px; }
-            th:nth-child(2) { width:40%; }
-            td:nth-child(2) { overflow-wrap:anywhere; }
-            td:nth-child(n+3) { white-space:nowrap; }
-            th:last-child, td:last-child { text-align:right; }
-            th { color:var(--muted); background:var(--panel); font-size:10px; }
-            tr { break-inside:avoid; }
-            thead { display:table-header-group; }
-            .due-stamp, .paid-stamp { padding:3px 14px; border:2px solid currentColor; border-radius:4px; font-size:23px; font-weight:800; text-transform:uppercase; }
-            .due-stamp { color:#b91c1c; }
-            .paid-stamp { color:#166534; }
-            .prepared-by { text-align:right; display:grid; gap:2px; }
-            .footer-row { break-inside:avoid; }
-            .page-break { display:none; }
-            @media screen and (max-width:560px) {
-              body { padding:6px; }
-              .invoice-copy { padding:10px; }
-              .copy-header { flex-wrap:wrap; }
-              .detail-grid { grid-template-columns:1fr; gap:8px; }
-              th, td { padding:4px 3px; font-size:10px; }
-            }
-            @media print {
-              body { padding:0; background:white; font-size:11px; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
-              .preview-shell { max-width:none; display:block; }
-              .invoice-copy { border:0; border-radius:0; padding:0; }
-              .invoice-copy + .page-break + .invoice-copy { break-before:page; }
-              @page { size:A4 portrait; margin:12mm; }
-            }
-          </style>
-        </head>
-        <body>
-          <div class="preview-shell">
-            ${renderCopy('Patient Copy')}
-            <div class="page-break"></div>
-            ${renderCopy('Office Copy')}
-          </div>
-        </body>
-      </html>
-    `;
+  updatePrintOptions(changes: Partial<InvoicePrintOptions>): void {
+    if (!this.isBillPreview || !this.invoicePreviewInvoice) return;
+    this.printOptions = { ...this.printOptions, ...changes };
+    this.openInvoicePreview(this.invoicePreviewInvoice);
   }
 
   loadInvoiceDetail(invoiceId: string, openPreview = false): void {
@@ -711,6 +547,7 @@ export class BillingDeskComponent {
   }
 
   closeInvoicePreview(): void {
+    this.isBillPreview = false;
     this.invoicePreviewInvoice = null;
     this.invoicePreviewHtml = null;
     this.invoicePreviewUrl = null;
@@ -724,7 +561,7 @@ export class BillingDeskComponent {
 
   printInvoicePreview(): void {
     const frameWindow = this.invoiceFrame?.nativeElement.contentWindow;
-    if (!frameWindow) {
+    if (!this.previewReady || !frameWindow || frameWindow.location.href !== this.invoicePreviewObjectUrl) {
       return;
     }
     frameWindow.focus();
@@ -827,6 +664,7 @@ export class BillingDeskComponent {
   }
 
   previewRefund(refund:BillingRefund):void {
+    this.isBillPreview = false;
     if(!this.latestInvoice)return;
     const invoice=this.latestInvoice;
     const e=escapePrintHtml;
@@ -837,12 +675,17 @@ export class BillingDeskComponent {
   }
 
   private openInvoicePreview(invoice: BillingInvoice): void {
+    if (!this.isBillPreview || this.invoicePreviewInvoice?.id !== invoice.id) {
+      this.printOptions = { ...this.printOptions, delivery: reportDeliveryTime(invoice.items), remarks: undefined };
+    }
+    this.isBillPreview = true;
     this.invoicePreviewInvoice = invoice;
     this.invoicePreviewHtml = this.buildInvoicePrintHtml(invoice);
     this.invoicePreviewUrl = this.buildPreviewUrl(this.invoicePreviewHtml);
   }
 
   private buildPreviewUrl(html: string): SafeResourceUrl {
+    this.previewReady = false;
     this.releasePreviewUrl();
     const objectUrl = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
     this.invoicePreviewObjectUrl = objectUrl;

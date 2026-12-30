@@ -46,7 +46,10 @@
         <tbody>
           @for (item of latestInvoice.items; track item.id) {
             <tr>
-              <td data-label="Service">{{ item.service_name }}</td>
+              <td data-label="Service">{{ item.service_name }}
+                @if (item.priority) { <b>{{ item.priority | uppercase }}</b> }
+                @if (item.report_due_at) { <small> · Est. {{ item.report_due_at | date:'dd MMM, h:mm a' }}</small> }
+              </td>
               <td data-label="Qty">{{ item.quantity }}</td>
               <td data-label="Unit price">{{ formatCurrency(item.unit_price) }}</td>
               <td data-label="Total">{{ formatCurrency(item.line_total) }}</td>
@@ -267,7 +270,7 @@
         <select formControlName="internal_referral_user_id">
           <option value="">All doctors</option>
           @for (doctor of internalReferralDoctors; track doctor.id) {
-            <option [value]="doctor.id">{{ doctor.full_name }}</option>
+            <option [value]="doctor.id">{{ doctor | doctorLabel }}</option>
           }
         </select>
       </label>
@@ -324,17 +327,43 @@
           <div>
             <p class="modal-label">Invoice Preview</p>
             <h3>{{ invoicePreviewInvoice.invoice_number }} · {{ invoicePreviewInvoice.patient.first_name }} {{ invoicePreviewInvoice.patient.last_name }}</h3>
-            <p class="modal-copy">Printable billing invoice preview with patient and office copies.</p>
+            @if (isBillPreview) {
+              <p class="modal-copy">A5 portrait · 100% scale · Disable browser headers and footers.</p>
+            }
           </div>
           <div class="toolbar-row">
             <button class="secondary-btn" type="button" (click)="closeInvoicePreview()">Close</button>
             @if (sessionService.hasPermission('billing.sticker.print')) {
               <button class="secondary-btn" type="button" (click)="printStickerPreview()">Print Stickers</button>
             }
-            <button class="primary-btn" type="button" (click)="printInvoicePreview()">Print Invoice</button>
+            <button class="primary-btn" type="button" [disabled]="!previewReady" (click)="printInvoicePreview()">Print Invoice</button>
           </div>
         </div>
-        <iframe #invoiceFrame class="invoice-preview-frame" [src]="invoicePreviewUrl"></iframe>
+        @if (isBillPreview) {
+          <div class="paper-controls">
+            <label>Paper
+              <select [ngModel]="printOptions.paper" (ngModelChange)="updatePrintOptions({paper: $event})">
+                <option value="preprinted">A5 preprinted</option>
+                <option value="plain">A5 plain paper</option>
+              </select>
+            </label>
+            <label>Copies
+              <select [ngModel]="printOptions.copies" (ngModelChange)="updatePrintOptions({copies: $event})">
+                <option value="both">Original + Office</option>
+                <option value="patient">Original only</option>
+                <option value="office">Office only</option>
+              </select>
+            </label>
+            <label>Report delivery (optional)
+              <input type="datetime-local" [value]="printOptions.delivery || ''" (change)="updatePrintOptions({delivery: $any($event.target).value})" />
+            </label>
+            <label>Printed remarks (optional)
+              <input maxlength="100" placeholder="Patient-facing message" [value]="printOptions.remarks || ''" (change)="updatePrintOptions({remarks: $any($event.target).value.trim()})" />
+            </label>
+            <small>{{ printOptions.paper === 'preprinted' ? 'The space above MONEY RECEIPT stays blank for Save On stationery.' : 'The hospital letterhead prints on each sheet.' }} Time and remarks apply to this print only.</small>
+          </div>
+        }
+        <iframe #invoiceFrame title="Printable document" class="invoice-preview-frame" [src]="invoicePreviewUrl" (load)="previewReady = true"></iframe>
       </section>
     </div>
   }

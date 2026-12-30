@@ -1,3 +1,4 @@
+import { DoctorLabelPipe } from '../../../../shared/pipes/doctor-label.pipe';
 import { PrescriptionField, PrescriptionFieldsComponent } from '../../../../shared/prescription-fields.component';
 import { CommonModule } from '@angular/common';
 import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
@@ -101,7 +102,7 @@ const SECTION_LIBRARY: PrescriptionSection[] = [
 @Component({
   selector: 'app-configuration-workspace',
   standalone: true,
-  imports: [CommonModule, FormsModule, PrescriptionFieldsComponent],
+  imports: [DoctorLabelPipe, CommonModule, FormsModule, PrescriptionFieldsComponent],
   templateUrl: './configuration-workspace.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./configuration-workspace.component.scss'],

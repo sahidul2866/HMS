@@ -1,3 +1,4 @@
+import { DoctorLabelPipe } from '../../../../shared/pipes/doctor-label.pipe';
 import { CommonModule } from '@angular/common';
 import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -18,7 +19,7 @@ import { OPDService } from '../../../opd/services/opd.service';
 @Component({
   selector: 'app-ipd-admit',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, PatientContextPanelComponent],
+  imports: [DoctorLabelPipe, CommonModule, ReactiveFormsModule, PatientContextPanelComponent],
   templateUrl: './ipd-admit.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./ipd-admit.component.scss'],

@@ -102,7 +102,7 @@
               <select formControlName="doctor_user_id" (change)="onDoctorChanged()">
                 <option value="">Select attending doctor</option>
                 @for (doctor of doctors; track doctor.id) {
-                  <option [value]="doctor.id">{{ doctor.full_name }}</option>
+                  <option [value]="doctor.id">{{ doctor | doctorLabel }}</option>
                 }
               </select>
               @if (validation.isInvalid(form.controls.doctor_user_id, submitted)) {

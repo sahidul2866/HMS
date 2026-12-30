@@ -439,6 +439,44 @@ tbody tr:focus-visible,
   transition: border-color 180ms ease, box-shadow 180ms ease, background 180ms ease;
 }
 
+// Let long qualifications wrap in the selected value and in the open list.
+select.doctor-select {
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+
+@supports (appearance: base-select) {
+  select.doctor-select,
+  select.doctor-select::picker(select) {
+    appearance: base-select;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  select.doctor-select {
+    height: auto;
+    align-items: center;
+  }
+
+  select.doctor-select::picker(select) {
+    max-width: calc(100vw - 1.5rem);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--text);
+  }
+
+  select.doctor-select option {
+    white-space: normal;
+    padding: 0.55rem 0.75rem;
+  }
+
+  select.doctor-select option:is(:checked, :hover, :focus-visible) {
+    background: color-mix(in srgb, var(--primary) 12%, var(--surface));
+    color: var(--text);
+  }
+}
+
 .field input:focus,
 .field textarea:focus,
 .field select:focus {

@@ -297,6 +297,31 @@ def test_external_referrer_registration_and_invoice_identity(db):
     assert billed.items[0].financial_snapshot['policy_id']==invoice.items[0].financial_snapshot['policy_id']
 
 
+def test_referral_lookup_is_scoped_bounded_and_literal(db):
+    from app.models.billing import ReferredDoctor
+    from app.models.branch import Branch
+
+    actor, _, _, _ = seed(db)
+    other = Branch(code="REF-TEST", name="Other referral branch")
+    db.add(other)
+    db.flush()
+    rows = [ReferredDoctor(branch_id=actor.branch_id, doctor_code=f"ZX{i:03}",
+                           full_name=f"Example {i:03}") for i in range(30)]
+    rows[-1].specialty = "MD (Cardiology)"
+    hidden = ReferredDoctor(branch_id=other.id, doctor_code="ZX900", full_name="Example cross branch")
+    inactive = ReferredDoctor(branch_id=actor.branch_id, doctor_code="ZX901", full_name="Example inactive", is_active=False)
+    db.add_all([*rows, hidden, inactive])
+    db.flush()
+    service = BillingServiceManager(db)
+    assert len(service.list_doctors(actor, q="example")) == 25
+    assert service.list_doctors(actor, q=" zx029 ") == [rows[-1]]
+    assert service.list_doctors(actor, q="cardio") == [rows[-1]]
+    assert service.list_doctors(actor, q="%%") == []
+    assert service.list_doctors(actor, q="ZX9") == []
+    assert service.list_doctors(actor, referrer_id=hidden.id) == []
+    assert service.list_doctors(actor, referrer_id=inactive.id) == []
+
+
 def test_small_line_rounding_is_frozen_and_never_negative(db):
     actor,_,patient,_=seed(db);service=BillingServiceManager(db)
     config=service.create_service(BillingServiceCreate(service_code='PAISA',name='Small service',unit_price=D('.01'),doctor_share_percentage=0),actor,{})

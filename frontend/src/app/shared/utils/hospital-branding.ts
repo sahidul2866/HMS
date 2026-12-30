@@ -27,7 +27,7 @@ export function hospitalLetterheadHtml(compact = false): string {
 
 export function applyHospitalPrintBranding(doc: Document): void {
   if (!runtimeConfig.hospitalBranding) return;
-  if (doc.querySelector('[data-hospital-letterhead]')) return;
+  if (doc.querySelector('[data-hospital-letterhead], [data-preprinted-letterhead]')) return;
   const labels = doc.querySelectorAll<HTMLElement>('.sticker, .label, .card');
   const containers = labels.length ? labels : doc.querySelectorAll<HTMLElement>('.invoice-copy, .sheet');
   if (containers.length) {

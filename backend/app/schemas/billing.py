@@ -1,9 +1,10 @@
 from datetime import datetime
 from datetime import date
 from decimal import Decimal
+from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import AliasChoices, AliasPath, BaseModel, Field, model_validator
 
 from app.schemas.patient import PatientRead
 
@@ -23,6 +24,11 @@ class BillingServiceCreate(BaseModel):
 
 
 class BillingServiceRead(BillingServiceCreate):
+    urgent_price: Decimal | None = None
+    stat_price: Decimal | None = None
+    normal_hours: int | None = None
+    urgent_hours: int | None = None
+    stat_hours: int | None = None
     unit_price: Decimal = Field(ge=0)
     id: UUID
     source_module: str | None = None
@@ -62,6 +68,7 @@ class ReferredDoctorRead(ReferredDoctorCreate):
 
 
 class BillingInvoiceItemCreate(BaseModel):
+    priority: Literal["normal", "urgent", "stat"] = "normal"
     unit_price_override: Decimal | None = Field(default=None, ge=0, max_digits=12, decimal_places=2)
     override_reason: str | None = Field(default=None, min_length=3, max_length=500)
     bed_charge_date: date | None = None
@@ -101,7 +108,26 @@ class BillingInvoiceCreate(BaseModel):
     items: list[BillingInvoiceItemCreate] = Field(min_length=1)
 
 
+class InvoicePrintRules(BaseModel):
+    show_item_discounts: bool = True
+    hospital_name: str | None = None
+    hospital_address: str | None = None
+    hospital_contact: str | None = None
+
+
+class InvoicePrintSnapshot(BaseModel):
+    # Never return the complete allocation, override or approval policy.
+    rules: InvoicePrintRules | None = None
+
+
 class BillingInvoiceItemRead(BaseModel):
+    priority: str | None = None
+    delivery_hours: int | None = None
+    report_due_at: datetime | None = None
+    service_code: str | None = Field(default=None, validation_alias=AliasChoices(
+        "service_code", AliasPath("financial_snapshot", "service_code")
+    ))
+    financial_snapshot: InvoicePrintSnapshot | None = None
     net_amount: Decimal
     returnable_quantity: Decimal
     bed_charge_date: date | None = None

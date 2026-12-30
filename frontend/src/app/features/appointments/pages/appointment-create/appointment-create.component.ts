@@ -1,3 +1,4 @@
+import { DoctorLabelPipe } from '../../../../shared/pipes/doctor-label.pipe';
 import { CommonModule } from '@angular/common';
 import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -18,7 +19,7 @@ import { DoctorSlotAvailability } from '../../models/appointment.models';
 @Component({
   selector: 'app-appointment-create',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, PatientContextPanelComponent],
+  imports: [DoctorLabelPipe, CommonModule, ReactiveFormsModule, PatientContextPanelComponent],
   templateUrl: './appointment-create.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./appointment-create.component.scss'],
@@ -242,9 +243,9 @@ export class AppointmentCreateComponent {
     });
   }
 
-  get selectedDoctorName(): string {
-    const doctorId = this.form.getRawValue().doctor_user_id;
-    return this.doctors.find((item) => item.id === doctorId)?.full_name || 'Pending';
+  get selectedDoctor(): User | undefined {
+    const doctorId = this.form.controls.doctor_user_id.value;
+    return this.doctors.find((item) => item.id === doctorId);
   }
 
   get selectedScheduleLabel(): string { return this.selectedSlot ? `${this.formatTime(this.selectedSlot.slot_start_at)} - ${this.formatTime(this.selectedSlot.slot_end_at)}` : 'Pending'; }

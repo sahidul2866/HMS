@@ -20,6 +20,7 @@ class LabOrder(Base, BaseModelMixin):
     order_number: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
     status: Mapped[str] = mapped_column(String(30), nullable=False, default="pending")
     priority: Mapped[str] = mapped_column(String(20), nullable=False, default="routine")
+    report_due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     collected_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     collected_by_user_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True), ForeignKey("users.id"))
     received_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

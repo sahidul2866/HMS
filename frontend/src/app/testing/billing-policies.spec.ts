@@ -4,6 +4,8 @@ import { FinancialPoliciesComponent } from '../features/billing/pages/billing-se
 import { BillingServiceApi } from '../features/billing/services/billing.service';
 import { NotificationService } from '../core/services/notification.service';
 import { BillingDeskComponent } from '../features/billing/pages/billing-desk/billing-desk.component';
+import { reportDeliveryTime } from '../features/billing/services/invoice-printer';
+import type { BillingInvoiceItem } from '../features/billing/models/billing.models';
 
 describe('Financial policy administration', () => {
   let api: jasmine.SpyObj<BillingServiceApi>;
@@ -49,24 +51,46 @@ describe('Financial policy administration', () => {
 });
 
 describe('Invoice financial printing', () => {
-  function print(visible: boolean): string {
+  it('offers the latest test time for pickup only when all test estimates are known', () => {
+    const tests = [
+      {priority: 'normal', report_due_at: '2026-12-30T02:30:00'},
+      {priority: 'urgent', report_due_at: '2026-12-29T22:30:00'},
+      {priority: null},
+    ] as BillingInvoiceItem[];
+    expect(reportDeliveryTime(tests)).toBe('2026-12-30T02:30');
+    tests[1].report_due_at = null;
+    expect(reportDeliveryTime(tests)).toBeUndefined();
+    expect(reportDeliveryTime([])).toBeUndefined();
+  });
+  function print(visible: boolean, priority?: string, due?: string): string {
     const desk = Object.create(BillingDeskComponent.prototype) as any;
     return desk.buildInvoicePrintHtml({invoice_number: 'INV-TEST', patient: {first_name: 'Test', last_name: 'Patient'},
       sub_total: '900.00', item_discount_amount: '100.00', invoice_discount_amount: '0.00', total_amount: '900.00', net_payable_amount: '450.00', paid_amount: '450.00', due_amount: '0.00', refunded_amount: '450.00', payments: [],
-      items: [{service_name: 'Investigation', quantity: '2', unit_price: '500.00', discount_percentage: '10.00', line_total: '900.00', financial_snapshot: {rules: {show_item_discounts: visible, hospital_name: 'Test Hospital <HQ>'}}}]});
+      items: [{service_name: 'Investigation', priority, report_due_at: due, quantity: '2', unit_price: '500.00', discount_percentage: '10.00', line_total: '900.00', financial_snapshot: {rules: {show_item_discounts: visible, hospital_name: 'Test Hospital <HQ>'}}}]});
   }
+  it('prints the saved priority and report time without guessing missing times', () => {
+    const html = print(true, 'urgent', '2026-12-29T14:00:00');
+    expect(html).toContain('[URGENT]');
+    expect(html).toContain('Est. 29/12/26');
+    expect(print(true, 'stat')).toContain('[STAT]');
+    expect(print(true, 'stat')).toContain('Confirm report time');
+    expect(print(true)).not.toContain('Est.');
+  });
   it('shows item discounts when configured and prints the current payable and refunds', () => {
     const html = print(true);
-    expect(html).toContain('<td>10.00</td>');
+    expect(html).toContain('10.00% off');
     expect(html).toContain('Net payable after credits');
     expect(html).toContain('Refunded');
     expect(html).toContain('Investigation × 2');
-    expect(html).toContain('Test Hospital &lt;HQ&gt;');
+    expect(html).not.toContain('Test Hospital');
+    expect(html).toContain('MONEY RECEIPT');
+    expect(html).toContain('data-preprinted-letterhead');
   });
   it('hides item percentages while retaining the total discount and actual net amount', () => {
     const html = print(false);
-    expect(html).not.toContain('<td>10.00</td>');
+    expect(html).not.toContain('10.00% off');
     expect(html).toContain('Item Discount');
-    expect(html).toContain('<td>—</td>');
+    expect(html).toContain('450.00');
+    expect(html).toContain('size: A5 portrait');
   });
 });

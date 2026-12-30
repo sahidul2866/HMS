@@ -39,6 +39,9 @@ export class BillingServiceApi extends ApiBaseService {
   listTypes(): Observable<BillingType[]> { return this.http.get<BillingType[]>(this.url('/billing/types')); }
   createType(payload: {code:string;name:string;department:string}): Observable<BillingType> { return this.http.post<BillingType>(this.url('/billing/types'),payload); }
   listDoctors(): Observable<ReferredDoctor[]> { return this.http.get<ReferredDoctor[]>(this.url('/billing/doctors')); }
+  findReferrers(params: { q: string } | { referrer_id: string }): Observable<ReferredDoctor[]> {
+    return this.http.get<ReferredDoctor[]>(this.url('/billing/referrers'), { params });
+  }
   createDoctor(payload: CreateReferredDoctorPayload): Observable<ReferredDoctor> {
     return this.http.post<ReferredDoctor>(this.url('/billing/doctors'), payload);
   }
@@ -46,10 +49,10 @@ export class BillingServiceApi extends ApiBaseService {
   postOperation<T>(path:string,payload:unknown): Observable<T> { return this.http.post<T>(this.url('/billing/'+path),payload); }
   amendInvoice(id:string,payload:unknown): Observable<BillingInvoice> { return this.http.patch<BillingInvoice>(this.url('/billing/invoices/'+id),payload); }
 
-  refreshServices():Observable<BillingService[]> {this.cache.clear('billing:services:v3');return this.listServices();}
+  refreshServices():Observable<BillingService[]> {this.cache.clear('billing:services:v5');return this.listServices();}
 
   listServices(): Observable<BillingService[]> {
-    return this.cache.getPersistent('billing:services:v3', () => this.http.get<BillingService[]>(this.url('/billing/services')));
+    return this.cache.getPersistent('billing:services:v5', () => this.http.get<BillingService[]>(this.url('/billing/services')));
   }
 
   getSettings(): Observable<BillingSettings> {
@@ -209,7 +212,7 @@ export class BillingServiceApi extends ApiBaseService {
 
   clearServicesCache(): void {
     this.cache.clear('billing:services');
-    this.cache.clear('billing:services:v3');
+    this.cache.clear('billing:services:v5');
   }
 
   clearSettingsCache(): void {

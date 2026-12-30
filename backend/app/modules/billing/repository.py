@@ -89,10 +89,25 @@ class BillingRepository:
         self.db.flush()
         return service
 
-    def list_doctors(self, branch_id: UUID | None) -> list[ReferredDoctor]:
-        stmt = select(ReferredDoctor).order_by(ReferredDoctor.full_name.asc())
+    def list_doctors(self, branch_id: UUID | None, *, q: str | None = None, referrer_id: UUID | None = None) -> list[ReferredDoctor]:
+        stmt = select(ReferredDoctor)
         if branch_id:
             stmt = stmt.where((ReferredDoctor.branch_id == branch_id) | (ReferredDoctor.branch_id.is_(None)))
+        if referrer_id is not None:
+            stmt = stmt.where(ReferredDoctor.id == referrer_id, ReferredDoctor.is_active.is_(True))
+        if q is not None:
+            term = q.strip()
+            if len(term) < 2:
+                return []
+            stmt = stmt.where(
+                ReferredDoctor.is_active.is_(True),
+                or_(
+                    ReferredDoctor.doctor_code.icontains(term, autoescape=True),
+                    ReferredDoctor.full_name.icontains(term, autoescape=True),
+                    ReferredDoctor.specialty.icontains(term, autoescape=True),
+                ),
+            ).order_by((func.lower(ReferredDoctor.doctor_code) == term.lower()).desc()).limit(25)
+        stmt = stmt.order_by(ReferredDoctor.full_name.asc(), ReferredDoctor.doctor_code.asc())
         return list(self.db.scalars(stmt))
 
     def find_doctor_by_code(self, doctor_code: str, branch_id: UUID | None) -> ReferredDoctor | None:

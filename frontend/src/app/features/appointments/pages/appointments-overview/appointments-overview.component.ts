@@ -1,3 +1,4 @@
+import { DoctorLabelPipe } from '../../../../shared/pipes/doctor-label.pipe';
 import { AppointmentConfirmationComponent } from '../../components/appointment-confirmation/appointment-confirmation.component';
 import { CommonModule } from '@angular/common';
 import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
@@ -17,7 +18,7 @@ import { AppointmentJourneyService } from '../../services/appointment-journey.se
 @Component({
   selector: 'app-appointments-overview',
   standalone: true,
-  imports: [AppointmentConfirmationComponent, CommonModule, FormsModule, ReactiveFormsModule],
+  imports: [DoctorLabelPipe, AppointmentConfirmationComponent, CommonModule, FormsModule, ReactiveFormsModule],
   templateUrl: './appointments-overview.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./appointments-overview.component.scss'],

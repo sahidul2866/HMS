@@ -71,7 +71,7 @@
               <select aria-label="Doctor" [(ngModel)]="currentDraft.target_id" [ngModelOptions]="{ standalone: true }">
                 <option value="">Use as default</option>
                 @for (doctor of doctors; track doctor.id) {
-                  <option [value]="doctor.id">{{ doctor.full_name }}</option>
+                  <option [value]="doctor.id">{{ doctor | doctorLabel }}</option>
                 }
               </select>
             </label>

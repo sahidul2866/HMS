@@ -4,6 +4,11 @@
       <p>{{ userName }}</p>
       <h1>{{ roleTitle }}</h1>
     </div>
+    <nav class="illustrated-guide" aria-label="Illustrated user manual">
+      <strong>Step-by-step guide with screenshots</strong>
+      <a class="primary-btn" [href]="'assets/manual/index.html?lang=en#' + guideRole" target="_blank" rel="noopener">English manual ↗</a>
+      <a class="secondary-btn" lang="bn" [href]="'assets/manual/index.html?lang=bn#' + guideRole" target="_blank" rel="noopener">বাংলা নির্দেশিকা ↗</a>
+    </nav>
   </header>
 
   <div class="group-grid manual-grid">

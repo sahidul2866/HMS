@@ -18,7 +18,7 @@
   <form class="page-card table-toolbar" (ngSubmit)="loadCurrentTab()">
     <div class="table-toolbar__main">
       <div class="table-toolbar__filters">
-        <label class="field"><span>Doctor</span><select name="doctor" [(ngModel)]="filters.doctor_id"><option value="">All doctors</option><option *ngFor="let doctor of doctors" [value]="doctor.id">{{ doctor.full_name }}</option></select></label>
+        <label class="field"><span>Doctor</span><select name="doctor" [(ngModel)]="filters.doctor_id"><option value="">All doctors</option><option *ngFor="let doctor of doctors" [value]="doctor.id">{{ doctor | doctorLabel }}</option></select></label>
         <label class="field"><span>Department</span><input name="department" [(ngModel)]="filters.department" placeholder="Department" /></label>
         <label class="field"><span>Date</span><input name="date" type="date" [(ngModel)]="filters.date" /></label>
         <label class="field"><span>Status</span><select name="status" [(ngModel)]="filters.status"><option value="">All statuses</option><option value="scheduled">Scheduled</option><option value="payment_pending">Payment pending</option><option value="waiting">Waiting</option><option value="ready_to_join">Ready to join</option><option value="in_consultation">In consultation</option><option value="completed">Completed</option><option value="no_show">No show</option><option value="cancelled">Cancelled</option></select></label>
@@ -124,7 +124,7 @@
     <header class="modal-header"><div><h2 class="section-title">{{ modal.replace('-', ' ') }}</h2><div class="section-copy">Complete the required telemedicine details and save.</div></div><button class="secondary-btn" type="button" (click)="closeModal()">Close</button></header>
     <ng-container *ngIf="modal === 'appointment'">
       <select name="patient" [(ngModel)]="appointmentForm['patient_id']"><option *ngFor="let patient of patients" [value]="patient.id">{{ patient.first_name }} {{ patient.last_name }} · {{ patient.patient_number }}</option></select>
-      <select name="doctor" [(ngModel)]="appointmentForm['doctor_user_id']" (ngModelChange)="loadAppointmentSlots()"><option *ngFor="let doctor of doctors" [value]="doctor.id">{{ doctor.full_name }}</option></select>
+      <select name="doctor" [(ngModel)]="appointmentForm['doctor_user_id']" (ngModelChange)="loadAppointmentSlots()"><option *ngFor="let doctor of doctors" [value]="doctor.id">{{ doctor | doctorLabel }}</option></select>
       <input name="departmentName" [(ngModel)]="appointmentForm['department_name']" placeholder="Department" />
       <input name="appointmentDate" type="date" [(ngModel)]="appointmentForm['appointment_date']" (ngModelChange)="loadAppointmentSlots()" />
       <select name="appointmentAt" [(ngModel)]="appointmentForm['appointment_at']" [disabled]="appointmentSlotsLoading || !availableAppointmentSlots().length">

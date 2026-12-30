@@ -861,6 +861,7 @@ class OPDConvertToIPD(BaseModel):
 
 
 class ClinicalInvestigationWorkItemRead(BaseModel):
+    priority: str = "routine"
     report_release_allowed: bool = False
     report_release_status: str = "pending"
     tentative_report_at: datetime | None = None

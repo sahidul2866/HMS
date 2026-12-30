@@ -1,3 +1,4 @@
+import { DoctorLabelPipe } from '../../../../shared/pipes/doctor-label.pipe';
 import { printHospitalDocument } from '../../../../shared/utils/hospital-branding';
 import { AppointmentConfirmationComponent } from '../../../appointments/components/appointment-confirmation/appointment-confirmation.component';
 import { CommonModule } from '@angular/common';
@@ -96,7 +97,7 @@ interface PatientPreferences {
 @Component({
   selector: 'app-patient-portal',
   standalone: true,
-  imports: [AppointmentConfirmationComponent, CommonModule, FormsModule, ReactiveFormsModule, DialogDirective],
+  imports: [DoctorLabelPipe, AppointmentConfirmationComponent, CommonModule, FormsModule, ReactiveFormsModule, DialogDirective],
   templateUrl: './patient-portal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./patient-portal.component.scss'],

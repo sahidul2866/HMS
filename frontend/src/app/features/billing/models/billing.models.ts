@@ -2,7 +2,14 @@ import { Patient } from '../../patients/models/patient.models';
 
 export interface BillingType { id: string; code: string; name: string; department: string; }
 
+export type TestPriority = 'normal' | 'urgent' | 'stat';
+
 export interface BillingService {
+  urgent_price?: string | null;
+  stat_price?: string | null;
+  normal_hours?: number | null;
+  urgent_hours?: number | null;
+  stat_hours?: number | null;
   billing_type_id?: string | null;
   id: string;
   service_code: string;
@@ -64,6 +71,7 @@ export interface CreateReferredDoctorPayload {
 }
 
 export interface BillingInvoiceItemPayload {
+  priority?: TestPriority;
   unit_price_override?: number | null;
   override_reason?: string | null;
   billing_service_id?: string | null;
@@ -188,6 +196,10 @@ export interface BillingReturnPayload {
 }
 
 export interface BillingInvoiceItem {
+  priority?: TestPriority | null;
+  delivery_hours?: number | null;
+  report_due_at?: string | null;
+  service_code?: string | null;
   financial_snapshot?: { policy_id?: string; rules?: { show_item_discounts?: boolean; hospital_name?: string; hospital_address?: string; hospital_contact?: string } } | null;
   net_amount?: string;
   returnable_quantity?: string;

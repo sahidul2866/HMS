@@ -222,7 +222,7 @@ export const appRoutes: Routes = [
         path: 'manual',
         loadComponent: () => import('./features/keyboard/pages/shortcut-settings/shortcut-settings.component').then(module => module.ShortcutSettingsComponent),
         canActivate: [permissionGuard],
-        data: { permissions: ['dashboard.view'], tabLabel: 'User Manual' },
+        data: { permissions: ['dashboard.view', 'patient.portal.view'], permissionMode: 'any', tabLabel: 'User Manual' },
       },
       { path: 'keyboard/shortcuts', redirectTo: 'manual', pathMatch: 'full' },
       {

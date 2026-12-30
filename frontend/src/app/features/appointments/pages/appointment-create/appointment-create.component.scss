@@ -122,6 +122,16 @@
   margin-top: 1rem;
 }
 
+.appointment-details {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 1100px) {
+  .appointment-details {
+    grid-template-columns: minmax(10rem, 1fr) minmax(0, 2.4fr) minmax(12rem, 1fr);
+  }
+}
+
 .slot-grid-wrap {
   margin-top: 1rem;
   display: grid;

@@ -311,7 +311,7 @@ export const menuSections: MenuSection[] = [
       { label: 'Notification Settings', icon: 'settings', route: '/notifications/settings', permissions: ['notification.configure'] },
       { label: 'AI Assistant', icon: 'settings', route: '/ai/settings', permissions: ['ai.assistant.configure'] },
       { label: 'Barcode & QR', icon: 'settings', route: '/scanner/settings', permissions: ['scanner.settings.manage'] },
-      { label: 'User Manual', icon: 'settings', route: '/manual', permissions: ['dashboard.view'] },
+      { label: 'User Manual', icon: 'settings', route: '/manual', permissions: ['dashboard.view', 'patient.portal.view'], permissionMode: 'any' },
       { label: 'Users', icon: 'users', route: '/admin/users', permissions: ['settings.user.manage'] },
       { label: 'Roles', icon: 'shield', route: '/admin/roles', permissions: ['settings.role.manage'] },
     ],

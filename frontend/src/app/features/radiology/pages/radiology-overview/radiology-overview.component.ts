@@ -13,12 +13,14 @@ import { printRadiologyEnvelopeLabel } from '../../../../shared/utils/radiology-
 import { InvestigationWorkItem, RadiologySimulatorMachine, RadiologySummary } from '../../models/radiology.models';
 import { RadiologyServiceApi } from '../../services/radiology.service';
 
-type WorklistSortField = 'visit_date' | 'patient_name' | 'item_name' | 'status' | 'room_number';
+import { DiagnosticPriorityComponent, prioritySortKey } from '../../../../shared/components/diagnostic-priority.component';
+
+type WorklistSortField = 'priority' | 'visit_date' | 'patient_name' | 'item_name' | 'status' | 'room_number';
 
 @Component({
   selector: 'app-radiology-overview',
   standalone: true,
-  imports: [CommonModule, FormsModule, PatientContextPanelComponent],
+  imports: [CommonModule, FormsModule, PatientContextPanelComponent, DiagnosticPriorityComponent],
   templateUrl: './radiology-overview.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./radiology-overview.component.scss'],
@@ -36,7 +38,7 @@ export class RadiologyOverviewComponent {
   queueStatus = '';
   private readonly injector = inject(Injector);
   @ViewChild('queueHeading') queueHeading?: ElementRef<HTMLElement>;
-  sortField: WorklistSortField = 'visit_date';
+  sortField: WorklistSortField = 'priority';
   sortDirection: 'asc' | 'desc' = 'desc';
   selectedItem: InvestigationWorkItem | null = null;
   reportFindings = '';
@@ -417,6 +419,6 @@ export class RadiologyOverviewComponent {
   }
 
   private sortValue(item: InvestigationWorkItem, field: WorklistSortField): string {
-    return String(item[field] || '');
+    return field === 'priority' ? prioritySortKey(item) : String(item[field] || '');
   }
 }

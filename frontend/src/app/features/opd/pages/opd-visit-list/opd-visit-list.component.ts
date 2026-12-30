@@ -1,3 +1,4 @@
+import { DoctorLabelPipe } from '../../../../shared/pipes/doctor-label.pipe';
 import { CommonModule } from '@angular/common';
 import { Component, HostListener, OnDestroy, inject, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -68,7 +69,7 @@ const DEFAULT_PRESCRIPTION_SECTIONS: PrescriptionSectionView[] = [
 @Component({
   selector: 'app-opd-visit-list',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [DoctorLabelPipe, CommonModule, FormsModule],
   templateUrl: './opd-visit-list.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./opd-visit-list.component.scss'],

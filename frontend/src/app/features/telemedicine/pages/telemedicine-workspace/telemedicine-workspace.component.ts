@@ -1,3 +1,4 @@
+import { DoctorLabelPipe } from '../../../../shared/pipes/doctor-label.pipe';
 import { CommonModule, KeyValue } from '@angular/common';
 import { Component, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -20,7 +21,7 @@ type TelemedicineTab = 'dashboard' | 'appointments' | 'waiting-room' | 'consulta
 @Component({
   selector: 'app-telemedicine-workspace',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [DoctorLabelPipe, CommonModule, FormsModule],
   templateUrl: './telemedicine-workspace.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./telemedicine-workspace.component.scss'],

@@ -529,6 +529,7 @@ def test_employee_advance_payroll_recovery_and_insufficient_funds_rollback(db):
 def test_reports_reconcile_ten_thousand_balanced_journals_with_measured_latency(db):
     import json,time
     from pathlib import Path
+    from tempfile import gettempdir
     from datetime import datetime,UTC
     from sqlalchemy import insert
     actor,_,management=setup(db);cash_id=uuid4();income_id=uuid4();count=10000;now=datetime.now(UTC)
@@ -542,7 +543,7 @@ def test_reports_reconcile_ten_thousand_balanced_journals_with_measured_latency(
     assert Decimal(book['total_debit'])==count==Decimal(book['total_credit'])
     assert Decimal(book['profit_and_loss']['net_profit'])==count
     assert book['balance_sheet']['equation_difference']=='0.00'
-    Path('/tmp/hms-accounting-performance.json').write_text(json.dumps({'journals':count,'lines':len(lines),'statement_service_ms':elapsed,'scope':'Local PostgreSQL complete statements, cash-flow aggregation and hydration; synthetic balanced ledger, not production latency'},indent=2))
+    (Path(gettempdir()) / 'hms-accounting-performance.json').write_text(json.dumps({'journals':count,'lines':len(lines),'statement_service_ms':elapsed,'scope':'Local PostgreSQL complete statements, cash-flow aggregation and hydration; synthetic balanced ledger, not production latency'},indent=2))
     assert elapsed<5000
 
 
