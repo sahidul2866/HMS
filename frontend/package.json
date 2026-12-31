@@ -45,7 +45,7 @@
     "http-proxy-middleware": "^4.2.2",
     "terser": "^5.51.4",
     "@angular/build": {
-      "glob": "^15.0.9"
+      "glob": "^15.0.14"
     }
   }
 }
