@@ -90,7 +90,14 @@ export interface BillingInvoiceItemPayload {
   source_item_id?: string | null;
 }
 
+export interface AdditionalReferral {
+  position: 2 | 3;
+  source: 'directory' | 'staff';
+  id: string;
+}
+
 export interface CreateBillingInvoicePayload {
+  additional_referrals?: AdditionalReferral[];
   request_id?: string;
   initial_payments?: import("../components/split-payment.component").PaymentEntry[];
   billing_type_id?: string | null;
@@ -243,6 +250,7 @@ export interface BillingInvoice {
   internal_referral_user_id?: string | null;
   referred_doctor_id?: string | null;
   referred_doctor_name?: string | null;
+  additional_referrals?: (AdditionalReferral & { name: string })[] | null;
   status: string;
   payment_status: string;
   void_reason?: string | null;
@@ -287,6 +295,7 @@ export interface BillingInvoiceListItem {
   due_amount: string;
   total_amount: string;
   referred_doctor_name?: string | null;
+  additional_referrals?: (AdditionalReferral & { name: string })[] | null;
   created_at: string;
 }
 

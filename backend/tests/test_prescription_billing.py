@@ -218,10 +218,23 @@ def test_prescription_checkout_browser(database, monkeypatch, tmp_path):
     root = Path(__file__).resolve().parents[2]
     build = root / "frontend/dist" / os.getenv("HMS_TEST_BUILD", "mediprofit-frontend") / "browser"
     with Session(database, expire_on_commit=False) as session:
+        from app.models.billing import ReferredDoctor, BillingItemConfig
         actor, patient, current = setup_prescription(session)
         actor_id, mrn = actor.id, patient.patient_number
-        session.add(Patient(branch_id=actor.branch_id, first_name="Family", last_name="Member",
-                            phone="01712345678", patient_number="PAT-SHARED"))
+        family = Patient(branch_id=actor.branch_id, first_name="Family", last_name="Member",
+                         gender="Female", reported_age_value=40, reported_age_unit="years",
+                         phone="01712345678", patient_number="PAT-20261231090100-ABCD")
+        session.add(family)
+        session.add_all(ReferredDoctor(branch_id=actor.branch_id, doctor_code=f"RF{i}",
+                                      full_name=f"Demo referral {i}") for i in (1, 2, 3))
+        session.flush()
+        manager = BillingServiceManager(session)
+        manager.list_services(actor)
+        settings = {row.service_code: row for row in session.scalars(select(BillingItemConfig))}
+        manager.create_invoice(BillingInvoiceCreate(patient_id=family.id, items=[
+            BillingInvoiceItemCreate(billing_service_id=settings[code].id, quantity=1)
+            for code in ("CBC", "OTHER", "CXR")
+        ]), actor, {})
         session.commit()
 
     def test_db():

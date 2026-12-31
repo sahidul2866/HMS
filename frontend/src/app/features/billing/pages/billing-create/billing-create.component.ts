@@ -16,7 +16,6 @@ import { SessionService } from '../../../../core/services/session.service';
 import { UiStateService } from '../../../../core/services/ui-state.service';
 import { PatientContextPanelComponent } from '../../../../shared/components/patient-context-panel/patient-context-panel.component';
 import { FormValidationUi } from '../../../../shared/utils/form-validation';
-import { printInvestigationStickers } from '../../../../shared/utils/investigation-sticker-printer';
 import { IPDAdmission } from '../../../ipd/models/ipd.models';
 import { IPDService } from '../../../ipd/services/ipd.service';
 import { OPDVisit } from '../../../opd/models/opd.models';
@@ -103,10 +102,6 @@ export class BillingCreateComponent {
   billingServices: BillingService[] = [];
   medicines: PharmacyMedicine[] = [];
   internalReferralDoctors: User[] = [];
-  readonly referralSearch = this.fb.nonNullable.control('');
-  referralMatches: ReferredDoctor[] = [];
-  selectedReferrer: ReferredDoctor | null = null;
-  referralHint = '';
   billingStep:'patient'|'items'|'payment'='patient';
   changeBillingStep(step:'patient'|'items'|'payment'):void {
     const patient=this.form.getRawValue();
@@ -157,6 +152,10 @@ export class BillingCreateComponent {
     discount_reason: [''],
     internal_referral_user_id: [''],
     referred_doctor_id: [''],
+    second_directory_id: [''],
+    second_staff_id: [''],
+    third_directory_id: [''],
+    third_staff_id: [''],
     discount_percentage: [0, [Validators.min(0), Validators.max(100)]],
     discount_amount: [0, [Validators.min(0)]],
     payment_amount: [0, [Validators.min(0)]],
@@ -168,10 +167,19 @@ export class BillingCreateComponent {
     items: this.fb.array([]),
   });
 
+  readonly referrals = ([
+    { position: 1, title: 'First referral', directory: this.form.controls.referred_doctor_id, staff: this.form.controls.internal_referral_user_id },
+    { position: 2, title: 'Second referral', directory: this.form.controls.second_directory_id, staff: this.form.controls.second_staff_id },
+    { position: 3, title: 'Third referral', directory: this.form.controls.third_directory_id, staff: this.form.controls.third_staff_id },
+  ] as const).map(row => ({
+    ...row, search: this.fb.nonNullable.control(''), selected: null as ReferredDoctor | null,
+    matches: [] as ReferredDoctor[], hint: '',
+  }));
+
   constructor() {
     this.billingService.listTypes().subscribe(types => this.billingTypes = types);
     this.restoreState();
-    this.bindReferralSearch();
+    this.referrals.forEach(row => this.bindReferralSearch(row));
     if (!this.items.length) {
       this.addItem();
     }
@@ -237,11 +245,16 @@ export class BillingCreateComponent {
   }
 
   get referralPending(): boolean {
-    return !!this.referralSearch.value.trim() || (!!this.form.controls.referred_doctor_id.value && !this.selectedReferrer);
+    return this.referrals.some(row => !!row.search.value.trim() || (!!row.directory.value && !row.selected));
+  }
+
+  get duplicateReferral(): boolean {
+    const ids = this.referrals.map(row => row.directory.value || row.staff.value).filter(Boolean);
+    return new Set(ids).size !== ids.length;
   }
 
   get readyToPost(): boolean {
-    if (this.referralPending) return false;
+    if (this.referralPending || this.duplicateReferral) return false;
     return !this.prescriptionReviewError && !!this.selectedPatientName && this.selectedPatientName !== 'Pending' && this.selectedItemCount > 0 && !this.getDiscountLimitViolation() && !this.getPaymentLimitViolation();
   }
 
@@ -259,10 +272,6 @@ export class BillingCreateComponent {
   get paymentDuePreview(): number {
     const carriedPayment = this.draft?.billing_stage === 'ipd_final' ? Number(this.draft.prior_paid_amount || 0) : 0;
     return Math.max(0, Number(this.preview?.total_amount ?? 0) - carriedPayment);
-  }
-
-  get stickerItemCount(): number {
-    return this.getInvoiceItemsPayload().filter((item) => this.isInvestigationModule(item.source_module)).length;
   }
 
   get invoiceOverviewItems(): Array<{ label: string; value: string; tone: string }> {
@@ -760,31 +769,31 @@ export class BillingCreateComponent {
     return value === null || value === undefined || value === '' ? null : Number(value);
   }
 
-  private bindReferralSearch(): void {
-    const control = this.form.controls.referred_doctor_id;
+  private bindReferralSearch(row: BillingCreateComponent['referrals'][number]): void {
+    const control = row.directory;
     control.valueChanges.pipe(
       startWith(control.value), distinctUntilChanged(),
       switchMap(id => {
-        this.referralSearch.reset();
-        if (id && id === this.selectedReferrer?.id) return of([this.selectedReferrer]);
-        this.selectedReferrer = null;
+        row.search.reset();
+        if (id && id === row.selected?.id) return of([row.selected]);
+        row.selected = null;
         return id ? this.billingService.findReferrers({ referrer_id: id }).pipe(catchError(() => of([]))) : of([]);
       }),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe(rows => {
-      this.selectedReferrer = rows[0] ?? null;
-      if (control.value && !this.selectedReferrer) {
+      row.selected = rows[0] ?? null;
+      if (control.value && !row.selected) {
         control.setValue('');
         this.notificationService.warning('Could not verify the referral. Please select it again.');
       }
     });
-    this.referralSearch.valueChanges.pipe(
+    row.search.valueChanges.pipe(
       switchMap(value => {
         const q = value.trim();
-        this.referralMatches = [];
-        this.referralHint = q.length === 1 ? 'Type at least 2 characters.' : '';
+        row.matches = [];
+        row.hint = q.length === 1 ? 'Type at least 2 characters.' : '';
         if (q.length < 2) return of([]);
-        this.referralHint = 'Searching…';
+        row.hint = 'Searching…';
         return timer(250).pipe(
           switchMap(() => this.billingService.findReferrers({ q })),
           catchError(() => of(null)),
@@ -792,22 +801,24 @@ export class BillingCreateComponent {
       }),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe(rows => {
-      this.referralMatches = rows ?? [];
-      if (this.referralSearch.value.trim().length >= 2) {
-        this.referralHint = rows === null ? 'Search failed. Please try again.' :
+      row.matches = rows ?? [];
+      if (row.search.value.trim().length >= 2) {
+        row.hint = rows === null ? 'Search failed. Please try again.' :
           !rows.length ? 'No matching referrals.' : rows.length === 25 ? 'Showing 25 matches. Type more to narrow the list.' : '';
       }
     });
   }
 
-  chooseReferrer(doctor: ReferredDoctor | null): void {
-    this.selectedReferrer = doctor;
-    this.form.patchValue({ internal_referral_user_id: '', referred_doctor_id: doctor?.id ?? '' });
+  chooseReferrer(row: BillingCreateComponent['referrals'][number], doctor: ReferredDoctor | null): void {
+    row.selected = doctor;
+    row.staff.setValue('');
+    row.directory.setValue(doctor?.id ?? '');
+    row.search.reset();
   }
 
-  onInternalReferralChanged(): void {
-    this.form.controls.referred_doctor_id.setValue('');
-    this.referralSearch.reset();
+  onInternalReferralChanged(row: BillingCreateComponent['referrals'][number]): void {
+    row.directory.setValue('');
+    row.search.reset();
   }
 
   recalculatePreview(): void {
@@ -892,7 +903,7 @@ export class BillingCreateComponent {
     this.prefillMessage = '';
     this.selectedPatient = null;
     this.patientLookupControl.setValue('', { emitEvent: false });
-    this.referralSearch.reset();
+    this.referrals.forEach(row => row.search.reset());
     this.form.reset({
       patient_id: '',
       first_name: '',
@@ -924,6 +935,10 @@ export class BillingCreateComponent {
   }
 
   submit(): void {
+    if (this.duplicateReferral) {
+      this.notificationService.warning('Choose a different doctor for each referral.');
+      return;
+    }
     if (this.referralPending) {
       this.notificationService.warning('Select a referral from the results or clear the search.');
       return;
@@ -981,6 +996,10 @@ export class BillingCreateComponent {
         billing_stage: this.draft?.billing_stage || (this.sourceVisit ? 'opd' : this.sourceAdmission ? 'ipd_interim' : null),
         internal_referral_user_id: value.internal_referral_user_id || null,
         referred_doctor_id: value.referred_doctor_id || null,
+        additional_referrals: this.referrals.flatMap(row => {
+          const id = row.directory.value || row.staff.value;
+          return id && row.position !== 1 ? [{ position: row.position, id, source: row.directory.value ? 'directory' as const : 'staff' as const }] : [];
+        }),
         discount_percentage: this.discountModes.get(this.form)==="amount" ? 0 : Number(value.discount_percentage ?? 0),
         discount_amount: this.discountModes.get(this.form)==="amount" ? Number(value.discount_amount||0) : null,
         note: value.note || null,
@@ -997,25 +1016,19 @@ export class BillingCreateComponent {
             this.form.markAsPristine();
             this.patientLookupControl.markAsPristine();
             const appointmentBilling = !this.isPrescriptionBill && !!this.route.snapshot.queryParamMap.get("appointmentId");
-            const finalAdmissionId = this.draft?.billing_stage === 'ipd_final' ? this.sourceAdmission?.id : null;
             if (this.isPrescriptionBill) {
               this.resetInvoiceDraft();
               this.completed = true;
             } else {
               this.clearDraftKeepContext();
             }
-            this.printInvestigationStickers(postedInvoice);
             this.notificationService.success(`Invoice ${postedInvoice.invoice_number} created successfully.`);
             const hasDue = Number(postedInvoice.due_amount || 0) > 0;
-            if (!hasDue && finalAdmissionId && this.sourceAdmission) {
-              void this.router.navigate(['/ipd/admissions', this.sourceAdmission.id]);
-              return;
-            }
             void this.router.navigate([hasDue ? '/billing/due-payments' : '/billing/list'], {
               queryParams: {
                 invoiceId: postedInvoice.id,
                 confirmSerial: appointmentBilling || postedInvoice.billing_stage === 'opd' ? '1' : null,
-                printInvoice: appointmentBilling ? null : '1',
+                printInvoice: '1',
               },
             });
           };
@@ -1291,37 +1304,6 @@ export class BillingCreateComponent {
     return this.splitPayment?.validation() || null;
   }
 
-  private isInvestigationModule(module?: string | null): boolean {
-    return ['laboratory', 'radiology', 'opd_investigation'].includes(String(module || '').toLowerCase());
-  }
-
-  private printInvestigationStickers(invoice: BillingInvoice): void {
-    const stickers = invoice.items.filter((item) => this.isInvestigationModule(item.source_module));
-    if (!stickers.length) {
-      return;
-    }
-    const patientName = `${invoice.patient.first_name} ${invoice.patient.last_name}`.trim();
-    const printed = printInvestigationStickers(
-      stickers.map((item, index) => {
-        const token = item.source_opd_visit_order_id ? String(item.source_opd_visit_order_id).slice(0, 8).toUpperCase() : `${invoice.invoice_number}-${index + 1}`;
-        return {
-          module: String(item.source_module || 'Investigation').toUpperCase(),
-          token,
-          patientNumber: invoice.patient.patient_number,
-          patientName,
-          invoiceNumber: invoice.invoice_number,
-          testName: item.service_name,
-          roomNumber: item.room_number,
-          quantity: item.quantity,
-        };
-      }),
-      `Investigation Stickers - ${invoice.invoice_number}`
-    );
-    if (!printed) {
-      this.notificationService.warning('Popup blocked. Allow popups to print investigation stickers.');
-    }
-  }
-
   private restoreState(): void {
     const state = this.uiStateService.load<{
       patient_id?: string;
@@ -1336,6 +1318,10 @@ export class BillingCreateComponent {
       discount_reason?: string;
       internal_referral_user_id?: string;
       referred_doctor_id?: string;
+      second_directory_id?: string;
+      second_staff_id?: string;
+      third_directory_id?: string;
+      third_staff_id?: string;
       discount_percentage?: number;
       discount_amount?: number;
       payment_amount?: number;
@@ -1368,6 +1354,10 @@ export class BillingCreateComponent {
       discount_reason: state.discount_reason ?? '',
       internal_referral_user_id: state.referred_doctor_id ? '' : state.internal_referral_user_id ?? '',
       referred_doctor_id: state.referred_doctor_id ?? '',
+      second_directory_id: state.second_directory_id ?? '',
+      second_staff_id: state.second_staff_id ?? '',
+      third_directory_id: state.third_directory_id ?? '',
+      third_staff_id: state.third_staff_id ?? '',
       discount_percentage: state.discount_percentage ?? 0,
       discount_amount: state.discount_amount ?? 0,
       payment_amount: state.payment_amount ?? 0,
@@ -1417,6 +1407,10 @@ export class BillingCreateComponent {
       discount_reason: value.discount_reason ?? '',
       internal_referral_user_id: value.internal_referral_user_id ?? '',
       referred_doctor_id: value.referred_doctor_id ?? '',
+      second_directory_id: value.second_directory_id ?? '',
+      second_staff_id: value.second_staff_id ?? '',
+      third_directory_id: value.third_directory_id ?? '',
+      third_staff_id: value.third_staff_id ?? '',
       discount_percentage: Number(value.discount_percentage ?? 0),
       discount_amount: Number(value.discount_amount ?? 0),
       payment_amount: Number(value.payment_amount ?? 0),
@@ -1430,7 +1424,7 @@ export class BillingCreateComponent {
 
   private clearDraftKeepContext(): void {
     const value = this.form.getRawValue();
-    this.referralSearch.reset();
+    this.referrals.forEach(row => row.search.reset());
     this.form.reset({
       patient_id: value.patient_id ?? '',
       first_name: value.first_name ?? '',
@@ -1717,6 +1711,7 @@ export class BillingCreateComponent {
       patient_id: draft.patient_id,
       internal_referral_user_id: draft.referred_doctor_id ? '' : draft.internal_referral_user_id || this.form.getRawValue().internal_referral_user_id,
       referred_doctor_id: draft.referred_doctor_id ?? '',
+      second_directory_id: '', second_staff_id: '', third_directory_id: '', third_staff_id: '',
       note: draft.note || this.form.getRawValue().note,
     });
     if (!this.isPrescriptionBill) {

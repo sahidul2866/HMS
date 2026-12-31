@@ -13,6 +13,8 @@ from app.models.billing import BillingInvoice, BillingPayment
 
 def fingerprint(payload):
     exclude = {"request_id": True}
+    if not getattr(payload, "additional_referrals", None):
+        exclude["additional_referrals"] = True  # Preserve pre-referral retry hashes.
     # Retrying a pre-priority invoice must produce the original request hash.
     normal = {i: {"priority"} for i, line in enumerate(getattr(payload, "items", []))
               if getattr(line, "priority", None) == "normal"}

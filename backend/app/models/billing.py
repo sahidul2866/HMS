@@ -85,6 +85,7 @@ class BillingInvoice(Base, BaseModelMixin):
     internal_referral_user_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True), ForeignKey("users.id"))
     referred_doctor_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True), ForeignKey("referred_doctors.id"))
     referred_doctor_name: Mapped[str | None] = mapped_column(String(150))
+    additional_referrals: Mapped[list[dict] | None] = mapped_column(JSON)
     sub_total: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
     item_discount_amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False, default=0)
     discount_percentage: Mapped[Decimal] = mapped_column(Numeric(5, 2), nullable=False, default=0)

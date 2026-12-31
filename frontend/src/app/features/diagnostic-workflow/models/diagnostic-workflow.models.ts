@@ -1,9 +1,16 @@
-export interface SampleCollectionItem {
+export interface LabelPatient {
+  patient_number: string;
+  gender?: string | null;
+  date_of_birth?: string | null;
+  reported_age_value?: number | null;
+  reported_age_unit?: string | null;
+}
+
+export interface SampleCollectionItem extends LabelPatient {
   id: string;
   lab_order_id: string;
   lab_order_item_id: string;
   patient_id: string;
-  patient_number: string;
   patient_name: string;
   order_number: string;
   test_name: string;
@@ -29,11 +36,31 @@ export interface SampleCollectionItem {
   source_type?: string;
 }
 
-export interface SampleCollectionLookup {
+export interface SamplePatient extends LabelPatient {
   patient_id: string;
-  patient_number: string;
   patient_name: string;
   mobile?: string | null;
+}
+
+export interface BilledTest {
+  id: string;
+  code?: string | null;
+  name: string;
+  department: string;
+}
+
+export interface SampleLabel {
+  barcode: string;
+  tests: BilledTest[];
+}
+
+export interface SampleCollectionLookup extends SamplePatient {
+  invoice_id?: string | null;
+  invoice_number?: string | null;
+  invoice_date?: string | null;
+  payment_status?: string | null;
+  scanned_label?: string | null;
+  tests: BilledTest[];
   items: SampleCollectionItem[];
 }
 

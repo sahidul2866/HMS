@@ -1,5 +1,8 @@
 import { DoctorLabelPipe } from '../../../../shared/pipes/doctor-label.pipe';
-import { buildA5Invoice, InvoicePrintOptions, reportDeliveryTime } from '../../services/invoice-printer';
+import {
+  buildA5Invoice, DEFAULT_INVOICE_PRINT_OPTIONS, INVOICE_COPY_CHOICES, InvoicePrintOptions,
+  PREPRINTED_TOP_MM, reportDeliveryTime,
+} from '../../services/invoice-printer';
 import { printHospitalDocument } from '../../../../shared/utils/hospital-branding';
 import { SplitPaymentComponent } from '../../components/split-payment.component';
 import { AppointmentHandoverComponent } from '../../../appointments/components/appointment-handover.component';
@@ -18,13 +21,11 @@ import { NotificationService } from '../../../../core/services/notification.serv
 import { SessionService } from '../../../../core/services/session.service';
 import { UiStateService } from '../../../../core/services/ui-state.service';
 import { buildBarcodeSvg, escapePrintHtml } from '../../../../shared/utils/print-layout.utils';
-import { printInvestigationStickers } from '../../../../shared/utils/investigation-sticker-printer';
 import {
   BillingRefund,
   BillingInvoice,
   BillingInvoiceFilters,
   BillingInvoiceListItem,
-  BillingInvoiceSticker,
 } from '../../models/billing.models';
 import { BillingServiceApi } from '../../services/billing.service';
 
@@ -70,7 +71,9 @@ export class BillingDeskComponent {
   invoicePreviewInvoice: BillingInvoice | null = null;
   isBillPreview = false;
   previewReady = false;
-  printOptions: InvoicePrintOptions = { paper: 'preprinted', copies: 'both' };
+  readonly invoiceCopyChoices = INVOICE_COPY_CHOICES;
+  readonly preprintedTopMm = PREPRINTED_TOP_MM;
+  printOptions: InvoicePrintOptions = { ...DEFAULT_INVOICE_PRINT_OPTIONS };
   invoicePreviewHtml: string | null = null;
   invoicePreviewUrl: SafeResourceUrl | null = null;
   collectingPayment = false;
@@ -266,41 +269,6 @@ export class BillingDeskComponent {
       return;
     }
     this.openInvoicePreview(this.latestInvoice);
-  }
-
-  printStickers(): void {
-    if (!this.latestInvoice) {
-      return;
-    }
-    this.printStickersByInvoiceId(this.latestInvoice.id, this.latestInvoice.invoice_number);
-  }
-
-  private printStickersByInvoiceId(invoiceId: string, invoiceNumber?: string): void {
-    this.billingService.getInvoiceStickers(invoiceId).subscribe({
-      next: (stickers) => {
-        if (!stickers.length) {
-          this.notificationService.warning('No sticker-ready billing items found in this invoice.');
-          return;
-        }
-        const printed = printInvestigationStickers(
-          stickers.map((item: BillingInvoiceSticker) => ({
-            module: String(item.source_module || 'billing').toUpperCase(),
-            token: item.token,
-            patientNumber: item.patient_number,
-            patientName: item.patient_name,
-            invoiceNumber: item.invoice_number,
-            testName: item.item_name,
-            roomNumber: item.room_number ?? null,
-            quantity: item.quantity,
-          })),
-          `Item Stickers - ${invoiceNumber || 'Invoice'}`
-        );
-        if (!printed) this.notificationService.warning('Unable to print item stickers.');
-      },
-      error: () => {
-        this.notificationService.error('Failed to load sticker data for this invoice.');
-      },
-    });
   }
 
   private buildInvoicePrintHtml(invoice: BillingInvoice): string {
@@ -568,13 +536,6 @@ export class BillingDeskComponent {
     void printHospitalDocument(frameWindow);
   }
 
-  printStickerPreview(): void {
-    if (!this.invoicePreviewInvoice) {
-      return;
-    }
-    this.printStickersByInvoiceId(this.invoicePreviewInvoice.id, this.invoicePreviewInvoice.invoice_number);
-  }
-
   paymentProviderLabel(code?: string | null): string {
     return ({ bkash: 'bKash', nagad: 'Nagad', rocket: 'Rocket', upay: 'Upay', other: 'Other' } as Record<string, string>)[code ?? ''] ?? this.formatStatus(code ?? '');
   }
@@ -676,7 +637,7 @@ export class BillingDeskComponent {
 
   private openInvoicePreview(invoice: BillingInvoice): void {
     if (!this.isBillPreview || this.invoicePreviewInvoice?.id !== invoice.id) {
-      this.printOptions = { ...this.printOptions, delivery: reportDeliveryTime(invoice.items), remarks: undefined };
+      this.printOptions = { ...DEFAULT_INVOICE_PRINT_OPTIONS, delivery: reportDeliveryTime(invoice.items) };
     }
     this.isBillPreview = true;
     this.invoicePreviewInvoice = invoice;

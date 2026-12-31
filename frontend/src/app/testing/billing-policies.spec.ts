@@ -83,8 +83,38 @@ describe('Invoice financial printing', () => {
     expect(html).toContain('Refunded');
     expect(html).toContain('Investigation × 2');
     expect(html).not.toContain('Test Hospital');
-    expect(html).toContain('MONEY RECEIPT');
-    expect(html).toContain('data-preprinted-letterhead');
+  });
+  it('defaults to three A5 sheets starting at Bill No. below the preprinted title', () => {
+    const html = print(true);
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    expect(doc.body.hasAttribute('data-preprinted-letterhead')).toBeTrue();
+    expect(doc.querySelector('header, .stationery, .receipt-title, img')).toBeNull();
+    expect(html).toContain('margin: 34mm 6mm 12mm');
+    const sheets = Array.from(doc.querySelectorAll('.invoice-copy'));
+    expect(sheets.map(sheet => sheet.querySelector('.barcode b')?.textContent))
+      .toEqual(['Office Copy', 'Lab Copy', 'Patient Copy']);
+    for (const sheet of sheets) {
+      expect(sheet.textContent?.trimStart()).toMatch(/^Bill No\. INV-TEST/);
+      expect(sheet.querySelectorAll('.item').length).toBe(1);
+      expect(sheet.querySelector('.closing footer')?.textContent)
+        .toContain(sheet.querySelector('.barcode b')!.textContent!);
+    }
+  });
+  it('keeps a single-copy choice for this reprint and restores preprinted copies on reopening', () => {
+    const desk = Object.create(BillingDeskComponent.prototype);
+    desk.latestInvoice = {id: 'demo', invoice_number: 'INV-TEST', patient: {first_name: 'Test'}, items: []};
+    desk.buildPreviewUrl = () => 'preview';
+    desk.router = {navigate: () => Promise.resolve(true)};
+    desk.printInvoice();
+    desk.updatePrintOptions({paper: 'plain', copies: 'lab', remarks: 'Reprint'});
+    const preview = () => new DOMParser().parseFromString(desk.invoicePreviewHtml, 'text/html');
+    expect(preview().querySelectorAll('.invoice-copy').length).toBe(1);
+    expect(preview().querySelector('.barcode b')?.textContent).toBe('Lab Copy');
+    expect(preview().querySelector('.receipt-title')).not.toBeNull();
+    desk.closeInvoicePreview();
+    desk.printInvoice();
+    expect(preview().querySelectorAll('.invoice-copy').length).toBe(3);
+    expect(preview().querySelector('header, .receipt-title, .note')).toBeNull();
   });
   it('hides item percentages while retaining the total discount and actual net amount', () => {
     const html = print(false);

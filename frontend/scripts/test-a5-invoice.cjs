@@ -12,7 +12,7 @@ const {BitArray, Code128Reader}=require('@zxing/library');
   await fs.mkdir(out,{recursive:true});
   const {branding}=JSON.parse(await fs.readFile(path.join(root,'../deployment/hospitals/saveon.json'),'utf8'));
   const bundle=await build({stdin:{contents:`export {runtimeConfig} from './src/app/core/config/runtime-config';
-    export {applyHospitalPrintBranding} from './src/app/shared/utils/hospital-branding';
+    export {printHospitalDocument} from './src/app/shared/utils/hospital-branding';
     export {buildA5Invoice} from './src/app/features/billing/services/invoice-printer';`,
     resolveDir:root,loader:'ts'},format:'iife',globalName:'Receipt',bundle:true,write:false});
   const names=['Complete Blood Count','Serum Creatinine','Random Blood Sugar','Lipid Profile','Urine R/E','Thyroid Stimulating Hormone','Chest X-ray PA View','Whole Abdomen Ultrasound','ECG','ALT (SGPT)','ESR','Blood Group & Rh','Serum Uric Acid','Calcium','Electrolytes'];
@@ -22,8 +22,16 @@ const {BitArray, Code128Reader}=require('@zxing/library');
     await page.route('http://127.0.0.1:4199/**',r=>r.request().url().endsWith('.jpg')
       ?r.fulfill({path:path.join(root,'src/assets/hospital/saveon-logo.jpg')})
       :r.fulfill({contentType:'text/html',body:'<!doctype html><html><body></body></html>'}));
-    for(const [paper,copies,n] of [['preprinted','both',15],['plain','patient',15],['preprinted','office',1],['preprinted','both',63],['plain','both',63]]){
+    const labels = {
+      all: ['Office Copy', 'Lab Copy', 'Patient Copy'], both: ['Office Copy', 'Patient Copy'],
+      office: ['Office Copy'], lab: ['Lab Copy'], patient: ['Patient Copy'],
+    };
+    for(const [paper,copies,n] of [['preprinted','all',15],['preprinted','all',1],['plain','patient',15],
+      ['preprinted','office',1],['preprinted','lab',1],['preprinted','patient',1],['preprinted','both',15],
+      ['preprinted','all',24],['preprinted','all',26],['preprinted','all',63],['plain','all',63]]){
       const key=paper+'-'+copies+'-'+n;
+      const count=labels[copies].length;
+      await page.emulateMedia({media:'screen'});
       await page.goto('http://127.0.0.1:4199/');
       await page.addScriptTag({content:bundle.outputFiles[0].text});
       const items=Array.from({length:n},(_,i)=>({service_code:'TEST-'+String(i+1).padStart(3,'0'),
@@ -35,21 +43,35 @@ const {BitArray, Code128Reader}=require('@zxing/library');
         payments:[{payment_method:'Cash',receipt_number:'DEMO-001',amount:n===1?50:n*200-100}],status:'posted'};
       const html=await page.evaluate(({invoice,branding,paper,copies,n})=>{
         Receipt.runtimeConfig.hospitalBranding=branding;
-        return Receipt.buildA5Invoice(invoice,'36',n===15?'Taka Two Thousand Nine Hundred Only':n===1?'Taka One Hundred Only':'Taka Twelve Thousand Five Hundred Only',{paper,copies,delivery:'2026-12-28T18:00'});
+        const words = {1:'One Hundred',15:'Two Thousand Nine Hundred',24:'Four Thousand Seven Hundred',
+          26:'Five Thousand One Hundred',63:'Twelve Thousand Five Hundred'};
+        const options = paper==='preprinted' && copies==='all' && n===1
+          ? undefined : {paper,copies,delivery:'2026-12-28T18:00'};
+        return Receipt.buildA5Invoice(invoice,'36',`Taka ${words[n]} Only`,options);
       },{invoice,branding,paper,copies,n});
       await page.setContent(html);
-      await page.evaluate(()=>Receipt.applyHospitalPrintBranding(document));
-      assert.equal(await page.locator('header').count(),paper==='plain'?(copies==='both'?2:1):0);
+      assert.equal(await page.evaluate(async()=>{
+        let prints=0;
+        window.print=()=>{prints++};
+        await Receipt.printHospitalDocument(window);
+        return prints;
+      }),1,key+' should print all selected copies in one job');
+      assert.equal(await page.locator('header').count(),paper==='plain'?count:0);
+      assert.deepEqual(await page.locator('.barcode b').allTextContents(),labels[copies]);
       if(paper==='preprinted'){
-        assert.equal(await page.locator('body').innerText().then(s=>s.trim().split('\n')[0]),'MONEY RECEIPT');
+        for(const sheet of await page.locator('.invoice-copy').all()){
+          assert.match((await sheet.innerText()).trimStart(),/^Bill No\./);
+          assert.equal(await sheet.locator('.stationery, .receipt-title, img').count(),0);
+          const gap=await sheet.evaluate(el=>(el.querySelector('.identity').getBoundingClientRect().top-el.getBoundingClientRect().top)*25.4/96);
+          assert(Math.abs(gap-34)<0.2,key+' preview starts at '+gap);
+        }
       }
       await page.evaluate(async()=>{await document.fonts.ready;await Promise.all([...document.images].map(img=>img.decode()))});
       await page.emulateMedia({media:'print'});
-      const count=copies==='both'?2:1;
       assert.equal(await page.locator('.invoice-copy').count(),count);
       assert.equal(await page.locator('.item').count(),n*count);
       assert.equal(await page.locator('.stationery:visible').count(),paper==='plain'?count:0);
-      assert.equal(await page.locator('.receipt-title:visible').count(),count);
+      assert.equal(await page.locator('.receipt-title:visible').count(),paper==='plain'?count:0);
       assert.equal(await page.locator('.barcode svg').count(),count);
       // Rasterize at 300 dpi and read the full production-length identifier.
       const scan=await page.locator('.barcode svg').first().evaluate(async svg=>{
@@ -69,7 +91,7 @@ const {BitArray, Code128Reader}=require('@zxing/library');
       assert.equal(new Code128Reader().decodeRow(0,bits,null).getText(),invoice.invoice_number);
       assert.equal(await page.locator('.stamp').first().textContent(),n===1?'DUE':'PAID');
       const first=await page.locator('tr.item').first().evaluate(row=>row.getBoundingClientRect().top*25.4/96);
-      const mm=first+(paper==='plain'?5:27);
+      const mm=first+(paper==='plain'?5:34);
       assert(Math.abs(mm-50.8)<1.5,key+' first row at '+mm);
       await page.pdf({path:path.join(out,key+'.pdf'),preferCSSPageSize:true,printBackground:true});
       await page.emulateMedia({media:'screen'});

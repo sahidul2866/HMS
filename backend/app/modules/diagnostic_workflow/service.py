@@ -1,11 +1,12 @@
 from datetime import UTC, datetime, timedelta
+from secrets import randbelow
 from uuid import uuid4
 
-from sqlalchemy import String, or_, select, text
+from sqlalchemy import String, func, or_, select, text
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.exceptions import AppException
-from app.models.billing import BillingInvoice, BillingInvoiceItem
+from app.models.billing import BillingInvoice, BillingInvoiceItem, BillingItemConfig
 from app.models.billing_links import BillingItemLink
 from app.models.diagnostic_workflow import DiagnosticSample, ReportDelivery
 from app.models.laboratory import LabOrder, LabOrderItem, LabResult
@@ -17,7 +18,25 @@ from app.models.user import User
 from app.modules.laboratory.service import LaboratoryService
 from app.modules.radiology.service import RadiologyService
 from app.modules.audit.service import AuditService
-from app.schemas.diagnostic_workflow import ReportDeliveryCreate, SampleActionCreate, SampleCollectionCreate
+from app.schemas.diagnostic_workflow import ReportDeliveryCreate, SampleActionCreate, SampleCollectionCreate, SampleLabelRequest
+from app.utils.phone import normalize_phone, patient_phone_expr
+from app.core.licensing import domain_allowed
+
+
+def _demographics(patient):
+    return {field: getattr(patient, field) for field in
+            ("gender", "date_of_birth", "reported_age_value", "reported_age_unit")}
+
+
+def _identity(patient):
+    return {**_demographics(patient), "patient_id": patient.id, "patient_number": patient.patient_number,
+            "patient_name": f"{patient.first_name} {patient.last_name}".strip(), "mobile": patient.phone}
+
+
+def _local_phone(value):
+    digits = normalize_phone(value) or ""
+    return digits.removeprefix("0088") if digits.startswith("00880") else digits.removeprefix("88") if digits.startswith("880") else digits
+
 
 
 class DiagnosticWorkflowService:
@@ -25,7 +44,6 @@ class DiagnosticWorkflowService:
         self.db = db
 
     def _has_eligible_diagnostic_payment(self, patient_id, branch_id, source_ids: list, legacy_order_id=None) -> bool:
-        from app.core.licensing import domain_allowed
         if not domain_allowed(self.db, 'billing'):
             return True
         source_ids = [value for value in source_ids if value]
@@ -58,7 +76,6 @@ class DiagnosticWorkflowService:
         """
         if not candidates:
             return set()
-        from app.core.licensing import domain_allowed
         if not domain_allowed(self.db, 'billing'):
             return {candidate[0] for candidate in candidates}
         wanted = {sid for _, _, _, ids, legacy in candidates for sid in [*ids, legacy] if sid}
@@ -93,7 +110,7 @@ class DiagnosticWorkflowService:
                 paid.add(key)
         return paid
 
-    def list_sample_worklist(self, actor: User) -> list[dict]:
+    def list_sample_worklist(self, actor: User, *, patient_id=None) -> list[dict]:
         stmt = (
             select(LabOrder)
             .options(selectinload(LabOrder.items), selectinload(LabOrder.patient))
@@ -102,6 +119,8 @@ class DiagnosticWorkflowService:
         )
         if actor.branch_id:
             stmt = stmt.where(LabOrder.branch_id == actor.branch_id)
+        if patient_id:
+            stmt = stmt.where(LabOrder.patient_id == patient_id)
         rows = []
         orders = list(self.db.scalars(stmt))
         pairs = [(order, item) for order in orders for item in order.items]
@@ -119,6 +138,7 @@ class DiagnosticWorkflowService:
                     "id": sample.id if sample else item.id,
                     "lab_order_id": order.id,
                     "lab_order_item_id": item.id,
+                    **_demographics(order.patient),
                     "patient_id": order.patient_id,
                     "patient_number": order.patient.patient_number,
                     "patient_name": f"{order.patient.first_name} {order.patient.last_name}".strip(),
@@ -146,7 +166,7 @@ class DiagnosticWorkflowService:
                     "source_type": "laboratory",
                 })
         from app.modules.opd.repository import OPDRepository
-        legacy_orders = [order for order in OPDRepository(self.db).list_investigation_orders("laboratory", actor.branch_id, unlinked_only=True) if not order.lab_order_id]
+        legacy_orders = [order for order in OPDRepository(self.db).list_investigation_orders("laboratory", actor.branch_id, unlinked_only=True, patient_id=patient_id) if not order.lab_order_id]
         legacy_paid = self._paid_diagnostic_sources([(order.id, order.visit.patient_id, order.visit.branch_id, [order.id], order.id) for order in legacy_orders])
         legacy_ids = [order.id for order in legacy_orders if order.id in legacy_paid]
         legacy_samples = {
@@ -161,6 +181,7 @@ class DiagnosticWorkflowService:
                 "id": sample.id if sample else order.id,
                 "lab_order_id": order.lab_order_id or order.id,
                 "lab_order_item_id": order.id,
+                **_demographics(order.visit.patient),
                 "patient_id": order.visit.patient_id,
                 "patient_number": order.visit.patient.patient_number,
                 "patient_name": f"{order.visit.patient.first_name} {order.visit.patient.last_name}".strip(),
@@ -189,47 +210,209 @@ class DiagnosticWorkflowService:
             })
         return rows
 
+    def suggest_patients(self, query: str, actor: User) -> list[dict]:
+        value = query.strip()
+        if len(value) < 2 or len(value) > 150:
+            return []
+        phone = patient_phone_expr(Patient.phone)
+        digits = _local_phone(value)
+        if digits and all(ch.isdigit() or ch in " +-()" for ch in value):
+            match = phone.contains(digits)
+            exact = phone == digits
+        else:
+            name = func.lower(func.concat(Patient.first_name, " ", Patient.last_name))
+            match = or_(func.lower(Patient.patient_number).contains(value.lower(), autoescape=True),
+                        name.contains(value.lower(), autoescape=True))
+            exact = func.lower(Patient.patient_number) == value.lower()
+        stmt = select(Patient).where(Patient.is_active.is_(True), match)
+        if actor.branch_id:
+            stmt = stmt.where(Patient.branch_id == actor.branch_id)
+        stmt = stmt.order_by(exact.desc(), Patient.updated_at.desc(), Patient.id).limit(12)
+        return [_identity(patient) for patient in self.db.scalars(stmt)]
+
+    def _sample_invoices(self, actor: User):
+        stmt = select(BillingInvoice).where(BillingInvoice.is_active.is_(True), BillingInvoice.status == "posted")
+        if actor.branch_id:
+            stmt = stmt.where(BillingInvoice.branch_id == actor.branch_id)
+        return stmt.options(
+            selectinload(BillingInvoice.items).selectinload(BillingInvoiceItem.item_links),
+            selectinload(BillingInvoice.items).selectinload(BillingInvoiceItem.source_opd_visit_order),
+            selectinload(BillingInvoice.refunds),
+        )
+
+    def _billed_tests(self, invoice):
+        lines = [line for line in invoice.items if line.is_active and line.returnable_quantity > 0
+                 and line.source_module in {"lab", "laboratory", "radiology"}]
+        lines.sort(key=lambda line: (line.created_at, line.id))
+        missing = {line.source_entity_id for line in lines if line.source_entity_id
+                   and not (line.financial_snapshot or {}).get("service_code")}
+        codes = {}
+        if missing:
+            config = BillingItemConfig
+            codes = {(module, entity): code for module, entity, code in self.db.execute(
+                select(config.source_module, config.source_entity_id, config.service_code).where(
+                    config.source_entity_id.in_(missing), or_(config.branch_id == invoice.branch_id, config.branch_id.is_(None))
+                ).order_by(config.branch_id.is_not(None))
+            )}
+        return {line.id: {"id": line.id, "name": line.service_name,
+                          "code": (line.financial_snapshot or {}).get("service_code") or codes.get((line.source_module, line.source_entity_id)),
+                          "department": "radiology" if line.source_module == "radiology" else "laboratory"}
+                for line in lines}
+
+    @staticmethod
+    def _invoice_rows(invoice, test_ids, rows):
+        # Older links sometimes store the order ID in a link named lab_order_item.
+        sources = set()
+        for line in invoice.items:
+            if line.id not in test_ids:
+                continue
+            sources.update((line.source_entity_id, line.source_opd_visit_order_id))
+            sources.update(link.source_entity_id for link in line.item_links if link.is_active)
+            if line.source_opd_visit_order:
+                sources.add(line.source_opd_visit_order.lab_order_id)
+        return [r for r in rows if r["lab_order_id"] in sources or r["lab_order_item_id"] in sources]
+
     def lookup_samples(self, query: str, actor: User) -> dict:
         value = query.strip()
         if not value:
-            raise AppException(400, "sample_lookup_required", "Enter a barcode, patient number, patient ID, mobile number or order number")
-        patient = self.db.scalar(
-            select(Patient).where(
-                or_(
-                    Patient.patient_number.ilike(value),
-                    Patient.phone == value,
-                    Patient.id.cast(String) == value,
-                )
-            )
-        )
+            raise AppException(400, "sample_lookup_required", "Enter a patient, bill, order or sample number")
+        billing = domain_allowed(self.db, "billing")
+        code = self.db.scalar(select(ScanCode).where(ScanCode.code_value == value, ScanCode.is_active.is_(True),
+                              or_(ScanCode.expires_at.is_(None), ScanCode.expires_at > datetime.now(UTC))))
+        if code and actor.branch_id and code.branch_id and code.branch_id != actor.branch_id:
+            raise AppException(403, "forbidden", "This code belongs to a different branch")
+        label = code if code and code.purpose == "sample_collection_label" and code.record_type == "billing_invoice" else None
+        invoice = None
+        if billing:
+            match = (BillingInvoice.id == code.record_id if code and code.record_type == "billing_invoice"
+                     else BillingInvoice.invoice_number == value.upper())
+            invoice = self.db.scalar(self._sample_invoices(actor).where(match))
+        if label and not invoice:
+            raise AppException(409, "sample_label_inactive", "This label no longer belongs to an active invoice")
+        patient = invoice.patient if invoice else None
+        sample = order = legacy = None
+        if code and code.record_type == "diagnostic_sample":
+            sample = self.db.get(DiagnosticSample, code.record_id)
+            if not sample or not sample.is_active or sample.status == "rejected":
+                raise AppException(409, "inactive_sample", "This sample has been rejected or replaced")
+            patient = sample.patient
+        if not patient and code and code.record_type == "patient":
+            patient = self.db.get(Patient, code.record_id)
         if not patient:
-            code = self.db.scalar(select(ScanCode).where(ScanCode.code_value == value, ScanCode.is_active.is_(True)))
-            if code and code.record_id and code.record_type == "patient":
-                patient = self.db.get(Patient, code.record_id)
+            stmt = select(Patient).where(Patient.is_active.is_(True))
+            if actor.branch_id:
+                stmt = stmt.where(Patient.branch_id == actor.branch_id)
+            keys = [func.lower(Patient.patient_number) == value.lower(), Patient.id.cast(String) == value]
+            if all(ch.isdigit() or ch in " +-()" for ch in value) and _local_phone(value):
+                keys.append(patient_phone_expr(Patient.phone) == _local_phone(value))
+            matches = list(self.db.scalars(stmt.where(or_(*keys)).limit(2)))
+            if len(matches) > 1:
+                raise AppException(409, "sample_patient_ambiguous", "Several patients share this phone. Select a patient from the suggestions.")
+            patient = matches[0] if matches else None
         if not patient:
             sample = self.db.scalar(select(DiagnosticSample).where(DiagnosticSample.sample_barcode == value, DiagnosticSample.is_active.is_(True)))
             if sample:
-                patient = self.db.get(Patient, sample.patient_id)
+                patient = sample.patient
         if not patient:
-            lab_order = self.db.scalar(select(LabOrder).where(LabOrder.order_number.ilike(value)))
-            if lab_order:
-                patient = self.db.get(Patient, lab_order.patient_id)
+            order = self.db.scalar(select(LabOrder).where(LabOrder.order_number == value.upper()))
+            if order:
+                patient = order.patient
         if not patient:
             legacy = self.db.scalar(select(OPDVisitOrder).where(OPDVisitOrder.id.cast(String) == value))
             if legacy and legacy.visit:
-                patient = self.db.get(Patient, legacy.visit.patient_id)
-        if not patient:
-            raise AppException(404, "sample_patient_not_found", "No patient or diagnostic order matched the lookup")
+                patient = legacy.visit.patient
+        if not patient or not patient.is_active:
+            raise AppException(404, "sample_patient_not_found", "No patient, bill or order matched this lookup")
         if actor.branch_id and patient.branch_id and actor.branch_id != patient.branch_id:
             raise AppException(403, "forbidden", "Patient belongs to a different branch")
-        items = [row for row in self.list_sample_worklist(actor) if row["patient_id"] == patient.id]
-        return {
-            "patient_id": patient.id,
-            "patient_number": patient.patient_number,
-            "patient_name": f"{patient.first_name} {patient.last_name}".strip(),
-            "mobile": patient.phone,
-            "items": items,
-        }
+        if billing and not any((invoice, sample, order, legacy)):
+            invoice = self.db.scalar(self._sample_invoices(actor).where(BillingInvoice.patient_id == patient.id)
+                                     .order_by(BillingInvoice.created_at.desc(), BillingInvoice.id.desc()).limit(1))
+        rows = self.list_sample_worklist(actor, patient_id=patient.id)
+        result = _identity(patient)
+        if invoice:
+            tests = self._billed_tests(invoice)
+            if label:
+                ids = set((label.meta or {}).get("invoice_item_ids", []))
+                tests = {k: v for k, v in tests.items() if str(k) in ids}
+                if not ids or len(tests) != len(ids):
+                    raise AppException(409, "sample_label_stale", "The billed tests changed. Review the invoice before reprinting.")
+                result["scanned_label"] = label.code_value
+            rows = self._invoice_rows(invoice, tests, rows)
+            result.update(invoice_id=invoice.id, invoice_number=invoice.invoice_number, invoice_date=invoice.created_at,
+                          payment_status=invoice.payment_status, tests=list(tests.values()))
+        elif sample:
+            rows = [row for row in rows if row["id"] == sample.id]
+        elif order:
+            rows = [row for row in rows if row["lab_order_id"] == order.id]
+        elif legacy:
+            rows = [row for row in rows if row["lab_order_item_id"] == legacy.id or row["lab_order_id"] == legacy.lab_order_id]
+        return {**result, "items": rows}
+
+    def sample_labels(self, payload: SampleLabelRequest, actor: User) -> list[dict]:
+        """Issue stable label IDs for a bill without changing collection or payment status."""
+        if not domain_allowed(self.db, "billing"):
+            raise AppException(403, "billing_unavailable", "Invoice labels require billing access")
+        invoice = self.db.scalar(self._sample_invoices(actor).where(
+            BillingInvoice.id == payload.invoice_id, BillingInvoice.patient_id == payload.patient_id
+        ).with_for_update())
+        if not invoice:
+            raise AppException(404, "sample_invoice_not_found", "Active invoice not found for this patient")
+        tests = self._billed_tests(invoice)
+        requested = [item for group in payload.groups for item in group]
+        if (not all(payload.groups) or len(set(requested)) != len(requested)
+                or not set(requested).issubset(tests)):
+            raise AppException(422, "invalid_label_tests", "Select each active test from this invoice only once")
+        if any(len({tests[item]["department"] for item in group}) != 1 for group in payload.groups):
+            raise AppException(422, "mixed_label_departments", "Group tests from one department at a time")
+        existing = self.db.scalars(select(ScanCode).where(
+            ScanCode.record_type == "billing_invoice", ScanCode.record_id == invoice.id,
+            ScanCode.purpose == "sample_collection_label", ScanCode.is_active.is_(True),
+        ))
+        by_group = {tuple((row.meta or {}).get("invoice_item_ids", [])): row for row in existing}
+        labels = []
+        for group in payload.groups:
+            ids = tuple(sorted(str(item) for item in group))
+            code = by_group.get(ids)
+            if not code:
+                code = ScanCode(branch_id=invoice.branch_id, code_type="code128", purpose="sample_collection_label",
+                                record_type="billing_invoice", record_id=invoice.id, display_value=invoice.invoice_number,
+                                code_value=f"V{randbelow(10**14):014d}", meta={"invoice_item_ids": list(ids)},
+                                created_by=actor.id, updated_by=actor.id)
+                self.db.add(code)
+            labels.append({"barcode": code.code_value, "tests": [tests[item] for item in group]})
+        self.db.flush()
+        AuditService(self.db).log(actor.id, "sample.labels.prepare", "diagnostic_workflow", "billing_invoice",
+                                  str(invoice.id), {"groups": [[str(i) for i in g] for g in payload.groups]}, {})
+        self.db.commit()
+        return labels
+
+    def specimen_label(self, sample_id, actor: User) -> dict:
+        """A short, stable alias keeps older 27-character sample IDs readable on 203 dpi rolls."""
+        stmt = select(DiagnosticSample).where(DiagnosticSample.id == sample_id, DiagnosticSample.is_active.is_(True),
+                                               DiagnosticSample.status != "rejected")
+        if actor.branch_id:
+            stmt = stmt.where(DiagnosticSample.branch_id == actor.branch_id)
+        sample = self.db.scalar(stmt.with_for_update())
+        if not sample:
+            raise AppException(404, "inactive_sample", "Active sample not found for this branch")
+        item = (self.db.get(LabOrderItem, sample.lab_order_item_id) if sample.lab_order_item_id
+                else self.db.get(OPDVisitOrder, sample.legacy_order_id))
+        if not item or item.status == "cancelled":
+            raise AppException(409, "inactive_order", "The sample order is no longer active")
+        name = item.test_name if sample.lab_order_item_id else item.item_name
+        code = self.db.scalar(select(ScanCode).where(
+            ScanCode.record_type == "diagnostic_sample", ScanCode.record_id == sample.id,
+            ScanCode.purpose == "sample_reprint", ScanCode.is_active.is_(True)))
+        if not code:
+            code = ScanCode(branch_id=sample.branch_id, code_type="code128", purpose="sample_reprint",
+                            record_type="diagnostic_sample", record_id=sample.id, display_value=sample.sample_barcode,
+                            code_value=f"S{randbelow(10**14):014d}", created_by=actor.id, updated_by=actor.id)
+            self.db.add(code)
+        result = {"barcode": code.code_value, "tests": [
+            {"id": item.id, "name": name, "code": None, "department": "laboratory"}]}
+        self.db.commit()
+        return result
 
     def sample_collection_stats(self, actor: User) -> dict:
         today = datetime.now(UTC).date()
@@ -374,7 +557,6 @@ class DiagnosticWorkflowService:
         return sample
 
     def deliver_report(self, payload: ReportDeliveryCreate, actor: User) -> ReportDelivery:
-        from app.core.licensing import domain_allowed
         if domain_allowed(self.db, 'billing'):
             invoice = self.db.scalar(select(BillingInvoice).where(BillingInvoice.id == payload.invoice_id).with_for_update())
             if not invoice or invoice.status in {"void", "consolidated"}:
@@ -460,7 +642,6 @@ class DiagnosticWorkflowService:
             raise AppException(404, "patient_not_found", "No patient matched the barcode, patient ID or mobile number")
         if actor.branch_id and patient.branch_id and actor.branch_id != patient.branch_id:
             raise AppException(403, "forbidden", "Patient belongs to a different branch")
-        from app.core.licensing import domain_allowed
         reports = (LaboratoryService(self.db).list_worklist(actor) if domain_allowed(self.db, 'laboratory') else []) + (RadiologyService(self.db).list_worklist(actor) if domain_allowed(self.db, 'radiology') else [])
         patient_reports = [item for item in reports if item.patient_id == patient.id]
         now = datetime.now(UTC)
@@ -517,7 +698,6 @@ class DiagnosticWorkflowService:
         if actor.branch_id:
             delivered_stmt = delivered_stmt.where(ReportDelivery.branch_id == actor.branch_id)
         delivered_today = len(self.db.scalars(delivered_stmt).all())
-        from app.core.licensing import domain_allowed
         reports = (LaboratoryService(self.db).list_worklist(actor) if domain_allowed(self.db, 'laboratory') else []) + (RadiologyService(self.db).list_worklist(actor) if domain_allowed(self.db, 'radiology') else [])
         ready = due = pending = 0
         for item in reports:

@@ -1551,8 +1551,8 @@ const manual = {
           "আইটেম সংখ্যা ও উপমোট দেখে পুনরাবৃত্তি সরান। Review payment চাপুন।"
         ],
         [
-          "Open Referral and internal notes. In Referral directory, type at least two characters of the code, name or degree and select the matching result. For a staff referral use Staff doctor. Choosing one clears the other. Clear an unused search before posting.",
-          "Referral and internal notes খুলুন। Referral directory-তে কোড, নাম বা ডিগ্রির অন্তত দুই অক্ষর লিখে সঠিক নামটি বাছুন। স্টাফের ক্ষেত্রে Staff doctor থেকে বাছুন। একটি বাছলে অন্যটি সরে যাবে। রেফারেল না নিলে বিল পোস্ট করার আগে সার্চ বক্স খালি করুন।"
+          "Open Referral and internal notes. First, Second and Third referral are all optional. In each slot, search by code, name or degree and select a match, or choose a staff doctor. Only the first referral affects the referral amount.",
+          "Referral and internal notes খুলুন। First, Second ও Third referral-এর যেকোনোটি খালি রাখতে পারেন। প্রতিটি ঘরে কোড, নাম বা ডিগ্রি দিয়ে খুঁজে একজনকে বাছুন অথবা স্টাফ ডাক্তার বাছুন। শুধু প্রথম রেফারেলটি টাকার হিসাবে ধরা হয়।"
         ],
         [
           "If an investigation is missing, check its catalog status and billing permission with Admin. Avoid using a similarly named test as a substitute.",
@@ -1586,8 +1586,8 @@ const manual = {
           "ভাগ করে নিলে প্রতিটি অংশ আলাদা লিখুন। Current settled payment, Pending / unconfirmed ও Outstanding after settlement মেলান। Projected status দেখুন।"
         ],
         [
-          "Review the patient and remaining due. Select Post Invoice once and check the created invoice, payments and receipt before printing.",
-          "রোগী ও বাকি দেখে একবার Post Invoice চাপুন। প্রিন্টের আগে তৈরি বিল, পেমেন্ট ও রসিদ মেলান।"
+          "Check the patient and balance, then select Post Invoice once. Review the three copies in Invoice Preview. Select Print Invoice to print. For test stickers, open Sample Collection.",
+          "রোগী ও বাকি দেখে একবার Post Invoice চাপুন। Invoice Preview-তে তিনটি কপি মিলিয়ে Print Invoice চাপুন। টেস্টের স্টিকার পেতে Sample Collection খুলুন।"
         ],
         [
           "A pending transfer needs confirmation. Check the transaction with the cashier before collecting the same amount again.",
@@ -1675,20 +1675,24 @@ const manual = {
           "এ৫ পোর্ট্রেট কাগজের মাপ ১৪৮ × ২১০ মিমি। প্রথম প্রায় দুই ইঞ্চিতে লোগো ও রোগীর তথ্য থাকে।"
         ],
         [
-          "For branded stock, choose A5 preprinted. The preview and print leave 27 mm blank above MONEY RECEIPT. Test rows start about 51 mm from the top. Choose A5 plain paper to print the hospital letterhead on blank sheets.",
-          "লোগো ছাপা কাগজে A5 preprinted নিন। প্রিভিউ ও প্রিন্টে MONEY RECEIPT-এর ওপরের ২৭ মিমি ফাঁকা থাকে। পরীক্ষার সারি ওপর থেকে প্রায় ৫১ মিমিতে শুরু হয়। সাদা কাগজে হাসপাতালের হেডারসহ ছাপতে A5 plain paper নিন।"
+          "A5 preprinted leaves the top 34 mm blank for the hospital letterhead and title on every page. Printing starts with Bill No. The first test usually starts about 51 mm from the top. Use A5 plain paper to print the letterhead and title on blank sheets.",
+          "A5 preprinted নিলে প্রতি পৃষ্ঠার ওপরের ৩৪ মিমি ফাঁকা থাকে। হাসপাতালের হেডার ও শিরোনাম কাগজে আগেই ছাপা আছে বলে প্রিন্ট শুরু হয় Bill No. থেকে। পরীক্ষার তালিকা সাধারণত ওপর থেকে প্রায় ৫১ মিমিতে শুরু হয়। সাদা কাগজে হেডার ও শিরোনামসহ ছাপতে A5 plain paper নিন।"
         ],
         [
-          "Choose Original + Office for two copies or select one. Each test shows its own estimate. When all times are known, Report delivery defaults to the last report time. Changes to this field and Printed remarks apply to this print only.",
-          "দুই কপির জন্য Original + Office অথবা একটি কপি বাছুন। প্রতি পরীক্ষার পাশে আনুমানিক সময় দেখুন। সব সময় জানা থাকলে শেষ রিপোর্টের সময় Report delivery-তে নিজে থেকেই আসবে। এই সময় বা Printed remarks বদলালে শুধু ওই প্রিন্টে প্রযোজ্য হবে।"
+          "Office + Lab + Patient is selected by default. Each copy starts on a new sheet. For a reprint, select a single copy or Office + Patient.",
+          "প্রথমেই Office + Lab + Patient বাছাই করা থাকে। প্রতিটি কপি আলাদা শিটে শুরু হয়। আবার প্রিন্ট করতে চাইলে নির্দিষ্ট একটি কপি অথবা Office + Patient বাছুন।"
+        ],
+        [
+          "Each test shows its own estimate. When all times are known, Report delivery defaults to the last report time. Changes to this field and Printed remarks apply to this print only.",
+          "প্রতি পরীক্ষার পাশে আনুমানিক সময় দেখুন। সব সময় জানা থাকলে শেষ রিপোর্টের সময় Report delivery-তে নিজে থেকেই আসবে। এই সময় বা Printed remarks বদলালে শুধু ওই প্রিন্টে প্রযোজ্য হবে।"
         ],
         [
           "Select Print Invoice. In the printer dialog choose A5, portrait, 100% scale, default margins, one copy and single-sided printing. Turn browser headers and footers off.",
           "Print Invoice চাপুন। প্রিন্টারে A5, পোর্ট্রেট, ১০০% স্কেল, ডিফল্ট মার্জিন, এক কপি ও একপিঠ বাছুন। ব্রাউজারের হেডার ও ফুটার বন্ধ রাখুন।"
         ],
         [
-          "Check the first sheet against the stationery. Check all continuation pages and keep the Office Copy at the desk. Print Stickers is for labels.",
-          "প্রথম শিটটি ছাপা কাগজের সঙ্গে মেলান। সব পৃষ্ঠা দেখুন ও Office Copy ডেস্কে রাখুন। Print Stickers লেবেলের জন্য।"
+          "Check the alignment on the first sheet and the copy name below each barcode. Keep the Office Copy at the desk, send the Lab Copy to the lab and give the Patient Copy to the patient.",
+          "প্রথম শিটে ছাপার অবস্থান ও প্রতিটি বারকোডের নিচে কপির নাম মিলিয়ে নিন। Office Copy ডেস্কে রাখুন, Lab Copy ল্যাবে পাঠান এবং Patient Copy রোগীকে দিন।"
         ],
         [
           "If text overlaps the logo or footer, check the tray, feed direction and scaling with one test sheet before a batch print.",
@@ -1737,16 +1741,20 @@ const manual = {
       "path": "Laboratory → Sample Collection",
       "rows": [
         [
-          "Each row represents one physical specimen. Keep the label with the correct container.",
-          "প্রতিটি সারি একটি নমুনার জন্য। সঠিক পাত্রে সঠিক লেবেল রাখুন।"
+          "Type a mobile number and select the patient from the suggestions. Check the patient ID, latest invoice and tests. To open a specific bill, enter its invoice number and press Enter.",
+          "মোবাইল নম্বর লিখে তালিকা থেকে রোগী বাছুন। রোগীর আইডি, সর্বশেষ বিল ও টেস্টগুলো মিলিয়ে নিন। নির্দিষ্ট বিল দেখতে ইনভয়েস নম্বর লিখে Enter চাপুন।"
         ],
         [
-          "Scan or type the barcode, patient or order reference and press Enter or Find patient and tests. Check the patient and order.",
-          "বারকোড, রোগী বা অর্ডার নম্বর স্ক্যান বা টাইপ করে Enter অথবা Find patient and tests চাপুন। রোগী ও অর্ডার মেলান।"
+          "Each test starts on a separate sticker. To print several codes together, tick those rows from the same department and choose Combine selected. Separate restores individual stickers.",
+          "শুরুতে প্রতি টেস্টের জন্য আলাদা স্টিকার থাকে। এক স্টিকারে একাধিক কোড দিতে একই বিভাগের টেস্টগুলো টিক দিয়ে Combine selected চাপুন। আবার আলাদা করতে Separate চাপুন।"
         ],
         [
-          "Confirm the ordered tests, specimen, container and collection requirements. After collection use Collect & print and check the label at the collection point.",
-          "পরীক্ষা, নমুনা, পাত্র ও সংগ্রহের শর্ত মেলান। সংগ্রহ শেষে Collect & print দিয়ে সেখানেই লেবেল যাচাই করুন।"
+          "Choose Preview all stickers or tick rows and choose Preview selected. Check the patient ID and tests, then select Print stickers. You can print before Collect. Printing leaves collection status unchanged.",
+          "Preview all stickers চাপুন অথবা কয়েকটি সারি টিক দিয়ে Preview selected চাপুন। রোগীর আইডি ও টেস্ট মিলিয়ে Print stickers চাপুন। Collect করার আগেও প্রিন্ট করা যায়। এতে সংগ্রহের অবস্থা বদলায় না।"
+        ],
+        [
+          "Scan a sticker in the lookup field and press Enter to see its linked tests. Check the patient and order before recording collection with Collect.",
+          "স্টিকার স্ক্যান করে Enter চাপলে ওই স্টিকারের টেস্টগুলো দেখাবে। রোগী ও অর্ডার মিলিয়ে সংগ্রহের তথ্য নথিভুক্ত করতে Collect চাপুন।"
         ],
         [
           "Record handover and receipt at the respective steps. Use Reprint label for the same specimen only after checking its number.",

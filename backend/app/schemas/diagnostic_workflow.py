@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from uuid import UUID
 
 from typing import Literal
@@ -7,7 +7,14 @@ from pydantic import BaseModel, Field
 from app.schemas.encounter import ClinicalInvestigationWorkItemRead
 
 
-class SampleCollectionItemRead(BaseModel):
+class LabelDemographics(BaseModel):
+    gender: str | None = None
+    date_of_birth: date | None = None
+    reported_age_value: int | None = None
+    reported_age_unit: str | None = None
+
+
+class SampleCollectionItemRead(LabelDemographics):
     id: UUID
     lab_order_id: UUID
     lab_order_item_id: UUID
@@ -61,12 +68,39 @@ class SampleActionCreate(BaseModel):
     reason: str | None = Field(default=None, max_length=2000)
 
 
-class SampleCollectionLookupRead(BaseModel):
+class SamplePatientRead(LabelDemographics):
     patient_id: UUID
     patient_number: str
     patient_name: str
     mobile: str | None = None
+
+
+class BilledTestRead(BaseModel):
+    id: UUID
+    name: str
+    code: str | None
+    department: str
+
+
+class SampleCollectionLookupRead(SamplePatientRead):
+    invoice_id: UUID | None = None
+    invoice_number: str | None = None
+    invoice_date: datetime | None = None
+    payment_status: str | None = None
+    tests: list[BilledTestRead] = Field(default_factory=list)
+    scanned_label: str | None = None
     items: list[SampleCollectionItemRead]
+
+
+class SampleLabelRequest(BaseModel):
+    patient_id: UUID
+    invoice_id: UUID
+    groups: list[list[UUID]] = Field(min_length=1, max_length=250)
+
+
+class SampleLabelRead(BaseModel):
+    barcode: str
+    tests: list[BilledTestRead]
 
 
 class SampleCollectionStatsRead(BaseModel):

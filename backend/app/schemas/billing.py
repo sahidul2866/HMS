@@ -88,7 +88,18 @@ class BillingInvoiceItemCreate(BaseModel):
     carry_forward_item_id: UUID | None = None
 
 
+class AdditionalReferral(BaseModel):
+    position: Literal[2, 3]
+    source: Literal["directory", "staff"]
+    id: UUID
+
+
+class AdditionalReferralRead(AdditionalReferral):
+    name: str
+
+
 class BillingInvoiceCreate(BaseModel):
+    additional_referrals: list[AdditionalReferral] = Field(default_factory=list, max_length=2)
     referred_doctor_id: UUID | None = None
     request_id: UUID | None = None
     initial_payments: list["BillingPaymentCreate"] = Field(default_factory=list,max_length=6)
@@ -156,6 +167,7 @@ class BillingInvoiceItemRead(BaseModel):
 
 
 class BillingInvoiceRead(BaseModel):
+    additional_referrals: list[AdditionalReferralRead] | None = None
     credited_amount: Decimal = Decimal("0")
     net_payable_amount: Decimal = Decimal("0")
     billed_by_user_id: UUID
@@ -202,6 +214,7 @@ class BillingInvoiceRead(BaseModel):
 
 
 class BillingInvoiceListItem(BaseModel):
+    additional_referrals: list[AdditionalReferralRead] | None = None
     credited_amount: Decimal = Decimal("0")
     net_payable_amount: Decimal = Decimal("0")
     id: UUID

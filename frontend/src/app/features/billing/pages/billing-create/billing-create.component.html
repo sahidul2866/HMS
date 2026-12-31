@@ -282,13 +282,6 @@
 
 </details>
         <app-split-payment [total]="+(preview?.total_amount || 0)" [previouslyPaid]="+(draft?.prior_paid_amount || 0)" [disabled]="saving"></app-split-payment>
-        <div class="pane-actions">
-
-          @if (stickerItemCount) {
-            <span class="sticker-hint">{{ stickerItemCount }} investigation sticker(s) after post</span>
-          }
-        </div>
-
         <label class="field">
           <div class="field-label-row">
             <span>Payment Note</span>
@@ -304,45 +297,48 @@
       <summary>Referral and internal notes <span>Optional</span></summary>
 
       <div class="context-grid">
-        <div class="field note-field">
-          <label for="referrer-search">Referral directory</label>
-          @if (form.controls.referred_doctor_id.value) {
-            <div class="referrer-choice">
-              @if (selectedReferrer; as doctor) {
-                <span><strong>{{ doctor.doctor_code }} · {{ doctor.full_name }}</strong> {{ doctor.specialty }}</span>
-              } @else { <span>Checking referral…</span> }
-              <button type="button" class="ghost-btn compact-btn" (click)="chooseReferrer(null)">Clear</button>
-            </div>
-          } @else {
-            <input id="referrer-search" type="search" [formControl]="referralSearch" maxlength="150"
-              autocomplete="off" placeholder="Search by code, name or degree" (keydown.enter)="$event.preventDefault()">
-            <small aria-live="polite">{{ referralHint || (referralMatches.length ? 'Select a match or clear the search.' : 'Choose a directory referral or a staff doctor below.') }}</small>
-            @if (referralMatches.length) {
-              <div class="referrer-results">
-                @for (doctor of referralMatches; track doctor.id) {
-                  <button type="button" (click)="chooseReferrer(doctor)">
-                    <strong>{{ doctor.doctor_code }} · {{ doctor.full_name }}</strong>
-                    @if (doctor.specialty) { <small>{{ doctor.specialty }}</small> }
-                  </button>
+        @for (row of referrals; track row.position) {
+          <fieldset class="referral-row note-field">
+            <legend>{{ row.title }} <small>Optional</small></legend>
+            <div class="referral-inputs">
+              <div class="field">
+                <label [for]="'referrer-search-' + row.position">Referral directory</label>
+                @if (row.directory.value) {
+                  <div class="referrer-choice">
+                    @if (row.selected; as doctor) {
+                      <span><strong>{{ doctor.doctor_code }} · {{ doctor.full_name }}</strong> {{ doctor.specialty }}</span>
+                    } @else { <span>Checking referral…</span> }
+                    <button type="button" class="ghost-btn compact-btn" (click)="chooseReferrer(row, null)">Clear</button>
+                  </div>
+                } @else {
+                  <input [id]="'referrer-search-' + row.position" type="search" [formControl]="row.search" maxlength="150"
+                    autocomplete="off" placeholder="Search by code, name or degree" (keydown.enter)="$event.preventDefault()">
+                  @if (row.hint) { <small aria-live="polite">{{ row.hint }}</small> }
+                  @if (row.matches.length) {
+                    <div class="referrer-results">
+                      @for (doctor of row.matches; track doctor.id) {
+                        <button type="button" (click)="chooseReferrer(row, doctor)">
+                          <strong>{{ doctor.doctor_code }} · {{ doctor.full_name }}</strong>
+                          @if (doctor.specialty) { <small>{{ doctor.specialty }}</small> }
+                        </button>
+                      }
+                    </div>
+                  }
                 }
               </div>
-            }
-          }
-        </div>
-        <label class="field">
-          <div class="field-label-row">
-            <span>Staff doctor</span>
-            <span class="field-label-meta">
-              <span class="field-badge field-badge--optional">Optional</span>
-            </span>
-          </div>
-          <select formControlName="internal_referral_user_id" (change)="onInternalReferralChanged()">
-            <option value="">No staff referral</option>
-            @for (doctor of internalReferralDoctors; track doctor.id) {
-              <option [value]="doctor.id">{{ doctor | doctorLabel }}</option>
-            }
-          </select>
-        </label>
+              <label class="field">Or staff doctor
+                <select [formControl]="row.staff" (change)="onInternalReferralChanged(row)">
+                  <option value="">No staff referral</option>
+                  @for (doctor of internalReferralDoctors; track doctor.id) {
+                    <option [value]="doctor.id">{{ doctor | doctorLabel }}</option>
+                  }
+                </select>
+              </label>
+            </div>
+          </fieldset>
+        }
+        @if (duplicateReferral) { <small class="note-field" role="alert">Choose a different doctor for each referral.</small> }
+        @if (referralPending) { <small class="note-field">Select a match or clear the referral search.</small> }
 
         <label class="field note-field">
           <div class="field-label-row">

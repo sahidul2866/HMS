@@ -14,12 +14,11 @@
           @if(latestInvoice.status!=='posted'){<span class="status-chip">{{formatStatus(latestInvoice.status)}}</span>}
           <span class="status-chip" [class]=" 'status-chip ' + latestInvoice.payment_status ">{{ formatStatus(latestInvoice.payment_status) }}</span>
           <button class="primary-btn" type="button" (click)="printInvoice()">Print Invoice</button>
-          <details class="invoice-more-actions"><summary>More actions</summary><div>          @if (sessionService.hasPermission('billing.sticker.print')) {
-            <button class="secondary-btn" type="button" (click)="printStickers()">Print Stickers</button>
-          }
           @if (latestInvoice.status !== 'void' && sessionService.hasPermission('billing.invoice.void')) {
-            <button class="danger-btn is-destructive" type="button" (click)="voidLatestInvoice()">Void Invoice</button>
-          }</div></details>
+            <details class="invoice-more-actions"><summary>More actions</summary><div>
+              <button class="danger-btn is-destructive" type="button" (click)="voidLatestInvoice()">Void Invoice</button>
+            </div></details>
+          }
         </div>
       </div>
 
@@ -63,6 +62,10 @@
       <details class="financial-breakdown"><summary>Discounts, refunds and invoice details</summary>      <div class="invoice-summary-grid">
         <div><strong>Sub Total:</strong> {{ formatCurrency(latestInvoice.sub_total) }}</div>
         <div><strong>Discount:</strong> {{ formatCurrency(latestInvoice.discount_amount) }}</div>
+        @if (latestInvoice.referred_doctor_name) { <div><strong>First referral</strong> {{ latestInvoice.referred_doctor_name }}</div> }
+        @for (referral of latestInvoice.additional_referrals; track referral.position) {
+          <div><strong>{{ referral.position === 2 ? 'Second' : 'Third' }} referral</strong> {{ referral.name }}</div>
+        }
         <div><strong>Referral Amount:</strong> {{ formatCurrency(latestInvoice.referred_doctor_amount) }}</div>
         <div><strong>Grand Total:</strong> {{ formatCurrency(latestInvoice.total_amount) }}</div>
         @if (latestInvoice.total_in_words) {
@@ -328,14 +331,11 @@
             <p class="modal-label">Invoice Preview</p>
             <h3>{{ invoicePreviewInvoice.invoice_number }} · {{ invoicePreviewInvoice.patient.first_name }} {{ invoicePreviewInvoice.patient.last_name }}</h3>
             @if (isBillPreview) {
-              <p class="modal-copy">A5 portrait · 100% scale · Disable browser headers and footers.</p>
+              <p class="modal-copy">A5 portrait · 100% scale · Single-sided · Printer copies 1 · Headers and footers off</p>
             }
           </div>
           <div class="toolbar-row">
             <button class="secondary-btn" type="button" (click)="closeInvoicePreview()">Close</button>
-            @if (sessionService.hasPermission('billing.sticker.print')) {
-              <button class="secondary-btn" type="button" (click)="printStickerPreview()">Print Stickers</button>
-            }
             <button class="primary-btn" type="button" [disabled]="!previewReady" (click)="printInvoicePreview()">Print Invoice</button>
           </div>
         </div>
@@ -349,9 +349,9 @@
             </label>
             <label>Copies
               <select [ngModel]="printOptions.copies" (ngModelChange)="updatePrintOptions({copies: $event})">
-                <option value="both">Original + Office</option>
-                <option value="patient">Original only</option>
-                <option value="office">Office only</option>
+                @for (choice of invoiceCopyChoices; track choice.value) {
+                  <option [value]="choice.value">{{ choice.label }}</option>
+                }
               </select>
             </label>
             <label>Report delivery (optional)
@@ -360,7 +360,14 @@
             <label>Printed remarks (optional)
               <input maxlength="100" placeholder="Patient-facing message" [value]="printOptions.remarks || ''" (change)="updatePrintOptions({remarks: $any($event.target).value.trim()})" />
             </label>
-            <small>{{ printOptions.paper === 'preprinted' ? 'The space above MONEY RECEIPT stays blank for Save On stationery.' : 'The hospital letterhead prints on each sheet.' }} Time and remarks apply to this print only.</small>
+            <small>
+              @if (printOptions.paper === 'preprinted') {
+                The top {{ preprintedTopMm }} mm stays blank for the letterhead and title. Printing starts at Bill No.
+              } @else {
+                The hospital letterhead and title print on each sheet.
+              }
+              Time and remarks apply to this print only.
+            </small>
           </div>
         }
         <iframe #invoiceFrame title="Printable document" class="invoice-preview-frame" [src]="invoicePreviewUrl" (load)="previewReady = true"></iframe>

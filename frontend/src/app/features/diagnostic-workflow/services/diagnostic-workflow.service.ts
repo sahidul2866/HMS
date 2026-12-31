@@ -4,7 +4,7 @@ import { Observable, tap } from 'rxjs';
 import { ApiBaseService } from '../../../core/services/api-base.service';
 import { ApiCacheService } from '../../../core/services/api-cache.service';
 import { DataSyncService } from '../../../core/services/data-sync.service';
-import { DeliveryLookup, ReportDelivery, SampleCollectionItem, SampleCollectionLookup, SampleCollectionStats } from '../models/diagnostic-workflow.models';
+import { DeliveryLookup, ReportDelivery, SampleCollectionItem, SampleCollectionLookup, SampleCollectionStats, SampleLabel, SamplePatient } from '../models/diagnostic-workflow.models';
 
 @Injectable({ providedIn: 'root' })
 export class DiagnosticWorkflowService extends ApiBaseService {
@@ -13,6 +13,18 @@ export class DiagnosticWorkflowService extends ApiBaseService {
 
   listSamples(): Observable<SampleCollectionItem[]> {
     return this.cache.get('diagnostic-workflow:samples', () => this.http.get<SampleCollectionItem[]>(this.url('/diagnostic-workflow/samples')));
+  }
+
+  suggestPatients(query: string): Observable<SamplePatient[]> {
+    return this.http.get<SamplePatient[]>(this.url('/diagnostic-workflow/samples/patients'), { params: { query } });
+  }
+
+  prepareLabels(patient_id: string, invoice_id: string, groups: string[][]): Observable<SampleLabel[]> {
+    return this.http.post<SampleLabel[]>(this.url('/diagnostic-workflow/samples/labels'), {patient_id, invoice_id, groups});
+  }
+
+  specimenLabel(id: string): Observable<SampleLabel> {
+    return this.http.post<SampleLabel>(this.url('/diagnostic-workflow/samples/' + id + '/label'), {});
   }
 
   lookupSamples(query: string): Observable<SampleCollectionLookup> {

@@ -604,10 +604,17 @@ class BillingServiceManager:
                 if previous.request_hash!=request_digest: raise AppException(409,"invoice_retry_changed","This request already posted an invoice with different details")
                 return self.get_invoice(previous.id,actor)
         patient = self._get_patient(payload.patient_id, actor)
-        if payload.referred_doctor_id:
-            referrer = self.db.get(ReferredDoctor, payload.referred_doctor_id)
-            if not referrer or not referrer.is_active or (actor.branch_id and referrer.branch_id not in {None, actor.branch_id}):
-                raise AppException(403, 'billing_referrer_branch', 'Select an active referrer belonging to this branch')
+        referrer = self._directory_referrer(payload.referred_doctor_id, actor) if payload.referred_doctor_id else None
+        # Only the first referral participates in the existing financial rules.
+        referrals = []
+        seen = {payload.referred_doctor_id, payload.internal_referral_user_id}
+        for entry in sorted(payload.additional_referrals, key=lambda row: row.position):
+            if entry.id in seen or any(row["position"] == entry.position for row in referrals):
+                raise AppException(422, "duplicate_referral", "Choose a different doctor for each referral.")
+            doctor = (self._directory_referrer(entry.id, actor) if entry.source == "directory"
+                      else self._get_internal_referral_user(entry.id, actor))
+            referrals.append({**entry.model_dump(mode="json"), "name": doctor.full_name})
+            seen.add(entry.id)
         policy_date = datetime.now(UTC).date()
         if payload.source_opd_visit_id and payload.billing_stage == "opd" and not payload.discount_percentage and not payload.discount_amount:
             enrollment, program = self.db.execute(
@@ -748,6 +755,7 @@ class BillingServiceManager:
             branch_id=payload.branch_id or actor.branch_id or patient.branch_id,
             internal_referral_user_id=internal_referral_user.id if internal_referral_user else None,
             referred_doctor_id=payload.referred_doctor_id,
+            additional_referrals=referrals or None,
             referred_doctor_name=referrer.full_name if payload.referred_doctor_id else (internal_referral_user.full_name if internal_referral_user else None),
             sub_total=preview.sub_total,
             item_discount_amount=preview.item_discount_amount,
@@ -1381,6 +1389,12 @@ class BillingServiceManager:
         if actor.branch_id and patient.branch_id and actor.branch_id != patient.branch_id:
             raise AppException(403, "forbidden", "Patient belongs to a different branch")
         return patient
+
+    def _directory_referrer(self, doctor_id: UUID, actor: User) -> ReferredDoctor:
+        doctor = self.db.get(ReferredDoctor, doctor_id)
+        if not doctor or not doctor.is_active or (actor.branch_id and doctor.branch_id not in {None, actor.branch_id}):
+            raise AppException(403, 'billing_referrer_branch', 'Select an active referrer belonging to this branch')
+        return doctor
 
     def _get_internal_referral_user(self, user_id: UUID, actor: User) -> User:
         doctor = self.users_repository.get_user(user_id)
