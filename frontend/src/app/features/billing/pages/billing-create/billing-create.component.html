@@ -152,11 +152,12 @@
               <input
                 type="text"
                 aria-label="Billing item"
+                data-native-enter
                 class="no-smart-input"
                 formControlName="catalog_search"
                 [placeholder]="billingItemPlaceholder"
                 [disabled]="!hasAnyBillingItemPermission"
-                (focus)="activeItemSearchIndex = itemIndex"
+                (focus)="activeItemSearchIndex = itemIndex; catalogActive = 0"
                 (input)="onCatalogInput(itemIndex)"
                 (keydown)="onCatalogKey(itemIndex, $any($event))"
                 role="combobox" [attr.aria-expanded]="showItemSearch(itemIndex)" [attr.aria-controls]="'catalog-'+itemIndex" [attr.aria-activedescendant]="showItemSearch(itemIndex)?'option-'+itemIndex+'-'+catalogActive:null"
@@ -208,10 +209,15 @@
                   </div>
                 }
               }
+            @if (getSelectedCatalogOption(itemIndex)?.discountAllowed === false) {
+              <span class="field-hint">Fixed price · Excluded from discounts</span>
+            } @else {
             <details class="item-adjustment"><summary>Discount</summary><div class="discount-pair">
               <label>Discount (%)<input type="number" min="0" max="100" step="0.01" aria-label="Item discount percentage" formControlName="discount_percentage" (input)="chooseDiscount(item,'percentage');recalculatePreview()"></label>
               <label>Discount (BDT)<input type="number" min="0" step="0.01" aria-label="Item discount in Taka" formControlName="discount_amount" (input)="chooseDiscount(item,'amount');recalculatePreview()"></label>
-            </div></details></div>
+            </div></details>
+            }
+            </div>
 
 
             <label class="field compact-field" [class.field--invalid]="validation.isInvalid(item.get('quantity'), submitted)">
@@ -277,6 +283,9 @@
 
       <div class="right-pane-form" data-payment-entry (keydown)="protectItemEnter($event)">
         <details class="discount-settings"><summary>Discount and billing classification</summary>        <label class="field"><span>Billing type / department</span><select formControlName="billing_type_id"><option value="">Use item departments</option>@for (type of billingTypes; track type.id) {<option [value]="type.id">{{ type.name }} · {{ type.department }}</option>}</select></label>
+          @if (fixedSubtotal > 0) {
+            <p class="field-hint">Discount applies to {{ formatCurrency(eligibleSubtotal) }} · Fixed price excluded {{ formatCurrency(fixedSubtotal) }}</p>
+          }
           <label class="field"><span>Discount reason</span><input formControlName="discount_reason" placeholder="Reason or approval reference" />@if(form.controls.discount_reason.hasError('reasonRequired')){<span class="field-error">Enter at least 3 characters explaining the discount.</span>}</label>
           <div class="discount-pair"><label>Discount (%)<input type="number" min="0" max="100" step="0.01" aria-label="Invoice discount percentage" formControlName="discount_percentage" (input)="chooseDiscount(form,'percentage');recalculatePreview()"></label><label>Discount (BDT)<input type="number" min="0" step="0.01" aria-label="Invoice discount amount" formControlName="discount_amount" (input)="chooseDiscount(form,'amount');recalculatePreview()"></label></div>
 

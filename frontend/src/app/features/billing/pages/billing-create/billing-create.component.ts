@@ -2,9 +2,9 @@ import { DoctorLabelPipe } from '../../../../shared/pipes/doctor-label.pipe';
 import { SplitPaymentComponent } from '../../components/split-payment.component';
 import { PatientIntakeComponent } from '../../../patients/components/patient-intake/patient-intake.component';
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, ViewChild, inject } from '@angular/core';
+import { afterNextRender, ChangeDetectionStrategy, Component, DestroyRef, Injector, ViewChild, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { AbstractControl, FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Subscription, catchError, debounceTime, distinctUntilChanged, of, startWith, switchMap, timer } from 'rxjs';
 
@@ -62,6 +62,7 @@ interface BillingCatalogOption {
   customService?: boolean;
   unitPrice: string;
   doctorSharePercentage: string;
+  discountAllowed?: boolean;
   maxDiscountPercentage?: string | null;
   maxDiscountAmount?: string | null;
   roomNumber?: string | null;
@@ -80,12 +81,15 @@ export class BillingCreateComponent {
   @ViewChild(SplitPaymentComponent) splitPayment?: SplitPaymentComponent;
   private invoiceRequestId = sessionStorage.getItem("billing.invoice.request") || crypto.randomUUID();
   catalogActive = 0;
+  eligibleSubtotal = 0;
+  fixedSubtotal = 0;
   private discountModes = new WeakMap<object, "percentage" | "amount">();
   private static readonly STATE_KEY = 'ui-state:billing:create';
   @ViewChild(PatientIntakeComponent) intake?: PatientIntakeComponent;
   private readonly fb = inject(FormBuilder);
   private readonly patientService = inject(PatientService);
   private readonly billingService = inject(BillingServiceApi);
+  private readonly injector = inject(Injector);
   private readonly pharmacyService = inject(PharmacyService);
   private readonly opdService = inject(OPDService);
   private readonly ipdService = inject(IPDService);
@@ -637,10 +641,12 @@ export class BillingCreateComponent {
         customService: area === 'custom',
         unitPrice: service.unit_price,
         doctorSharePercentage: service.doctor_share_percentage,
+        discountAllowed: service.discount_allowed !== false,
         maxDiscountPercentage: service.max_discount_percentage ?? null,
         maxDiscountAmount: service.max_discount_amount ?? null,
         roomNumber: service.room_number ?? null,
-        meta: [service.description || 'Service catalog', service.room_number ? `Room ${service.room_number}` : null].filter(Boolean).join(' · '),
+        meta: [service.description || 'Service catalog', service.room_number ? `Room ${service.room_number}` : null,
+          service.discount_allowed === false ? 'Fixed price' : null].filter(Boolean).join(' · '),
       };
       this.serviceOptions.push(option);
       if (clinical) {
@@ -709,6 +715,7 @@ export class BillingCreateComponent {
     }
     item.patchValue({
       catalog_search: option.name,
+      ...(option.discountAllowed === false ? { discount_percentage: 0, discount_amount: 0 } : {}),
       priority: 'normal',
       billing_service_id: option.type === 'billing_service' ? option.id : '',
       source_item_type: option.type,
@@ -723,11 +730,27 @@ export class BillingCreateComponent {
 
   selectCatalogOptionAndAddNext(index: number, option: BillingCatalogOption): void {
     this.selectCatalogOption(index, option);
-    this.addItem();
-    this.activeItemSearchIndex = this.items.length - 1;
+    this.addItem(true);
   }
 
-  focusCatalog(index:number):void {this.activeItemSearchIndex=index;this.catalogActive=0;setTimeout(()=>document.querySelectorAll<HTMLInputElement>('[aria-label="Billing item"]')[index]?.focus());}
+  focusCatalog(index: number): void {
+    this.activeItemSearchIndex = index;
+    this.catalogActive = 0;
+    afterNextRender(() => {
+      if (this.activeItemSearchIndex !== index) return;
+      const input = document.querySelectorAll<HTMLInputElement>('[aria-label="Billing item"]')[index];
+      input?.focus({preventScroll: true});
+      input?.scrollIntoView({block: 'center', inline: 'nearest', behavior: 'instant'});
+    }, {injector: this.injector});
+  }
+
+  private revealOption(index: number): void {
+    afterNextRender(() => {
+      if (this.activeItemSearchIndex !== index) return;
+      document.getElementById(`option-${index}-${this.catalogActive}`)
+        ?.scrollIntoView({block: 'nearest', inline: 'nearest', behavior: 'instant'});
+    }, {injector: this.injector});
+  }
   protectItemEnter(event:KeyboardEvent):void {if(event.key==="Enter" && (event.target as HTMLElement).tagName==="INPUT")event.preventDefault();}
   onCatalogInput(index: number): void {
     const original = this.prescriptionLine(index);
@@ -737,6 +760,7 @@ export class BillingCreateComponent {
     }, {emitEvent: false});
     this.activeItemSearchIndex = index;
     this.catalogActive = 0;
+    this.revealOption(index);
     this.recalculatePreview();
     this.persistState();
   }
@@ -744,11 +768,22 @@ export class BillingCreateComponent {
     if (this.prescriptionLine(index) && this.getSelectedCatalogOption(index)) return;
     const options=this.filteredCatalogOptions(index);
     if(event.key==='Escape'){event.preventDefault();this.activeItemSearchIndex=null;return;}
-    if(event.key==='ArrowDown'||event.key==='ArrowUp'){event.preventDefault();this.activeItemSearchIndex=index;this.catalogActive=Math.max(0,Math.min(options.length-1,this.catalogActive+(event.key==='ArrowDown'?1:-1)));return;}
-    if(event.key==='Enter'){event.preventDefault();event.stopPropagation();if(this.activeItemSearchIndex===index&&options.length){this.selectCatalogOption(index,options[Math.min(this.catalogActive,options.length-1)]);setTimeout(()=>document.querySelectorAll<HTMLInputElement>('.invoice-row [formcontrolname="quantity"]')[index]?.focus());}}
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      this.activeItemSearchIndex = index;
+      this.catalogActive = Math.max(0, Math.min(options.length - 1, this.catalogActive + (event.key === 'ArrowDown' ? 1 : -1)));
+      this.revealOption(index);
+    }
+    if (event.key === 'Enter' && !event.isComposing) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!event.repeat && this.activeItemSearchIndex === index && options.length) {
+        this.selectCatalogOptionAndAddNext(index, options[Math.min(this.catalogActive, options.length - 1)]);
+      }
+    }
   }
   nextItem(index:number,event:KeyboardEvent):void {if(event.key!=='Enter')return;event.preventDefault();event.stopPropagation();if(!this.getSelectedCatalogOption(index)||Number(this.items.at(index).get('quantity')?.value)<=0)return;if(index+1<this.items.length)this.focusCatalog(index+1);else this.addItem(true);}
-  onCatalogTab(index:number,event:KeyboardEvent):void {if(event.shiftKey || this.prescriptionLine(index))return;const options=this.filteredCatalogOptions(index);if(this.activeItemSearchIndex===index&&options.length){event.preventDefault();this.selectCatalogOptionAndAddNext(index,options[Math.min(this.catalogActive,options.length-1)]);this.focusCatalog(this.items.length-1);}}
+  onCatalogTab(index:number,event:KeyboardEvent):void {if(event.shiftKey || this.prescriptionLine(index))return;const options=this.filteredCatalogOptions(index);if(this.activeItemSearchIndex===index&&options.length){event.preventDefault();this.selectCatalogOptionAndAddNext(index,options[Math.min(this.catalogActive,options.length-1)]);}}
 
   get maxItemDiscountPercentage(): number {
     return Number(this.billingSettings?.max_item_discount_percentage ?? 100);
@@ -861,8 +896,8 @@ export class BillingCreateComponent {
     }
 
     const rawInvoice = this.form.getRawValue();
-    const invoiceDiscountAmount = this.discountOf(subTotal, rawInvoice.discount_percentage, rawInvoice.discount_amount);
-    const discount = subTotal > 0 ? (invoiceDiscountAmount * 100) / subTotal : 0;
+    const invoiceDiscountAmount = Number(rawInvoice.discount_amount || 0);
+    const discount = Number(rawInvoice.discount_percentage || 0);
     const totalAmount = Math.max(0, subTotal - invoiceDiscountAmount);
     this.preview = {
       sub_total: this.toMoney(subTotal + itemDiscountAmount),
@@ -1108,14 +1143,37 @@ export class BillingCreateComponent {
   /** Discount in Taka from either a flat amount or a percentage of the gross; a flat amount wins and never exceeds the gross. */
   private discountOf(gross: number, percentage: unknown, amount: unknown): number {
     const flat = Number(amount || 0);
-    return flat > 0 ? flat : (gross * Number(percentage || 0)) / 100;
+    return flat > 0 ? flat : Math.round(gross * Number(percentage || 0) + 1e-8) / 100;
   }
 
   /** Entering one kind of discount clears the other so the two are never combined on one line. */
   chooseDiscount(group:any,kind:'percentage'|'amount'):void {this.discountModes.set(group,kind);this.syncDiscounts();this.persistState();}
   private syncDiscounts():void {
-    const sync=(group:any,gross:number)=>{const mode=this.discountModes.get(group)||'percentage';const percent=Number(group.get('discount_percentage')?.value||0),amount=Number(group.get('discount_amount')?.value||0);group.get(mode==='percentage'?'discount_amount':'discount_percentage')?.setValue(mode==='percentage'?Math.round(gross*percent)/100:gross>0?Math.round(amount*100000000/gross)/1000000:0,{emitEvent:false});};
-    let net=0;this.items.controls.forEach((row,index)=>{const gross=Number(this.getSelectedCatalogOption(index)?.unitPrice||0)*Number(row.get('quantity')?.value||0);sync(row,gross);net+=gross-Number(row.get('discount_amount')?.value||0);});sync(this.form,net);
+    const sync = (group: AbstractControl, gross: number) => {
+      const byAmount = this.discountModes.get(group) === 'amount';
+      const percent = Number(group.get('discount_percentage')?.value || 0);
+      const amount = Number(group.get('discount_amount')?.value || 0);
+      const value = byAmount ? (gross > 0 ? Math.round(amount * 100000000 / gross) / 1000000 : 0)
+        : Math.round(gross * percent + 1e-8) / 100;
+      group.get(byAmount ? 'discount_percentage' : 'discount_amount')?.setValue(value, {emitEvent: false});
+    };
+    let eligibleCents = 0;
+    let fixedCents = 0;
+    this.items.controls.forEach((row, index) => {
+      const option = this.getSelectedCatalogOption(index);
+      if (!option) return;
+      const gross = Number(option.unitPrice) * Number(row.get('quantity')?.value || 0);
+      if (option.discountAllowed === false) {
+        row.patchValue({discount_percentage: 0, discount_amount: 0}, {emitEvent: false});
+        fixedCents += Math.round(gross * 100 + 1e-8);
+      } else {
+        sync(row, gross);
+        eligibleCents += Math.round((gross - Number(row.get('discount_amount')?.value || 0)) * 100 + 1e-8);
+      }
+    });
+    this.eligibleSubtotal = eligibleCents / 100;
+    this.fixedSubtotal = fixedCents / 100;
+    sync(this.form, this.eligibleSubtotal);
   }
 
   get showPaymentReference(): boolean {
@@ -1244,6 +1302,7 @@ export class BillingCreateComponent {
       return {
         key: `${sourceType}:${sourceId}`, id: sourceId, type: sourceType, module,
         name: original.billing_service_name, code: original.catalog_code || '—',
+        discountAllowed: linked?.discountAllowed,
         group: module === 'pharmacy' ? 'Medicine' : module === 'radiology' ? 'Radiology' : 'Laboratory',
         unitPrice: original.unit_price, doctorSharePercentage: this.billingSettings?.default_referral_percentage ?? '0',
         meta: original.source_label,
@@ -1256,18 +1315,10 @@ export class BillingCreateComponent {
   private getDiscountLimitViolation(): string | null {
     const rawInvoice = this.form.getRawValue();
     if(Number(rawInvoice.discount_percentage)<0||Number(rawInvoice.discount_percentage)>100||Number(rawInvoice.discount_amount)<0)return "Invalid invoice discount.";
-    const subtotal = this.items.controls.reduce((total, item, index) => {
-      const option = this.getSelectedCatalogOption(index);
-      if (!option) {
-        return total;
-      }
-      const quantity = Number(item.get('quantity')?.value ?? 0);
-      const gross = Number(option.unitPrice || 0) * quantity;
-      return total + Math.max(0, gross - this.discountOf(gross, item.get('discount_percentage')?.value, item.get('discount_amount')?.value));
-    }, 0);
-    if(Number(rawInvoice.discount_amount)>subtotal)return "Invoice discount exceeds subtotal.";
-    const invoiceDiscountAmount = this.discountOf(subtotal, rawInvoice.discount_percentage, rawInvoice.discount_amount);
-    if (subtotal > 0 && invoiceDiscountAmount * 100 / subtotal > this.maxInvoiceDiscountPercentage) {
+    const invoiceDiscountAmount = Number(rawInvoice.discount_amount || 0);
+    if (!this.eligibleSubtotal && (rawInvoice.discount_percentage || invoiceDiscountAmount)) return 'No balance is eligible for an invoice discount.';
+    if (invoiceDiscountAmount > this.eligibleSubtotal) return 'Invoice discount exceeds the eligible subtotal.';
+    if (Number(rawInvoice.discount_percentage) > this.maxInvoiceDiscountPercentage) {
       return `Invoice discount cannot exceed ${this.maxInvoiceDiscountPercentage}%.`;
     }
     const invoiceAmountCap = this.billingSettings?.max_invoice_discount_amount;

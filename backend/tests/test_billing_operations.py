@@ -11,7 +11,7 @@ from app.models.user import User
 from app.models.billing import BillingEvent, BillingReportSnapshot, BillingCashHandoverEntry, BillingItemConfig
 from app.modules.billing.service import BillingServiceManager
 from app.modules.billing.operations import BillingOperations
-from app.schemas.billing import (BillingTypeCreate,BillingInvoiceCreate,BillingInvoiceItemCreate,BillingInvoiceAmend,
+from app.schemas.billing import (BillingTypeCreate,BillingInvoiceCreate,BillingInvoiceItemCreate,BillingInvoiceAmend,BillingInvoicePreviewRequest,
     BillingPaymentCreate,BillingRefundCreate,BillingReturnCreate,BillingReturnItemCreate,BillingHandoverCreate,BillingHandoverAccept,BillingServiceCreate)
 from app.schemas.pharmacy import PharmacyDispenseCreate
 
@@ -23,6 +23,44 @@ def invoice_fixture(db):
     config=service.create_service(BillingServiceCreate(service_code='CUSTOM',name='Synthetic service',unit_price=100,doctor_share_percentage=0,billing_type_id=kind.id,max_discount_percentage=50),actor,{})
     invoice=service.create_invoice(BillingInvoiceCreate(patient_id=patient.id,billing_type_id=kind.id,discount_reason='Synthetic approved concession',discount_percentage=10,items=[BillingInvoiceItemCreate(billing_service_id=config['id'],quantity=2,discount_percentage=10)]),actor,{})
     return actor,operations,service,invoice,kind
+
+
+@pytest.mark.parametrize("discount", [{"discount_percentage": 10}, {"discount_amount": 18}])
+def test_invoice_discount_only_reduces_eligible_lines(db, discount):
+    actor, ops, service, original, kind = invoice_fixture(db)
+    fixed = service.create_service(BillingServiceCreate(
+        service_code="FIX", name="Fixed fee", unit_price=520, doctor_share_percentage=0,
+        billing_type_id=kind.id, discount_allowed=False), actor, {})
+    eligible = db.scalar(select(BillingItemConfig).where(BillingItemConfig.service_code == "CUSTOM"))
+    items = [BillingInvoiceItemCreate(billing_service_id=fixed["id"], quantity=1),
+             BillingInvoiceItemCreate(billing_service_id=eligible.id, quantity=2, discount_percentage=10)]
+    data = dict(items=items, discount_reason="Approved concession", **discount)
+    preview = service.preview_invoice(BillingInvoicePreviewRequest(**data), actor)
+    invoice = service.create_invoice(BillingInvoiceCreate(patient_id=original.patient_id, **data), actor, {})
+    assert preview.invoice_discount_amount == invoice.invoice_discount_amount == 18
+    assert preview.total_amount == invoice.total_amount == 682
+    assert {line.service_name: line.net_amount for line in invoice.items} == {"Fixed fee": 520, "Synthetic service": 162}
+    db.get(BillingItemConfig, fixed["id"]).discount_allowed = True
+    db.flush()
+    amended = ops.amend(invoice.id, BillingInvoiceAmend(discount_percentage=20, reason="Approved amendment"), actor)
+    assert amended.total_amount == 664
+    assert {line.service_name: line.net_amount for line in amended.items} == {"Fixed fee": 520, "Synthetic service": 144}
+
+
+def test_fixed_price_and_discountable_balance_limits(db):
+    actor, _, service, _, _ = invoice_fixture(db)
+    eligible = db.scalar(select(BillingItemConfig).where(BillingItemConfig.service_code == "CUSTOM"))
+    fixed = service.create_service(BillingServiceCreate(
+        service_code="FIX", name="Fixed fee", unit_price=520, doctor_share_percentage=0, discount_allowed=False), actor, {})
+    locked = BillingInvoiceItemCreate(billing_service_id=fixed["id"], quantity=1)
+    normal = BillingInvoiceItemCreate(billing_service_id=eligible.id, quantity=1)
+    with pytest.raises(AppException, match="eligible"):
+        service.preview_invoice(BillingInvoicePreviewRequest(items=[locked], discount_percentage=10), actor)
+    with pytest.raises(AppException, match="eligible"):
+        service.preview_invoice(BillingInvoicePreviewRequest(items=[locked, normal], discount_amount=101), actor)
+    locked.discount_percentage = Decimal("1")
+    with pytest.raises(AppException, match="fixed price"):
+        service.preview_invoice(BillingInvoicePreviewRequest(items=[locked, normal]), actor)
 
 
 def test_discount_amendment_history_report_and_item_snapshot(db):

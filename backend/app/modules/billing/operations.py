@@ -79,7 +79,11 @@ class BillingOperations:
             invoice.note=payload.note
         if payload.discount_percentage is not None or payload.discount_amount is not None:
             settings=service._get_settings_by_branch(actor.branch_id)
-            amount,percentage=service._discount_of(invoice.sub_total,payload.discount_percentage or 0,payload.discount_amount)
+            weights = {
+                item.id: item.line_total if (item.financial_snapshot or {}).get('discount_allowed', True) else Decimal(0)
+                for item in invoice.items if item.is_active
+            }
+            amount,percentage=service._invoice_discount(sum(weights.values(), Decimal(0)),payload.discount_percentage or 0,payload.discount_amount)
         if (payload.discount_percentage is not None or payload.discount_amount is not None) and amount != invoice.invoice_discount_amount:
             if invoice.refunds:
                 raise AppException(409,'billing_edit_refunded','Invoices with returns or refunds retain their original discount; use a separate adjustment invoice')
@@ -88,9 +92,11 @@ class BillingOperations:
             from app.modules.billing.policies import enforce_discount, enforce_catalog_discount, allocate
             from app.schemas.billing_policy import FinancialRules
             from app.modules.auth.service import AuthService
-            shares = allocate(amount, {item.id: item.line_total for item in invoice.items if item.is_active})
+            shares = allocate(amount, weights)
             approved = 'billing.service.manage' in AuthService(self.db).get_effective_permissions(actor)
             for item in invoice.items:
+                if not item.is_active:
+                    continue
                 enforce_catalog_discount(item, shares[item.id])
                 if item.financial_snapshot and not item.financial_snapshot.get('allocation_only'):
                     enforce_discount(item, shares[item.id], FinancialRules.model_validate(item.financial_snapshot['rules']), actor, approved)
@@ -100,7 +106,7 @@ class BillingOperations:
             invoice.discount_percentage=percentage;invoice.invoice_discount_amount=amount
             invoice.discount_amount=invoice.item_discount_amount+amount;invoice.total_amount=total
             for item in invoice.items:
-                if item.financial_snapshot:
+                if item.is_active and item.financial_snapshot:
                     item.financial_snapshot = {**item.financial_snapshot, 'invoice_discount_amount': str(shares[item.id])}
             invoice.discount_reason=payload.reason
             service._recalculate_invoice_balance(invoice);service._sync_opd_payment(invoice,actor)

@@ -380,7 +380,10 @@ class BillingServiceManager:
                 line_total=carried[index]['net'] if index in carried else self._money(price * item.quantity - discount),
                 max_discount_percentage=config.max_discount_percentage if config.max_discount_percentage is not None else settings.max_item_discount_percentage,
                 max_discount_amount=config.max_discount_amount if config.max_discount_amount is not None else settings.max_item_discount_amount))
-        shares = allocate(result.invoice_discount_amount, {index: line.line_total for index, line in enumerate(lines)})
+        shares = allocate(result.invoice_discount_amount, {
+            i: line.line_total if configs[items[i].billing_service_id].discount_allowed else Decimal(0)
+            for i, line in enumerate(lines)
+        })
         approved = 'billing.service.manage' in self._effective_permission_codes(actor)
         for index, (item, line) in enumerate(zip(items, lines)):
             if index in carried:
@@ -1513,6 +1516,8 @@ class BillingServiceManager:
             if item.carry_forward_item_id or item.discount_percentage or item.discount_amount is not None:
                 continue
             config = self.repository.get_item_config(item.billing_service_id, actor.branch_id)
+            if config and not config.discount_allowed:
+                continue
             policy = FinancialPolicies(self.db).resolve(actor, config, context)
             if policy:
                 item.discount_percentage = Decimal(policy['rules'].get('default_discount_percentage', '0'))
@@ -1805,6 +1810,13 @@ class BillingServiceManager:
         config = self.repository.get_item_config(service_id, actor.branch_id)
         return config is None or config.discount_allowed
 
+    def _invoice_discount(self, eligible: Decimal, percentage: Decimal, amount: Decimal | None) -> tuple[Decimal, Decimal]:
+        if eligible <= 0 and (percentage or amount):
+            raise AppException(400, "billing_discount_not_allowed", "No balance is eligible for an invoice discount.")
+        if amount and amount > eligible:
+            raise AppException(400, "billing_discount_exceeds_amount", f"Invoice discount cannot exceed the eligible amount of BDT {eligible:.2f}")
+        return self._discount_of(eligible, percentage, amount)
+
     def _discount_of(self, gross: Decimal, percentage: Decimal, amount: Decimal | None) -> tuple[Decimal, Decimal]:
         """Discount in Taka and its percentage of the gross, from either a percentage or a flat amount (never both)."""
         percentage = Decimal(percentage or 0)
@@ -1828,6 +1840,7 @@ class BillingServiceManager:
             raise AppException(400, "billing_service_not_found", "One or more billing services could not be found")
 
         sub_total = Decimal("0.00")
+        eligible_total = Decimal("0.00")
         item_discount_amount = Decimal("0.00")
         referred_doctor_amount = Decimal("0.00")
         for index, item in enumerate(items):
@@ -1836,6 +1849,8 @@ class BillingServiceManager:
                 # Interim lines keep the price and discount they were billed and approved at.
                 frozen = carried[index]
                 sub_total += frozen["net"]
+                if config.discount_allowed:
+                    eligible_total += frozen["net"]
                 item_discount_amount += frozen["gross"] - frozen["net"]
                 referred_doctor_amount += self._money(frozen["net"] * frozen["prior"].doctor_share_percentage / Decimal("100"))
                 continue
@@ -1859,14 +1874,14 @@ class BillingServiceManager:
                 )
             net_line_total = self._money(gross_line_total - line_discount_amount)
             sub_total += net_line_total
+            if config.discount_allowed:
+                eligible_total += net_line_total
             item_discount_amount += line_discount_amount
             referred_doctor_amount += self._money(net_line_total * config.doctor_share_percentage / Decimal("100"))
 
         sub_total = self._money(sub_total)
         item_discount_amount = self._money(item_discount_amount)
-        invoice_discount_amount, discount_percentage = self._discount_of(sub_total, discount_percentage, discount_amount)
-        if invoice_discount_amount > 0 and any(not configs[item.billing_service_id].discount_allowed for item in items if item.billing_service_id):
-            raise AppException(400, "billing_discount_not_allowed", "This bill includes a fixed-price service; remove the invoice discount or bill it separately")
+        invoice_discount_amount, discount_percentage = self._invoice_discount(eligible_total, discount_percentage, discount_amount)
         if discount_percentage > settings.max_invoice_discount_percentage:
             raise AppException(
                 400,
@@ -2202,11 +2217,9 @@ class BillingServiceManager:
             consultation_items = [item for item in invoice.items if item.source_module in {"opd", "opd_visit"} and not item.source_opd_visit_order_id]
             if consultation_items:
                 fee = sum((item.unit_price * item.quantity for item in consultation_items), Decimal("0"))
-                line_total = sum((item.line_total for item in consultation_items), Decimal("0"))
-                after_item_discounts = invoice.sub_total - invoice.item_discount_amount
-                invoice_share = invoice.invoice_discount_amount * line_total / after_item_discounts if after_item_discounts else Decimal("0")
+                nets = self._net_line_amounts(invoice)
                 visit.consultation_fee = self._money(fee)
-                visit.consultation_total = self._money(line_total - invoice_share)
+                visit.consultation_total = self._money(sum((nets.get(item.id, Decimal(0)) for item in consultation_items), Decimal(0)))
                 visit.consultation_discount = self._money(fee - visit.consultation_total)
                 returned_quantities = self._returned_quantities(invoice)
                 if invoice.status != "void" and all(returned_quantities.get(str(item.id), Decimal("0")) >= item.quantity for item in consultation_items):

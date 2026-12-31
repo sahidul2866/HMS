@@ -7,12 +7,13 @@ import { AppStateComponent } from './shared/components/app-state/app-state.compo
 import { ThemeService } from './core/services/theme.service';
 import { GlobalLoaderComponent } from './shared/components/global-loader/global-loader.component';
 import { SyncUpdateBannerComponent } from './shared/components/sync-update-banner/sync-update-banner.component';
+import { PageLoadNoticeComponent } from './shared/components/page-load-notice.component';
 
 @Component({
   selector: 'app-root',
   host: { '[class.light-view]': 'connection.lightMode()' },
   standalone: true,
-  imports: [AppStateComponent, RouterOutlet, GlobalLoaderComponent, SyncUpdateBannerComponent],
+  imports: [AppStateComponent, RouterOutlet, GlobalLoaderComponent, SyncUpdateBannerComponent, PageLoadNoticeComponent],
   changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './app.component.html',
 })

@@ -123,13 +123,17 @@ class FinancialPolicies:
     def freeze(self, invoice, configs, resolved, actor):
         from app.modules.auth.service import AuthService
         approved = 'billing.service.manage' in AuthService(self.db).get_effective_permissions(actor)
-        indexed_shares = allocate(invoice.invoice_discount_amount, {index: item.line_total for index, item in enumerate(invoice.items)})
+        eligible = [configs[request.billing_service_id].discount_allowed for request in resolved]
+        indexed_shares = allocate(invoice.invoice_discount_amount, {
+            index: item.line_total if eligible[index] else Decimal(0) for index, item in enumerate(invoice.items)
+        })
         shares = {item.id: indexed_shares[index] for index, item in enumerate(invoice.items)}
         nets = {item.id: item.line_total - shares[item.id] for item in invoice.items}
-        for item, request in zip(invoice.items, resolved):
+        for item, request, allowed in zip(invoice.items, resolved, eligible, strict=True):
             # Keep the code printed at sale time even if the catalog is edited later.
             code = getattr(configs.get(request.billing_service_id), 'service_code', None)
-            item.financial_snapshot = {'allocation_only': True, 'invoice_discount_amount': str(shares[item.id]), 'service_code': code}
+            snapshot = {'invoice_discount_amount': str(shares[item.id]), 'service_code': code, 'discount_allowed': allowed}
+            item.financial_snapshot = {'allocation_only': True, **snapshot}
             if request.carry_forward_item_id:
                 continue
             enforce_catalog_discount(item, shares[item.id])
@@ -137,7 +141,7 @@ class FinancialPolicies:
             if policy:
                 rules = FinancialRules.model_validate(policy['rules'])
                 enforce_discount(item, item.line_total - nets[item.id], rules, actor, approved)
-                item.financial_snapshot = {**policy, 'invoice_discount_amount': str(item.line_total - nets[item.id]), 'service_code': code}
+                item.financial_snapshot = {**policy, **snapshot}
             if request.unit_price_override is not None:
                 item.financial_snapshot = {**item.financial_snapshot, 'fee_override': {'unit_price': str(request.unit_price_override), 'reason': request.override_reason}}
         self.db.flush()

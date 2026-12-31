@@ -267,3 +267,9 @@ At the end of each substantial HMS task, update this file with the verified outc
 - Post Invoice opens the three-copy invoice preview. Print Invoice starts printing. Sticker printing is in Sample Collection and can take place before Collect.
 - Select a patient by mobile number to view the latest active invoice, or enter an invoice number to open a specific bill. Print separate stickers by default or combine selected tests from the same department. Combining changes the sticker only. It never merges orders or records collection.
 - Each Code 128 barcode resolves in Sample Collection to the exact bill and selected tests. Use 40 × 25 mm stock at actual size with no margins or browser headers. Run `node frontend/scripts/test-sample-labels.cjs` for synthetic label PDFs and software barcode checks. Confirm alignment and scanner performance with the physical printer before use.
+
+## Billing discounts, keyboard navigation and cash, 2026-12-31
+
+- Percentage and BDT invoice discounts use the eligible subtotal after item discounts. Fixed-price items receive zero share. New invoices retain eligibility in each financial snapshot for amendments. Previous invoices without the flag keep the prior amendment behavior. No migration is needed.
+- Up and down arrows scroll the active catalog result into view. Enter selects it and focuses the next available entry row. Cash starts at the remaining amount after settled and pending payments. Cash received follows partial payments until the operator enters a tender amount.
+- Verified mixed-price preview, posting, amendment and net line amounts in PostgreSQL. The isolated Chrome checkout covers keyboard selection, both discount modes and split payments on an existing partially paid invoice. Billing-specific Angular tests require Karma's declared glob 7 dependency and a scoped test configuration in this workspace.

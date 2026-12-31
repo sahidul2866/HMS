@@ -763,7 +763,8 @@
 .discount-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.discount-pair label{display:flex;flex-direction:column;gap:6px;min-width:0}.discount-pair input{width:100%;box-sizing:border-box;min-width:0}.keyboard-active{background:#dff3f2;outline:2px solid #087b85}.bottom-add-item{margin:12px 8px 12px 0}@media(max-width:360px){.discount-pair{grid-template-columns:1fr}}
 
 /* Keep suggestions in the row flow so the bottom Add Item action stays reachable. */
-.catalog-dropdown {position:relative;top:auto;left:auto;margin-top:.4rem;}
+.catalog-dropdown {position:relative;top:auto;left:auto;margin-top:.4rem;max-height:min(18rem, 42dvh);overscroll-behavior:contain;}
+.catalog-dropdown .result-card {scroll-margin-block:4px;}
 
 .billing-layout[hidden]{display:none!important}
 .rx-scan-panel{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;padding:16px 18px;border-left:4px solid var(--primary)}

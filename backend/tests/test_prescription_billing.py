@@ -227,14 +227,20 @@ def test_prescription_checkout_browser(database, monkeypatch, tmp_path):
         session.add(family)
         session.add_all(ReferredDoctor(branch_id=actor.branch_id, doctor_code=f"RF{i}",
                                       full_name=f"Demo referral {i}") for i in (1, 2, 3))
+        session.add_all(PharmacyInvestigationSetting(
+            branch_id=actor.branch_id, category_name="Tests", service_area="laboratory",
+            test_name=f"Keyboard test {i:02d}", code=f"KBD{i:02d}", fee=100) for i in range(15))
         session.flush()
         manager = BillingServiceManager(session)
         manager.list_services(actor)
         settings = {row.service_code: row for row in session.scalars(select(BillingItemConfig))}
-        manager.create_invoice(BillingInvoiceCreate(patient_id=family.id, items=[
+        settings["CXR"].discount_allowed = False
+        due_bill = manager.create_invoice(BillingInvoiceCreate(patient_id=family.id, items=[
             BillingInvoiceItemCreate(billing_service_id=settings[code].id, quantity=1)
             for code in ("CBC", "OTHER", "CXR")
         ]), actor, {})
+        manager.create_payment(due_bill.id, BillingPaymentCreate(amount=100, payment_method="cash"), actor, {})
+        due_invoice_id = str(due_bill.id)
         session.commit()
 
     def test_db():
@@ -262,7 +268,8 @@ def test_prescription_checkout_browser(database, monkeypatch, tmp_path):
         result = subprocess.run(
             ["node", "frontend/e2e/prescription-billing.cjs"], cwd=root, capture_output=True, text=True,
             encoding="utf-8", timeout=150,
-            env={**os.environ, "HMS_TEST_UI": base, "HMS_TEST_MRN": mrn, "HMS_TEST_OUTPUT": str(tmp_path)},
+            env={**os.environ, "HMS_TEST_UI": base, "HMS_TEST_MRN": mrn, "HMS_TEST_OUTPUT": str(tmp_path),
+                 "HMS_TEST_DUE_INVOICE": due_invoice_id},
         )
         assert result.returncode == 0, result.stdout + result.stderr
     finally:
